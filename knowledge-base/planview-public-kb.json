@@ -1,0 +1,444 @@
+{
+  "metadata": {
+    "knowledgeBaseId": "planview-public-advisory-kb-v1",
+    "version": "1.0.0",
+    "lastUpdated": "2026-11-29",
+    "description": "Structured Planview Public Product, Licensing, Pricing Discovery, Lifecycle, and NV MSP Advisory Knowledge Base prepared for Azure AI Search (Foundry IQ) hybrid indexing.",
+    "valueLifecycle": [
+      "Planning",
+      "Execution",
+      "Resources",
+      "Outcome"
+    ],
+    "customerFitDimensions": [
+      {
+        "key": "Capability",
+        "label": "Capability",
+        "description": "Organizational maturity, PMO/portfolio complexity, financial governance needs, and technical API readiness."
+      },
+      {
+        "key": "Attention",
+        "label": "Attention",
+        "description": "Executive sponsorship and leadership urgency (CTO, CEO, CFO visibility into portfolios, dashboards, and budgets)."
+      },
+      {
+        "key": "Focus",
+        "label": "Focus",
+        "description": "Alignment around clear business outcomes across Planning -> Execution -> Resources -> Outcome."
+      },
+      {
+        "key": "NvAiAgent",
+        "label": "NV AI Agent",
+        "description": "Readiness to adopt conversational Advisory AI, Planview Anvi AI, and autonomous MCP-driven Agentic workflows."
+      }
+    ],
+    "sources": [
+      {
+        "title": "Planview Products and Solutions",
+        "url": "https://www.planview.com/products-solutions/"
+      },
+      {
+        "title": "Planview Portfolios Planning Packages",
+        "url": "https://www.planview.com/products-solutions/products/bundles/planview-enterprise-one-planning-package/"
+      },
+      {
+        "title": "Planview AdaptiveWork",
+        "url": "https://www.planview.com/products-solutions/products/adaptivework/"
+      },
+      {
+        "title": "Planview Work Management (AgilePlace & ProjectPlace)",
+        "url": "https://www.planview.com/products-solutions/solutions/work-management/"
+      },
+      {
+        "title": "Planview ProjectPlace Pricing",
+        "url": "https://www.planview.com/products-solutions/products/projectplace/projectplace-pricing/"
+      },
+      {
+        "title": "Planview Viz Value Stream Analytics",
+        "url": "https://www.planview.com/products-solutions/products/viz/"
+      },
+      {
+        "title": "Planview Hub Software",
+        "url": "https://www.planview.com/products-solutions/products/hub/"
+      },
+      {
+        "title": "Planview Anvi Overview & AAU Pricing",
+        "url": "https://success.planview.com/Shared_capabilities/Planview_Anvi/Overview"
+      },
+      {
+        "title": "Role-Based Use Cases for Planview.Me",
+        "url": "https://success.planview.com/Shared_capabilities/Planview.Me/Working_with_Planview.Me/Role-Based_Use_Cases_for_Planview.Me"
+      },
+      {
+        "title": "Planview Licensing & Services Guide (Merito)",
+        "url": "https://www.merito.com/vendors/planview"
+      }
+    ]
+  },
+  "offeringTiers": [
+    {
+      "tierId": "tier-1-basic",
+      "tierNumber": 1,
+      "name": "Tier 1 — Basic",
+      "tagline": "Essential Work & Project Delivery Foundation",
+      "targetSegment": "Small-to-Midsize Teams, Departmental PMOs, Initial Discovery Rollouts (10–50 users)",
+      "recommendedProducts": [
+        "pv-projectplace",
+        "pv-agileplace"
+      ],
+      "optionalAddOns": [
+        "pv-anvi-help"
+      ],
+      "keyCapabilities": [
+        "Collaborative project workspaces with Gantt charts and milestone planning",
+        "Enterprise Kanban boards for Agile, Scrum, and Lean continuous workflows",
+        "Task tracking, document sharing, and project-level dashboards",
+        "Rapid onboarding with single per-user licensing simplicity"
+      ],
+      "pricingDiscoveryModel": "Per-user subscription (ProjectPlace all-inclusive single plan or AgilePlace role-based per-user tier). Discovery focuses on seat count and team delivery methodology (Milestone vs Kanban).",
+      "estimatedAnnualInvestmentRange": "$15K – $55K / year (indicative discovery estimate based on 15–50 seats)",
+      "nvMspSupport": "Standard NV MSP user provisioning & role template setup"
+    },
+    {
+      "tierId": "tier-2-advanced",
+      "tierNumber": 2,
+      "name": "Tier 2 — Advanced",
+      "tagline": "Connected Portfolio, Resource Capacity & Project Financials",
+      "targetSegment": "Growing Enterprises, IT PMOs, Professional Services Organizations (50–150 users)",
+      "recommendedProducts": [
+        "pv-adaptivework",
+        "pv-ppmpro",
+        "pv-planviewme",
+        "pv-hub"
+      ],
+      "optionalAddOns": [
+        "pv-anvi"
+      ],
+      "keyCapabilities": [
+        "Project & portfolio intake, prioritization, and automated approval workflows",
+        "Global resource capacity planning, workload balancing, and timesheets",
+        "Project financials, budget planning, planned-vs-actuals tracking, and re-forecasting (redos)",
+        "Planview.Me role-based dashboards for Business Leaders & Resource Managers",
+        "Planview Hub bidirectional sync with Jira, Azure DevOps, ServiceNow, and Salesforce"
+      ],
+      "pricingDiscoveryModel": "Role-based user tiers (Full Users, Team Members, Viewers) plus Hub integration flow volume. Portfolios Base/Standard planning packages (up to 50 or 100 FLEX users) also fit mid-to-upper Tier 2.",
+      "estimatedAnnualInvestmentRange": "$60K – $220K / year (indicative discovery estimate based on role mix & integrations)",
+      "nvMspSupport": "Automated NV MSP user lifecycle management, RBAC role mapping, and advisory telemetry"
+    },
+    {
+      "tierId": "tier-3-enterprise",
+      "tierNumber": 3,
+      "name": "Tier 3 — Enterprise",
+      "tagline": "Strategic Portfolio Management, Executive C-Suite Visibility & Agentic AI",
+      "targetSegment": "Large & Global Enterprises, Transformation Offices, Multi-Portfolio Organizations (100+ to 5,000+ users)",
+      "recommendedProducts": [
+        "pv-portfolios",
+        "pv-viz",
+        "pv-hub",
+        "pv-anvi",
+        "pv-planviewme"
+      ],
+      "optionalAddOns": [
+        "pv-adaptivework",
+        "pv-agileplace"
+      ],
+      "keyCapabilities": [
+        "Enterprise Strategic Portfolio Management (SPM) connecting OKRs, funding, and strategy to execution",
+        "CTO, CEO & CFO executive visibility with cross-portfolio dashboards and scenario ('what-if') modeling",
+        "Global enterprise resource visibility, demand-vs-capacity forecasting, and capital/operating budgets",
+        "Planview Viz AI-powered Value Stream Analytics & Flow Metrics across engineering toolchains",
+        "Planview Hub enterprise-scale 60+ tool synchronization & audit traceability",
+        "Planview Anvi AI (shared annual Anvi AI Units) + NV AI Agent MCP automation & NV MSP multi-tenant provisioning"
+      ],
+      "pricingDiscoveryModel": "Custom Enterprise Subscription: Portfolios Custom FLEX users (>100 FLEX + custom Admins + Viewers + Time-Capture), FLEX unlocks ProjectPlace & AgilePlace; plus Viz (users + data volume), Hub (flow volume), and Anvi AI Units (annual shared AAU pool).",
+      "estimatedAnnualInvestmentRange": "$250K – $1.2M+ / year (custom enterprise scope discovered via role, volume, and integration matrix)",
+      "nvMspSupport": "Full NV MSP managed multi-tenant governance, automated API user creation, SSO/Entra ID sync, and continuous NV AI Agent optimization"
+    }
+  ],
+  "products": [
+    {
+      "id": "pv-portfolios",
+      "name": "Planview Portfolios",
+      "formerName": "Planview Enterprise One",
+      "category": "Strategic Portfolio Management (SPM)",
+      "recommendedTiers": [2, 3],
+      "lifecycleStages": ["Planning", "Resources", "Outcome"],
+      "summary": "Flagship enterprise Strategic Portfolio Management platform connecting corporate strategy, OKRs, investment funding, global resource capacity planning, project financials, and scenario modeling to delivery outcomes.",
+      "bestFor": [
+        "CTO, CEO, and CFO executive portfolio visibility and board-level dashboards",
+        "Multi-portfolio investment prioritization, budget planning, and what-if scenario modeling",
+        "Global resource visibility, capacity forecasting, and enterprise demand management",
+        "Re-forecasting budgets and schedules ('redos') when strategic priorities shift"
+      ],
+      "capabilities": [
+        "Strategic roadmaps & OKR alignment",
+        "What-if scenario modeling & dynamic reprioritization",
+        "Enterprise project financials, CapEx/OpEx budgets, and planned-vs-actuals",
+        "Global resource capacity planning & role-based staffing",
+        "FLEX user access extending to ProjectPlace and AgilePlace",
+        "Executive C-suite dashboards via Planview.Me & embedded BI"
+      ],
+      "licensingModel": "Role-based subscription: Portfolio Management FLEX Users, Administrator FLEX Users, Viewers, and Time-Capture users. Packaged as Base (up to 50 FLEX, 2 Admin), Standard (up to 100 FLEX, 4 Admin), or Custom (>100 FLEX).",
+      "discoveryQuestions": [
+        "How many portfolio managers, executives, resource managers, and time-capture users require access?",
+        "Do you need multi-year CapEx/OpEx financial modeling and what-if re-planning?",
+        "How many delivery tools (Jira, Azure DevOps, ServiceNow) need to roll up into executive dashboards?"
+      ],
+      "apiAndAgenticReadiness": "High — Cloud On-Demand REST/OData APIs, SCIM/Admin user provisioning for NV MSP, Planview Hub native sync, and Planview Anvi AI integration.",
+      "keywords": [
+        "spm", "strategic portfolio", "ceo", "cto", "executive visibility", "dashboard", "budgets",
+        "project financials", "global resource", "capacity planning", "scenario", "okr", "redos",
+        "enterprise", "flex", "property", "investment", "tier 3"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/products/bundles/planview-enterprise-one-planning-package/"
+    },
+    {
+      "id": "pv-adaptivework",
+      "name": "Planview AdaptiveWork",
+      "formerName": "Clarizen",
+      "category": "Project Portfolio Management (PPM) & Professional Services Automation (PSA)",
+      "recommendedTiers": [2, 3],
+      "lifecycleStages": ["Planning", "Execution", "Resources", "Outcome"],
+      "summary": "AI-powered enterprise work, project portfolio management, and professional services automation platform combining collaborative delivery, configurable workflows, resource management, and project financials.",
+      "bestFor": [
+        "Professional services organizations (PSA) connecting pipeline, staffing, delivery, and margin/billing",
+        "Enterprise & mid-market PMOs needing configurable workflow automation and hybrid delivery",
+        "Organizations needing real-time budget, cost, time, and resource utilization tracking"
+      ],
+      "capabilities": [
+        "Configurable workflow rules and automated approvals",
+        "End-to-end project financials, billing, margins, and budget re-forecasting",
+        "Resource scheduling, skills matching, and utilization heatmaps",
+        "Real-time portfolio health dashboards and risk alerts",
+        "Embedded Planview Anvi AI insights and risk detection"
+      ],
+      "licensingModel": "Per-user role-based subscription tiers (Full Users, Team Members, Viewers).",
+      "discoveryQuestions": [
+        "Do you bill external clients or manage internal chargebacks and project margins?",
+        "How many full project managers vs collaborating team members vs executive viewers?",
+        "Do you need Salesforce CRM pipeline-to-delivery integration?"
+      ],
+      "apiAndAgenticReadiness": "High — Rich REST API for project/task/budget/user automation, ideal for MCP Agentic execution and Salesforce sync.",
+      "keywords": [
+        "ppm", "psa", "professional services", "clarizen", "adaptivework", "billing", "margin",
+        "workflow automation", "resource management", "financials", "budgets", "delivery", "tier 2"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/products/adaptivework/"
+    },
+    {
+      "id": "pv-ppmpro",
+      "name": "Planview PPM Pro",
+      "formerName": "Innotas",
+      "category": "IT Project Portfolio Management (IT PMO)",
+      "recommendedTiers": [2],
+      "lifecycleStages": ["Planning", "Execution", "Resources"],
+      "summary": "Purpose-built cloud PPM for IT PMOs and resource-centric delivery teams providing project intake scoring, staffing, multi-currency project financials, timesheets, and portfolio reporting.",
+      "bestFor": [
+        "Mid-market and enterprise IT PMOs establishing structured governance quickly",
+        "Resource-constrained IT organizations balancing project demand against staff capacity",
+        "Organizations requiring multi-currency financial requests and planned-vs-actual budget tracking"
+      ],
+      "capabilities": [
+        "Project intake & weighted scoring",
+        "Resource capacity planning, staffing calendars, and time management",
+        "Multi-currency project financials & budget tracking",
+        "Out-of-the-box executive reports and Planview.Me dashboards"
+      ],
+      "licensingModel": "Per-user role-based subscription tiers (Full Users, Team Members, Viewers).",
+      "discoveryQuestions": [
+        "Is the primary buyer an IT PMO focused on demand intake and resource allocation?",
+        "Do you require multi-currency project financial tracking?",
+        "Are you transitioning from spreadsheets to structured portfolio governance?"
+      ],
+      "apiAndAgenticReadiness": "Medium-High — Cloud REST APIs and Planview Hub Cloud connector support.",
+      "keywords": [
+        "it pmo", "ppm pro", "innotas", "intake", "scoring", "staffing", "timesheets",
+        "multi-currency", "resource capacity", "mid-market", "tier 2"
+      ],
+      "sourceUrl": "https://www.merito.com/vendors/planview"
+    },
+    {
+      "id": "pv-projectplace",
+      "name": "Planview ProjectPlace",
+      "formerName": "Projectplace",
+      "category": "Collaborative Work Management (Traditional & Hybrid)",
+      "recommendedTiers": [1, 2],
+      "lifecycleStages": ["Planning", "Execution"],
+      "summary": "All-in-one collaborative project workspace software for discrete milestone-based projects featuring online Gantt charts, visual Kanban task boards, document collaboration, and project dashboards.",
+      "bestFor": [
+        "Teams managing discrete projects with clear start dates, milestones, and deliverables",
+        "Fast-start departmental rollouts needing simple all-inclusive per-user pricing",
+        "Cross-functional collaboration with external stakeholders and document version control"
+      ],
+      "capabilities": [
+        "Collaborative workspaces with integrated document management",
+        "Modern online Gantt charts & milestone dependency tracking",
+        "Visual Kanban task boards linked directly to Gantt activities",
+        "Reusable project templates and KPI dashboards"
+      ],
+      "licensingModel": "Single simple per-user pricing plan with 100% functionality included (also bundled for Portfolios FLEX users).",
+      "discoveryQuestions": [
+        "Do your teams primarily run discrete milestone-based projects with Gantt schedules?",
+        "How many internal and external collaborators need workspace access?"
+      ],
+      "apiAndAgenticReadiness": "Medium-High — REST API for workspace, card, milestone, and member provisioning.",
+      "keywords": [
+        "projectplace", "gantt", "milestone", "workspace", "collaboration", "basic",
+        "tier 1", "simple pricing", "task management", "document"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/products/projectplace/projectplace-pricing/"
+    },
+    {
+      "id": "pv-agileplace",
+      "name": "Planview AgilePlace",
+      "formerName": "LeanKit",
+      "category": "Enterprise Kanban & Scaled Agile Delivery",
+      "recommendedTiers": [1, 2, 3],
+      "lifecycleStages": ["Execution", "Outcome"],
+      "summary": "Enterprise Kanban and Lean-Agile work delivery software enabling teams-of-teams to visualize continuous workflows, identify bottlenecks, manage cross-team dependencies, and measure Agile flow metrics.",
+      "bestFor": [
+        "Agile, Scrum, Kanban, and Scrumban teams executing continuous delivery",
+        "Scaled Agile (SAFe) programs needing cross-team work connections and roll-up visibility",
+        "Operations and engineering teams identifying blocked work and cycle-time bottlenecks"
+      ],
+      "capabilities": [
+        "Multi-tier Enterprise Kanban boards & customizable workflow templates",
+        "Cross-team parent-child card connections and roll-up progress",
+        "Visual blocker flags and WIP limit enforcement",
+        "Lean/Agile flow analytics (cycle time, throughput, cumulative flow)"
+      ],
+      "licensingModel": "Per-user subscription with role-based tiers (also bundled for Portfolios FLEX users).",
+      "discoveryQuestions": [
+        "Do teams manage continuous process-oriented or Agile/SAFe workflows?",
+        "Do you need multi-team dependency roll-up into strategic portfolios?"
+      ],
+      "apiAndAgenticReadiness": "High — Modern REST API & webhooks for automated board, lane, card, and user orchestration.",
+      "keywords": [
+        "agileplace", "leankit", "kanban", "agile", "scrum", "safe", "lean", "continuous",
+        "bottleneck", "tier 1", "execution"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/solutions/work-management/"
+    },
+    {
+      "id": "pv-viz",
+      "name": "Planview Viz",
+      "formerName": "Tasktop Viz",
+      "category": "Value Stream Analytics & Flow Metrics",
+      "recommendedTiers": [3],
+      "lifecycleStages": ["Execution", "Outcome"],
+      "summary": "AI-powered Value Stream Management analytics platform giving CIOs, CTOs, and transformation leaders real-time Flow Metrics across software delivery toolchains to predict bottlenecks and prove transformation ROI.",
+      "bestFor": [
+        "CTOs and Engineering Leaders measuring software delivery speed, predictability, and business ROI",
+        "Organizations suffering from missed commitments, hidden dependencies, or team burnout",
+        "Connecting delivery flow metrics directly into Strategic Portfolio Management decisions"
+      ],
+      "capabilities": [
+        "Flow Framework metrics (Flow Velocity, Efficiency, Time, Load, Distribution)",
+        "AI-powered capacity forecasting and bottleneck root-cause detection",
+        "Cross-system work discovery and IT-business OKR alignment",
+        "Transformation ROI measurement and talent burnout prevention"
+      ],
+      "licensingModel": "Subscription priced by users and synchronized delivery data volume.",
+      "discoveryQuestions": [
+        "How many software value streams and engineering toolchains (Jira, GitHub, Azure DevOps) do you measure?",
+        "Is measuring digital transformation ROI a CTO/CEO priority?"
+      ],
+      "apiAndAgenticReadiness": "High — Analytics APIs and Planview Anvi AI integration for executive conversational insights.",
+      "keywords": [
+        "viz", "value stream", "flow metrics", "cto", "cio", "engineering", "roi", "bottleneck",
+        "transformation", "outcome", "analytics", "tier 3"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/products/viz/"
+    },
+    {
+      "id": "pv-hub",
+      "name": "Planview Hub",
+      "formerName": "Tasktop Hub",
+      "category": "Value Stream Integration Platform",
+      "recommendedTiers": [2, 3],
+      "lifecycleStages": ["Planning", "Execution", "Outcome"],
+      "summary": "Model-based integration platform providing pre-built connectors for 60+ Agile, DevOps, ITSM, and PPM tools (Jira, Azure DevOps, ServiceNow, GitHub, GitLab, Salesforce) to eliminate duplicate data entry and automate traceability.",
+      "bestFor": [
+        "Enterprises connecting Planview Portfolios/PPM Pro with Jira, Azure DevOps, ServiceNow, or GitHub",
+        "Eliminating manual status handovers, duplicate updates, and audit compliance overhead",
+        "Providing executives live delivery roll-up without forcing engineering teams out of their native tools"
+      ],
+      "capabilities": [
+        "60+ pre-built, zero-code connectors across 300+ tool versions",
+        "Near-real-time bidirectional synchronization of projects, epics, issues, and financials",
+        "Visual Integration Landscape map and ROI/Hours-Saved metrics dashboard",
+        "Cloud and On-Premises hybrid integration support"
+      ],
+      "licensingModel": "Subscription priced by integration flows and synchronization volume.",
+      "discoveryQuestions": [
+        "Which existing systems (Jira, Azure DevOps, ServiceNow, Salesforce, SAP) must synchronize with Planview?",
+        "How many bidirectional artifact flows are required?"
+      ],
+      "apiAndAgenticReadiness": "High — Backbone for event-driven cross-tool synchronization alongside MCP agent connectors.",
+      "keywords": [
+        "hub", "tasktop", "integration", "jira", "azure devops", "servicenow", "github",
+        "sync", "connector", "traceability", "tier 2", "tier 3"
+      ],
+      "sourceUrl": "https://www.planview.com/products-solutions/products/hub/"
+    },
+    {
+      "id": "pv-anvi",
+      "name": "Planview Anvi AI",
+      "formerName": "Planview Copilot",
+      "category": "Embedded Generative AI Assistant & Scheduled Agents",
+      "recommendedTiers": [2, 3],
+      "lifecycleStages": ["Planning", "Execution", "Resources", "Outcome"],
+      "summary": "Planview's generative AI teammate across Portfolios, AdaptiveWork, AgilePlace, ProjectPlace, PPM Pro, Viz, and Planview.Me providing natural-language enterprise analytics, risk detection, Connected Work Graph insights, and scheduled multi-step agents.",
+      "bestFor": [
+        "Executives and PMOs seeking conversational natural-language insights over live portfolio data",
+        "Automating recurring risk checks, executive summaries, and multi-prompt scheduled agents",
+        "Organizations ready for NV AI Agent + Planview native AI synergy"
+      ],
+      "capabilities": [
+        "Planview Anvi Chat over live Planview and connected third-party data",
+        "Planview Anvi Agents (collections of up to 5 scheduled or manual prompts)",
+        "Connected Work Graph insights and Planview.Me Insights widget",
+        "Included product help chat; advanced data & agent features powered by shared annual AAUs"
+      ],
+      "licensingModel": "Consumption-based annual subscription package of Anvi AI Units (AAUs) shared across the organization's supported Planview products and users (limit: 1,000 queries/agent steps/day/user; resets annually).",
+      "discoveryQuestions": [
+        "How many executives, PMs, and analysts will query live portfolio data with conversational AI?",
+        "Do you plan to run scheduled risk/financial monitoring agents across portfolios?"
+      ],
+      "apiAndAgenticReadiness": "Native AI — Pairs directly with our custom Microsoft Foundry + MCP NV AI Agent for cross-enterprise orchestration.",
+      "keywords": [
+        "anvi", "copilot", "ai", "aau", "agent", "generative ai", "nv ai agent", "insights",
+        "connected work graph", "chat", "tier 3"
+      ],
+      "sourceUrl": "https://success.planview.com/Shared_capabilities/Planview_Anvi/Overview"
+    },
+    {
+      "id": "pv-planviewme",
+      "name": "Planview.Me",
+      "formerName": "Planview Shared Workspace",
+      "category": "Role-Based Executive & Resource Manager Dashboards",
+      "recommendedTiers": [2, 3],
+      "lifecycleStages": ["Planning", "Resources", "Outcome"],
+      "summary": "Unified, customizable role-based portal aggregating Planned-vs-Actuals budget visualizations, OKR progress, resource demand/capacity approvals, timesheets, and AI sentiment insights across Planview products.",
+      "bestFor": [
+        "CEOs, CTOs, and Business Leaders needing single-pane visibility into financial performance and strategic OKRs",
+        "Resource Managers approving staffing requests, balancing team workloads, and reviewing timesheets"
+      ],
+      "capabilities": [
+        "Business Leader views: Planned vs Actuals budgets, Software Labor Capitalization, OKR roadmap impacts",
+        "Resource Manager views: Unfilled project demand, workload capacity balancing, timesheet approvals",
+        "User-defined and admin-configured dashboard widgets with embedded Anvi AI insights"
+      ],
+      "licensingModel": "Shared capability included across Planview Portfolios, PPM Pro, and supported Planview cloud products.",
+      "discoveryQuestions": [
+        "Do C-level executives and resource managers need consolidated dashboards without navigating complex admin screens?"
+      ],
+      "apiAndAgenticReadiness": "High — Surfaces executive KPIs that our MCP Agent can summarize and trigger actions on.",
+      "keywords": [
+        "planview.me", "dashboard", "ceo", "cto", "business leader", "resource manager",
+        "planned vs actuals", "budget", "timesheet", "visibility", "tier 2", "tier 3"
+      ],
+      "sourceUrl": "https://success.planview.com/Shared_capabilities/Planview.Me/Working_with_Planview.Me/Role-Based_Use_Cases_for_Planview.Me"
+    }
+  ]
+}
