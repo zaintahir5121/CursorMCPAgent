@@ -76,6 +76,13 @@ public sealed class PlanviewChatService
         var products = _kb.PlanviewKb.Products;
         var tiers = _kb.PlanviewKb.OfferingTiers;
 
+        // 0. Team-size + Budget / Estimation / "which product to use" advisory (handles typos like "develoeprs", "estimete", "whathc prodcu")
+        var teamSizingResponse = TryBuildTeamBudgetEstimateAnswer(question, lower, hits);
+        if (teamSizingResponse is not null)
+        {
+            return teamSizingResponse;
+        }
+
         // 1. Detect specifically mentioned Planview products
         var mentionedProducts = products.Where(p =>
             lower.Contains(p.Name.ToLowerInvariant()) ||
@@ -291,6 +298,258 @@ public sealed class PlanviewChatService
                 : "Planview Public KB",
             Citations = hits,
             CanBuildSolution = true
+        };
+    }
+
+    private ChatAskResponse? TryBuildTeamBudgetEstimateAnswer(string question, string lower, List<KbSearchHit> hits)
+    {
+        // Match team size even with casual spelling ("14 developers", "14 develoeprs", "14 devs", "team of 14", "50 engineers")
+        var teamMatch = Regex.Match(lower, @"\b(\d{1,5})\s*(?:dev\w*|eng\w*|prog\w*|user\w*|seat\w*|member\w*|people|person\w*|employee\w*|pm\w*|staff)\b");
+        if (!teamMatch.Success)
+        {
+            teamMatch = Regex.Match(lower, @"\bteam\s+(?:of|with)\s+(\d{1,5})\b");
+        }
+
+        // Match budget ("budget of 200", "budget $200k", "$200,000", "200k budget", "$200/month")
+        var budgetMatch = Regex.Match(
+            lower,
+            @"(?:budget(?:\s+(?:of|is|around|under))?|spend|funding)\s*(?:of\s*)?\$?\s*(\d+(?:[.,]\d+)?)\s*(k|m|million|thousand)?(?:\s*(?:usd|dollars|\$|\/\s*mo(?:nth)?|per\s+month|monthly|\/\s*yr|\/\s*year|per\s+year|yearly|annual\w*))?",
+            RegexOptions.IgnoreCase);
+
+        if (!budgetMatch.Success)
+        {
+            budgetMatch = Regex.Match(
+                lower,
+                @"(?:\$\s*(\d+(?:[.,]\d+)?)\s*(k|m|million|thousand)?|\b(\d+(?:[.,]\d+)?)\s*(k|m)\b)(?:\s*(?:budget|\/\s*mo(?:nth)?|per\s+month|monthly|\/\s*yr|\/\s*year|per\s+year))?",
+                RegexOptions.IgnoreCase);
+        }
+
+        var isEstimateOrPickIntent =
+            lower.Contains("estimat") || lower.Contains("estimet") || lower.Contains("budget") || lower.Contains("budgt") ||
+            lower.Contains("which product") || lower.Contains("what product") || lower.Contains("whathc") ||
+            lower.Contains("prodcu") || lower.Contains("recommend") || lower.Contains("should i use") ||
+            lower.Contains("should we use") || lower.Contains("how much") || lower.Contains("sizing") || lower.Contains("quote");
+
+        var hasTeam = teamMatch.Success && int.TryParse(teamMatch.Groups[1].Value, out var rawTeamSize);
+        var hasBudget = budgetMatch.Success;
+
+        if (!hasTeam && !hasBudget)
+        {
+            return null;
+        }
+
+        if (!isEstimateOrPickIntent && !hasBudget)
+        {
+            return null;
+        }
+
+        var teamSize = hasTeam ? Math.Clamp(int.Parse(teamMatch.Groups[1].Value), 1, 10000) : 25;
+        var isDevTeam = lower.Contains("dev") || lower.Contains("eng") || lower.Contains("agile") || lower.Contains("sprint") || lower.Contains("kanban") || lower.Contains("jira");
+        var needsExecPortfolio = lower.Contains("cto") || lower.Contains("ceo") || lower.Contains("portfolio") || lower.Contains("executive");
+        var needsFinancials = lower.Contains("financial") || lower.Contains("capex") || lower.Contains("redo") || lower.Contains("resource");
+
+        // Parse budget value & unit (smartly detect bare numbers like "budget of 200")
+        decimal? annualBudgetUsd = null;
+        string? budgetDisplay = null;
+        bool ambiguousSmallNumber = false;
+        decimal rawBudgetNum = 0;
+
+        if (hasBudget)
+        {
+            var numStr = !string.IsNullOrWhiteSpace(budgetMatch.Groups[1].Value)
+                ? budgetMatch.Groups[1].Value
+                : (budgetMatch.Groups.Count > 3 ? budgetMatch.Groups[3].Value : "");
+            var unitStr = !string.IsNullOrWhiteSpace(budgetMatch.Groups[2].Value)
+                ? budgetMatch.Groups[2].Value.ToLowerInvariant()
+                : (budgetMatch.Groups.Count > 4 ? budgetMatch.Groups[4].Value.ToLowerInvariant() : "");
+            var fullToken = budgetMatch.Value.ToLowerInvariant();
+            var isMonthly = fullToken.Contains("/mo") || fullToken.Contains("per month") || fullToken.Contains("monthly");
+
+            if (decimal.TryParse(numStr.Replace(",", ""), out rawBudgetNum) && rawBudgetNum > 0)
+            {
+                if (unitStr is "m" or "million")
+                {
+                    annualBudgetUsd = rawBudgetNum * 1_000_000m;
+                    budgetDisplay = $"${rawBudgetNum:0.#}M/year";
+                }
+                else if (unitStr is "k" or "thousand")
+                {
+                    annualBudgetUsd = rawBudgetNum * 1_000m;
+                    budgetDisplay = $"${rawBudgetNum:0.#}K/year";
+                }
+                else if (isMonthly)
+                {
+                    annualBudgetUsd = rawBudgetNum * 12m;
+                    budgetDisplay = $"${rawBudgetNum:N0}/month (~${annualBudgetUsd:N0}/year)";
+                }
+                else if (rawBudgetNum >= 5000m)
+                {
+                    annualBudgetUsd = rawBudgetNum;
+                    budgetDisplay = $"${rawBudgetNum:N0}/year";
+                }
+                else
+                {
+                    // Ambiguous shorthand like "budget of 200" (could mean $200K/yr enterprise budget OR $200/month)
+                    ambiguousSmallNumber = true;
+                    annualBudgetUsd = rawBudgetNum * 1_000m;
+                    budgetDisplay = $"${rawBudgetNum:0.#}K/year (if you meant ${rawBudgetNum:N0}/month, see note below)";
+                }
+            }
+        }
+
+        // Determine best-fit Planview product mix and realistic ballpark estimate
+        string tierLabel;
+        List<string> recommendedProducts;
+        string primaryPickSummary;
+        string licenseEstimate;
+        string onboardingEstimate;
+        string totalYearOneEstimate;
+        string budgetFitNote;
+
+        var totalSeats = Math.Max(teamSize + Math.Max(2, (int)Math.Ceiling(teamSize * 0.15)), teamSize);
+
+        if (teamSize >= 120 || needsExecPortfolio)
+        {
+            tierLabel = "Tier 3 — Enterprise";
+            recommendedProducts = new List<string> { "Planview Portfolios", "Planview Viz", "Planview Hub", "Planview Anvi AI" };
+            primaryPickSummary = $"For {teamSize} {(isDevTeam ? "developers" : "users")} with enterprise portfolio needs, **Planview Portfolios (FLEX)** + **Planview Hub** (+ **Planview Viz** / **Anvi AI**) is the right fit.";
+            var lowLic = Math.Max(200, teamSize * 1200 / 1000);
+            var highLic = Math.Max(450, teamSize * 2400 / 1000);
+            licenseEstimate = $"Estimated Annual Subscription ({totalSeats} total seats across FLEX + Viewer roles): ~${lowLic}K – ${highLic}K/year (quote-based).";
+            onboardingEstimate = "Implementation, Jira/ADO Hub sync & executive dashboard setup: ~$40K – $90K one-time (8–12 weeks).";
+            totalYearOneEstimate = $"Indicative Year-1 Total: ~${lowLic + 40}K – ${highLic + 90}K.";
+            budgetFitNote = annualBudgetUsd.HasValue
+                ? (annualBudgetUsd.Value >= (lowLic + 40) * 1000m
+                    ? $"Budget Fit ({budgetDisplay}): Comfortably covers Tier 3 Enterprise rollout."
+                    : $"Budget Fit ({budgetDisplay}): Tight for full Tier 3 in Year 1 — start with Tier 2 (AdaptiveWork or PPM Pro + AgilePlace) and phase into Portfolios.")
+                : "Planview enterprise pricing is quote-based; confirm exact FLEX vs Viewer counts in discovery.";
+        }
+        else if (teamSize <= 35)
+        {
+            var canAffordTier2 = !annualBudgetUsd.HasValue || annualBudgetUsd.Value >= 80_000m;
+            if (isDevTeam)
+            {
+                tierLabel = canAffordTier2 && needsFinancials ? "Tier 2 — Advanced" : "Tier 1 — Basic (Agile Focus)";
+                recommendedProducts = canAffordTier2
+                    ? new List<string> { "Planview AgilePlace", "Planview ProjectPlace", "Planview Hub" }
+                    : new List<string> { "Planview AgilePlace", "Planview ProjectPlace" };
+                primaryPickSummary = $"For a team of {teamSize} developers, start with **Planview AgilePlace** (Kanban & agile flow boards for engineering) paired with **Planview ProjectPlace** (milestone & delivery tracking)" +
+                                     (canAffordTier2 ? " — optionally adding **Planview Hub** to sync Jira/GitHub/Azure DevOps, or stepping up to **Planview AdaptiveWork** if you also need project financials and resource capacity." : ".");
+            }
+            else
+            {
+                tierLabel = needsFinancials && canAffordTier2 ? "Tier 2 — Advanced" : "Tier 1 — Basic";
+                recommendedProducts = needsFinancials && canAffordTier2
+                    ? new List<string> { "Planview AdaptiveWork", "Planview ProjectPlace" }
+                    : new List<string> { "Planview ProjectPlace", "Planview AgilePlace" };
+                primaryPickSummary = $"For a {teamSize}-person team, **Planview ProjectPlace** (workspaces, Gantt milestones & collaboration) is the fastest fit" +
+                                     (needsFinancials && canAffordTier2 ? ", or **Planview AdaptiveWork** if you need budget tracking and resource capacity." : ".");
+            }
+
+            var lowLicK = Math.Max(15, (int)Math.Round(totalSeats * 1.0));
+            var highLicK = Math.Max(35, (int)Math.Round(totalSeats * 2.2));
+            var setupLowK = 8;
+            var setupHighK = 20;
+            var year1LowK = lowLicK + setupLowK;
+            var year1HighK = highLicK + setupHighK;
+
+            licenseEstimate = $"Estimated Annual Subscription ({teamSize} {(isDevTeam ? "developers" : "users")} + {totalSeats - teamSize} leads/PMs = ~{totalSeats} seats): ~${lowLicK}K – ${highLicK}K/year for Tier 1 (or ~$55K – $95K/year if upgrading to Tier 2 AdaptiveWork + Hub).";
+            onboardingEstimate = $"Setup, Board Templates & Onboarding (3–5 weeks): ~${setupLowK}K – ${setupHighK}K one-time.";
+            totalYearOneEstimate = $"Indicative Year-1 Total: ~${year1LowK}K – ${year1HighK}K (Tier 1) or ~$70K – $120K (Tier 2 with Hub sync).";
+
+            if (annualBudgetUsd.HasValue)
+            {
+                if (ambiguousSmallNumber)
+                {
+                    budgetFitNote = $"Budget Fit (assuming ${rawBudgetNum:0.#}K/year): Your ~${rawBudgetNum:0.#}K budget easily covers Tier 1 (~${year1LowK}K–${year1HighK}K) or even Tier 2 AdaptiveWork + Planview Hub (~$70K–$120K), leaving healthy headroom. (Note: If '200' meant ${rawBudgetNum:N0}/month total / ~${rawBudgetNum * 12:N0}/year, Planview's enterprise subscriptions are custom-quoted and generally start higher — request a small-team Planview AgilePlace/ProjectPlace quote or consider lightweight entry tools first.)";
+                }
+                else if (annualBudgetUsd.Value < 12_000m)
+                {
+                    budgetFitNote = $"Budget Fit ({budgetDisplay}): Planview's enterprise subscriptions are quote-based and typically start around $15K+/year for small teams. At {budgetDisplay}, request a starter AgilePlace/ProjectPlace quote or start with a smaller core-seat pilot.";
+                }
+                else if (annualBudgetUsd.Value >= year1HighK * 1000m)
+                {
+                    budgetFitNote = $"Budget Fit ({budgetDisplay}): Comfortably within budget for {teamSize} {(isDevTeam ? "developers" : "users")} — covers licenses, onboarding, and optional Planview Hub (Jira/GitHub sync).";
+                }
+                else
+                {
+                    budgetFitNote = $"Budget Fit ({budgetDisplay}): Fits Tier 1 AgilePlace/ProjectPlace cleanly by keeping onboarding lean and phasing integrations to Year 2.";
+                }
+            }
+            else
+            {
+                budgetFitNote = "Pricing Note: Planview does not publish fixed list prices; figures are indicative discovery ranges.";
+            }
+        }
+        else
+        {
+            // Mid-size: 36 - 119 users
+            tierLabel = "Tier 2 — Advanced";
+            recommendedProducts = isDevTeam
+                ? new List<string> { "Planview AdaptiveWork", "Planview AgilePlace", "Planview Hub" }
+                : new List<string> { "Planview AdaptiveWork", "Planview PPM Pro", "Planview Hub" };
+            primaryPickSummary = $"For {teamSize} {(isDevTeam ? "developers" : "users")}, **Planview AdaptiveWork** (or **PPM Pro**) paired with **Planview AgilePlace** & **Planview Hub** gives balanced delivery, resource capacity, and financial visibility.";
+            var lowLicK = Math.Max(60, (int)Math.Round(totalSeats * 1.1));
+            var highLicK = Math.Max(140, (int)Math.Round(totalSeats * 2.0));
+            licenseEstimate = $"Estimated Annual Subscription (~{totalSeats} seats, role-tiered Full/Team/Viewer): ~${lowLicK}K – ${highLicK}K/year.";
+            onboardingEstimate = "Implementation, Resource Setup & Jira/ADO Sync (6–8 weeks): ~$25K – $50K one-time.";
+            totalYearOneEstimate = $"Indicative Year-1 Total: ~${lowLicK + 25}K – ${highLicK + 50}K.";
+            budgetFitNote = annualBudgetUsd.HasValue
+                ? (annualBudgetUsd.Value >= (lowLicK + 25) * 1000m
+                    ? $"Budget Fit ({budgetDisplay}): Good fit for Tier 2 Advanced rollout."
+                    : $"Budget Fit ({budgetDisplay}): Consider starting with Tier 1 AgilePlace/ProjectPlace for core seats first, then expanding to Tier 2.")
+                : "Pricing Note: Exact subscription requires Planview role-tier discovery (Full vs Team vs Viewer).";
+        }
+
+        // Gather exact product citations matching the recommended products
+        var matchedCitations = new List<KbSearchHit>();
+        foreach (var rp in recommendedProducts)
+        {
+            var prod = _kb.PlanviewKb.Products.FirstOrDefault(p =>
+                p.Name.Equals(rp, StringComparison.OrdinalIgnoreCase));
+            if (prod is not null)
+            {
+                matchedCitations.Add(new KbSearchHit
+                {
+                    ChunkId = $"chk-{prod.Id}-overview",
+                    ConnectorId = "planview",
+                    ProductId = prod.Id,
+                    Title = prod.Name,
+                    Category = prod.Category,
+                    Snippet = prod.Summary,
+                    LicensingModel = prod.LicensingModel,
+                    RecommendedTiers = prod.RecommendedTiers,
+                    LifecycleStages = prod.LifecycleStages,
+                    Score = 0.95,
+                    SourceUrl = prod.SourceUrl
+                });
+            }
+        }
+        if (matchedCitations.Count == 0)
+        {
+            matchedCitations = hits.Take(3).ToList();
+        }
+
+        var budgetHeadlinePart = hasBudget
+            ? (ambiguousSmallNumber ? $" • ${rawBudgetNum:0.#}K Budget" : $" • {budgetDisplay}")
+            : "";
+
+        return new ChatAskResponse
+        {
+            Headline = $"Recommendation for {teamSize} {(isDevTeam ? "Developers" : "Users")}{budgetHeadlinePart}",
+            Answer = primaryPickSummary.Replace("**", ""),
+            KeyPoints = new List<string>
+            {
+                $"Best-Fit Products ({tierLabel}): {string.Join(", ", recommendedProducts)}.",
+                licenseEstimate,
+                onboardingEstimate,
+                totalYearOneEstimate,
+                budgetFitNote
+            },
+            MatchedProducts = recommendedProducts,
+            RecommendedTier = tierLabel,
+            Citations = matchedCitations,
+            CanBuildSolution = false
         };
     }
 

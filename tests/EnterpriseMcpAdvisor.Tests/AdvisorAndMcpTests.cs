@@ -76,6 +76,27 @@ public class AdvisorAndMcpTests
     }
 
     [Fact]
+    public async Task PlanviewAmaChatbot_EstimatesAndRecommendsProductForTeamSizeAndBudgetIncludingTypos()
+    {
+        var typoPrompt = await _chat.AskAsync("i have 14 develoeprs i need to estimete and we have budget of 200 whathc prodcu ti use");
+        Assert.Contains("14", typoPrompt.Headline);
+        Assert.Contains(typoPrompt.MatchedProducts, p => p.Contains("AgilePlace"));
+        Assert.Contains(typoPrompt.KeyPoints, k => k.Contains("Indicative Year-1 Total"));
+        Assert.Contains(typoPrompt.KeyPoints, k => k.Contains("200"));
+        Assert.NotEmpty(typoPrompt.Citations);
+
+        var explicitBudget = await _chat.AskAsync("I have 14 developers, need an estimate, and have a budget of $200k — which Planview product should we use?");
+        Assert.Contains("14 Developers", explicitBudget.Headline);
+        Assert.Contains("$200K/year", explicitBudget.Headline);
+        Assert.Contains(explicitBudget.MatchedProducts, p => p.Contains("AgilePlace"));
+        Assert.NotEmpty(explicitBudget.Citations);
+
+        var largeTeam = await _chat.AskAsync("We have 150 engineers and a $400k budget, which Planview product fits?");
+        Assert.Contains("Tier 3", largeTeam.RecommendedTier ?? string.Empty);
+        Assert.Contains(largeTeam.MatchedProducts, p => p.Contains("Portfolios"));
+    }
+
+    [Fact]
     public async Task DeliveryWorkflow_EnforcesBuildValidateApprovePublishGate()
     {
         var built = await _workflow.BuildSolutionAsync(new WorkflowBuildRequest

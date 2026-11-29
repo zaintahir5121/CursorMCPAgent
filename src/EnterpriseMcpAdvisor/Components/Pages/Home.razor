@@ -1,127 +1,66 @@
 @page "/"
 @inject PlanviewChatService ChatService
-@inject KnowledgeBaseService KbService
-@inject DeliveryWorkflowService WorkflowService
-@inject McpServerService McpService
 @inject IJSRuntime JS
 
-<div class="chat-shell">
-    <!-- Slim Executive Header -->
-    <header class="topbar">
-        <div class="topbar-inner">
-            <div class="brand">
-                <div class="brand-badge">PV</div>
-                <div>
-                    <h1 class="brand-title">Planview AI Advisor</h1>
-                    <p class="brand-sub">Ask Me Anything • Central MCP Agent (.NET 8 + Azure AI Foundry) • Public Planview Knowledge Base</p>
-                </div>
-            </div>
-
-            <div class="topbar-actions">
-                <span class="live-pill">
-                    <span class="live-dot"></span>
-                    MCP Live (/mcp) • @KbService.PlanviewKb.Products.Count Products
-                </span>
-                <button type="button" class="top-btn @(ShowWorkflowDrawer ? "top-btn-active" : "")" @onclick="ToggleWorkflowDrawer">
-                    Govern &amp; Publish
-                    @if (ActiveWorkflow is not null)
-                    {
-                        <span class="btn-count">@GetWorkflowStepNumber(ActiveWorkflow.Status)/6</span>
-                    }
-                </button>
-                <button type="button" class="top-btn @(ShowDocsModal ? "top-btn-active" : "")" @onclick="() => ShowDocsModal = true">
-                    Architecture &amp; Proposal
-                </button>
+<div class="simple-shell">
+    <header class="simple-header">
+        <div class="simple-header-inner">
+            <span class="simple-brand">Planview Advisor</span>
+            <div class="simple-actions">
+                <button type="button" class="link-btn" @onclick="() => ShowDocsModal = true">Diagrams &amp; Proposal</button>
                 @if (Messages.Count > 0)
                 {
-                    <button type="button" class="top-btn top-btn-ghost" @onclick="ResetChat">New Chat</button>
+                    <button type="button" class="link-btn" @onclick="ResetChat">New chat</button>
                 }
             </div>
         </div>
     </header>
 
-    <!-- Main One-Page Chatbot Canvas -->
-    <main class="chat-main" id="chat-scroll-container">
-        <div class="chat-container">
+    <main class="simple-main" id="chat-scroll-container">
+        <div class="simple-container">
             @if (Messages.Count == 0)
             {
-                <section class="hero-card">
-                    <div class="hero-badge">PLANVIEW PUBLIC KNOWLEDGE BASE • CENTRAL MCP AGENT</div>
-                    <h2 class="hero-title">Ask Me Anything about Planview</h2>
-                    <p class="hero-desc">
-                        Ask any question about Planview products, Tier 1/2/3 offerings, licensing &amp; pricing discovery,
-                        CTO/CEO dashboards, global resources, project financials, NV MSP, or Salesforce/OutSystems MCP integration.
-                        Every answer is grounded in verified public Planview listings with clickable citations.
+                <div class="welcome-box">
+                    <h1 class="welcome-title">Ask anything about Planview</h1>
+                    <p class="welcome-sub">
+                        Ask about products, team sizing, budgets, estimates, or licensing.
                     </p>
 
-                    <div class="flow-mini-strip" title="End-to-End Governed Flow">
-                        <span>Client Agent</span>
-                        <span class="arrow">&rarr;</span>
-                        <span>Central MCP</span>
-                        <span class="arrow">&rarr;</span>
-                        <span>Public KB</span>
-                        <span class="arrow">&rarr;</span>
-                        <span>Govern &amp; Build</span>
-                        <span class="arrow">&rarr;</span>
-                        <span>Validate</span>
-                        <span class="arrow">&rarr;</span>
-                        <span>Approval</span>
-                        <span class="arrow">&rarr;</span>
-                        <span class="flow-highlight">Publish to VM / Agent</span>
-                    </div>
-
-                    <div class="starter-grid">
-                        @foreach (var prompt in StarterPrompts)
+                    <div class="example-list">
+                        @foreach (var example in ExampleQuestions)
                         {
-                            <button type="button" class="starter-card" @onclick="() => SendPromptAsync(prompt.Question)" disabled="@IsThinking">
-                                <span class="starter-tag">@prompt.Tag</span>
-                                <span class="starter-text">@prompt.Question</span>
+                            <button type="button" class="example-chip" @onclick="() => SendPromptAsync(example)" disabled="@IsThinking">
+                                @example
                             </button>
                         }
                     </div>
-                </section>
+                </div>
             }
             else
             {
-                <!-- Compact Quick-Switch Prompts Strip while chatting -->
-                <div class="quick-bar">
-                    <span class="quick-bar-label">Try asking:</span>
-                    @foreach (var prompt in StarterPrompts.Take(4))
-                    {
-                        <button type="button" class="quick-pill" @onclick="() => SendPromptAsync(prompt.Question)" disabled="@IsThinking">
-                            @prompt.Tag
-                        </button>
-                    }
-                </div>
-
-                <!-- Chat Feed -->
-                <div class="message-list">
+                <div class="msg-feed">
                     @foreach (var msg in Messages)
                     {
                         if (msg.Role == "user")
                         {
-                            <div class="msg-row msg-row-user">
-                                <div class="bubble-user">@msg.Text</div>
+                            <div class="msg-row msg-user">
+                                <div class="user-bubble">@msg.Text</div>
                             </div>
                         }
                         else
                         {
-                            <div class="msg-row msg-row-bot">
-                                <div class="bot-avatar">AI</div>
-                                <div class="bubble-bot">
-                                    <div class="bot-head">
-                                        <h3 class="bot-headline">@(msg.Headline ?? "Planview Knowledge Base Answer")</h3>
-                                        @if (!string.IsNullOrWhiteSpace(msg.RecommendedTier))
-                                        {
-                                            <span class="tier-pill">@msg.RecommendedTier</span>
-                                        }
-                                    </div>
+                            <div class="msg-row msg-bot">
+                                <div class="bot-card">
+                                    @if (!string.IsNullOrWhiteSpace(msg.Headline))
+                                    {
+                                        <div class="bot-title">@msg.Headline</div>
+                                    }
 
-                                    <p class="bot-answer">@msg.Text</p>
+                                    <p class="bot-text">@msg.Text</p>
 
                                     @if (msg.KeyPoints.Count > 0)
                                     {
-                                        <ul class="bot-points">
+                                        <ul class="bot-list">
                                             @foreach (var pt in msg.KeyPoints)
                                             {
                                                 <li>@pt</li>
@@ -129,40 +68,16 @@
                                         </ul>
                                     }
 
-                                    @if (msg.MatchedProducts.Count > 0)
+                                    @if (msg.Citations.Count > 0)
                                     {
-                                        <div class="product-tags">
-                                            @foreach (var prod in msg.MatchedProducts)
+                                        <div class="source-row">
+                                            <span class="source-label">Sources:</span>
+                                            @foreach (var cite in msg.Citations.Take(3))
                                             {
-                                                <span class="prod-chip">@prod</span>
+                                                <a class="source-link" href="@cite.SourceUrl" target="_blank" rel="noopener">@cite.Title</a>
                                             }
                                         </div>
                                     }
-
-                                    @if (msg.Citations.Count > 0)
-                                    {
-                                        <div class="citation-box">
-                                            <div class="citation-label">Grounded Planview Knowledge Base Sources:</div>
-                                            <div class="citation-links">
-                                                @foreach (var cite in msg.Citations.Take(4))
-                                                {
-                                                    <a class="cite-pill" href="@cite.SourceUrl" target="_blank" rel="noopener">
-                                                        @cite.Title <span class="cite-score">@($"{cite.Score:P0}")</span>
-                                                    </a>
-                                                }
-                                            </div>
-                                        </div>
-                                    }
-
-                                    <div class="bot-footer">
-                                        <span class="engine-note">@msg.Engine</span>
-                                        @if (msg.CanBuildSolution)
-                                        {
-                                            <button type="button" class="workflow-trigger-btn" @onclick="() => LaunchWorkflowFromMessageAsync(msg.SourcePrompt ?? msg.Text)">
-                                                Build &rarr; Validate &rarr; Approve &rarr; Publish
-                                            </button>
-                                        }
-                                    </div>
                                 </div>
                             </div>
                         }
@@ -170,11 +85,8 @@
 
                     @if (IsThinking)
                     {
-                        <div class="msg-row msg-row-bot">
-                            <div class="bot-avatar">AI</div>
-                            <div class="bubble-bot thinking-bubble">
-                                Querying Planview Public Knowledge Base via Central MCP Agent...
-                            </div>
+                        <div class="msg-row msg-bot">
+                            <div class="bot-card thinking">Thinking...</div>
                         </div>
                     }
                 </div>
@@ -182,205 +94,45 @@
         </div>
     </main>
 
-    <!-- Bottom Pinned Chat Input -->
-    <footer class="composer-bar">
-        <form class="composer-form" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
-            <input class="composer-input"
+    <footer class="input-bar">
+        <form class="input-form" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
+            <input class="chat-input"
                    type="text"
                    @bind="UserInput"
                    @bind:event="oninput"
-                   placeholder="Ask me anything about Planview (products, Tier 1/2/3, pricing discovery, CTO/CEO dashboards, resources, NV MSP)..."
+                   placeholder="Ask e.g. I have 14 developers and a budget of $200k, which Planview product should I use?"
                    disabled="@IsThinking" />
-            <button type="submit" class="composer-send" disabled="@(IsThinking || string.IsNullOrWhiteSpace(UserInput))">
-                @(IsThinking ? "Thinking..." : "Ask")
+            <button type="submit" class="send-btn" disabled="@(IsThinking || string.IsNullOrWhiteSpace(UserInput))">
+                Send
             </button>
         </form>
-        <div class="composer-hint">
-            Grounded in @KbService.PlanviewKb.Products.Count public Planview products &amp; 3 offering tiers • Central MCP Endpoint: <code>POST /mcp</code> (@McpService.Tools.Count tools)
-        </div>
     </footer>
 </div>
 
-<!-- SLIDE-OVER DRAWER 1: GOVERN -> VALIDATE -> APPROVE -> PUBLISH TO VM/AGENT -->
-@if (ShowWorkflowDrawer)
-{
-    <div class="drawer-backdrop" @onclick="() => ShowWorkflowDrawer = false"></div>
-    <aside class="drawer-panel">
-        <div class="drawer-head">
-            <div>
-                <div class="drawer-kicker">CENTRAL MCP GOVERNED DELIVERY PIPELINE</div>
-                <h2 class="drawer-title">Build &rarr; Validate &rarr; Approve &rarr; Publish</h2>
-            </div>
-            <button type="button" class="close-btn" @onclick="() => ShowWorkflowDrawer = false">&times;</button>
-        </div>
-
-        <div class="drawer-body">
-            <!-- 6-Stage Progress Stepper -->
-            @{
-                var currentStep = ActiveWorkflow is null ? 0 : GetWorkflowStepNumber(ActiveWorkflow.Status);
-            }
-            <div class="stepper">
-                <div class="step @(currentStep >= 1 ? "done" : "")"><span>1</span>Client Agent</div>
-                <div class="step @(currentStep >= 2 ? "done" : "")"><span>2</span>MCP + KB</div>
-                <div class="step @(currentStep >= 3 ? "done" : "")"><span>3</span>Build</div>
-                <div class="step @(currentStep >= 4 ? "done" : "")"><span>4</span>Validate</div>
-                <div class="step @(currentStep >= 5 ? "done" : "")"><span>5</span>Approval</div>
-                <div class="step @(currentStep >= 6 ? "done" : "")"><span>6</span>Publish VM</div>
-            </div>
-
-            <!-- Start / Trigger New Build -->
-            <div class="wf-card">
-                <label class="wf-label">Client Agent Source</label>
-                <select class="wf-input" @bind="SelectedClientAgent">
-                    <option value="One-Page Planview AMA Chatbot">One-Page Planview AMA Chatbot</option>
-                    <option value="GitHub Copilot Agent">GitHub Copilot Agent (via /mcp)</option>
-                    <option value="Custom Enterprise MCP Agent">Custom Enterprise MCP Agent</option>
-                </select>
-
-                <label class="wf-label" style="margin-top:10px;">Requirement to Build from Planview KB</label>
-                <textarea class="wf-input" rows="2" @bind="WorkflowPrompt" placeholder="Describe what to build from the Planview KB..."></textarea>
-
-                <label class="wf-label" style="margin-top:10px;">Publish Target (After Approval)</label>
-                <select class="wf-input" @bind="SelectedPublishTarget">
-                    <option value="Azure VM Showcase">Azure VM Showcase (Live Demo Server)</option>
-                    <option value="Live MCP Agent Endpoint">Live MCP Showcase Agent Endpoint</option>
-                </select>
-
-                <button type="button" class="wf-btn wf-btn-primary" style="margin-top:12px;" @onclick="BuildNewWorkflowAsync">
-                    Step 1–3: Query KB &amp; Govern Build Solution
-                </button>
-            </div>
-
-            @if (ActiveWorkflow is not null)
-            {
-                <div class="wf-card">
-                    <div class="wf-status-row">
-                        <strong>@ActiveWorkflow.RunId</strong>
-                        <span class="status-chip status-@ActiveWorkflow.Status.ToLowerInvariant()">@FormatStatus(ActiveWorkflow.Status)</span>
-                    </div>
-                    <div class="wf-summary-title">@ActiveWorkflow.Title</div>
-                    <p class="wf-summary-text">@ActiveWorkflow.SolutionSummary</p>
-
-                    <div class="wf-subhead">Generated Artifacts (Governed)</div>
-                    <ul class="wf-list">
-                        @foreach (var art in ActiveWorkflow.BlueprintArtifacts)
-                        {
-                            <li>@art</li>
-                        }
-                    </ul>
-
-                    <!-- Step 4: Validate -->
-                    @if (ActiveWorkflow.Status == "Built")
-                    {
-                        <button type="button" class="wf-btn wf-btn-green" @onclick="RunValidate">
-                            Step 4: Run Automated Validation &amp; Guardrails
-                        </button>
-                    }
-
-                    @if (ActiveWorkflow.ValidationChecks.Count > 0)
-                    {
-                        <div class="wf-subhead">Validation Checks (@ActiveWorkflow.ValidationChecks.Count(c => c.Passed)/@ActiveWorkflow.ValidationChecks.Count Passed)</div>
-                        <div class="check-list">
-                            @foreach (var chk in ActiveWorkflow.ValidationChecks)
-                            {
-                                <div class="check-row @(chk.Passed ? "check-pass" : "check-fail")">
-                                    <strong>@(chk.Passed ? "PASS" : "FAIL") • @chk.Name</strong>
-                                    <div>@chk.Detail</div>
-                                </div>
-                            }
-                        </div>
-                    }
-
-                    <!-- Step 5: Send for Approval -->
-                    @if (ActiveWorkflow.Status == "Validated")
-                    {
-                        <button type="button" class="wf-btn wf-btn-amber" style="margin-top:10px;" @onclick="RunSubmitApproval">
-                            Step 5: Send for Human Approval
-                        </button>
-                    }
-
-                    <!-- Step 5B & 6: Human Approval Gate -> Publish to VM / Agent -->
-                    @if (ActiveWorkflow.Status == "PendingApproval")
-                    {
-                        <div class="approval-gate-box">
-                            <div class="wf-subhead" style="color:#92400e; margin-top:0;">Human Approval Gate (Publish Locked Until Approved)</div>
-                            <label class="wf-label">Approver Name</label>
-                            <input class="wf-input" @bind="ApproverName" />
-                            <label class="wf-label" style="margin-top:8px;">Approval Note</label>
-                            <input class="wf-input" @bind="ApprovalNote" />
-                            <div class="approval-actions">
-                                <button type="button" class="wf-btn wf-btn-green" @onclick="RunApproveAndPublish">
-                                    Approve &amp; Publish to @SelectedPublishTarget
-                                </button>
-                                <button type="button" class="wf-btn wf-btn-outline" @onclick="RunRequestRevision">
-                                    Request Revision
-                                </button>
-                            </div>
-                        </div>
-                    }
-
-                    <!-- Step 6: Published Live Banner -->
-                    @if (ActiveWorkflow.Status == "ApprovedAndPublished")
-                    {
-                        <div class="published-box">
-                            <div class="published-badge">APPROVED &amp; PUBLISHED LIVE</div>
-                            <div class="published-meta"><strong>Target:</strong> @ActiveWorkflow.PublishTargetType (@ActiveWorkflow.PublishedVmName)</div>
-                            <div class="published-meta"><strong>Showcase Endpoint:</strong> <code>@ActiveWorkflow.PublishedEndpointUrl</code></div>
-                            <div class="published-meta"><strong>Approved By:</strong> @ActiveWorkflow.ApproverName — "@ActiveWorkflow.ApprovalNote"</div>
-                        </div>
-                    }
-
-                    <!-- Audit Trail -->
-                    <div class="wf-subhead">Governance Audit Trail</div>
-                    <div class="audit-list">
-                        @foreach (var ev in ActiveWorkflow.AuditLog)
-                        {
-                            <div class="audit-item">
-                                <div class="audit-head"><strong>@ev.Step</strong> <span>@ev.Status</span></div>
-                                <div class="audit-detail">@ev.Detail</div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            }
-        </div>
-    </aside>
-}
-
-<!-- MODAL 2: ARCHITECTURE DIAGRAMS (WITH SERVICE LOGOS) & WORD PROPOSAL DOWNLOAD -->
 @if (ShowDocsModal)
 {
-    <div class="drawer-backdrop" @onclick="() => ShowDocsModal = false"></div>
+    <div class="modal-backdrop" @onclick="() => ShowDocsModal = false"></div>
     <div class="docs-modal">
-        <div class="drawer-head">
-            <div>
-                <div class="drawer-kicker">SOLUTION ARCHITECTURE &amp; EXECUTIVE DELIVERABLES</div>
-                <h2 class="drawer-title">Draw.io Diagrams (with Service Logos) &amp; Word Proposal</h2>
-            </div>
+        <div class="modal-head">
+            <span class="modal-title">Architecture Diagrams &amp; Proposal</span>
             <button type="button" class="close-btn" @onclick="() => ShowDocsModal = false">&times;</button>
         </div>
 
-        <div class="docs-modal-body">
-            <div class="download-strip">
-                <a class="dl-btn dl-primary" href="/api/downloads/docs/Solution-Proposal-Enterprise-MCP-Agentic-Advisor.docx" target="_blank">
-                    Download Word Solution Proposal (.docx)
-                </a>
-                <a class="dl-btn" href="/api/downloads/docs/Executive-Presentation-Enterprise-MCP-Advisor.pptx" target="_blank">
-                    Download Executive Deck (.pptx)
-                </a>
-                <a class="dl-btn" href="/api/downloads/diagrams/@ActiveDiagramDrawio" target="_blank">
-                    Download Editable .drawio
-                </a>
+        <div class="modal-body">
+            <div class="download-row">
+                <a class="dl-link dl-primary" href="/api/downloads/docs/Solution-Proposal-Enterprise-MCP-Agentic-Advisor.docx" target="_blank">Word Proposal (.docx)</a>
+                <a class="dl-link" href="/api/downloads/docs/Executive-Presentation-Enterprise-MCP-Advisor.pptx" target="_blank">Presentation (.pptx)</a>
+                <a class="dl-link" href="/api/downloads/diagrams/@ActiveDiagramDrawio" target="_blank">Editable .drawio</a>
             </div>
 
-            <div class="diagram-tabs">
-                <button type="button" class="diag-tab @(SelectedDiagram == 1 ? "active" : "")" @onclick="() => SelectedDiagram = 1">1. High-Level Architecture</button>
-                <button type="button" class="diag-tab @(SelectedDiagram == 2 ? "active" : "")" @onclick="() => SelectedDiagram = 2">2. Low-Level Design (.NET 8)</button>
-                <button type="button" class="diag-tab @(SelectedDiagram == 3 ? "active" : "")" @onclick="() => SelectedDiagram = 3">3. Public KB Pipeline</button>
-                <button type="button" class="diag-tab @(SelectedDiagram == 4 ? "active" : "")" @onclick="() => SelectedDiagram = 4">4. Govern &rarr; Publish &amp; Tiers</button>
+            <div class="tab-row">
+                <button type="button" class="tab-btn @(SelectedDiagram == 1 ? "active" : "")" @onclick="() => SelectedDiagram = 1">1. High-Level Architecture</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 2 ? "active" : "")" @onclick="() => SelectedDiagram = 2">2. Low-Level Design</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 3 ? "active" : "")" @onclick="() => SelectedDiagram = 3">3. KB Pipeline</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 4 ? "active" : "")" @onclick="() => SelectedDiagram = 4">4. Govern &amp; Tiers</button>
             </div>
 
-            <div class="diagram-frame">
+            <div class="diagram-box">
                 <img src="/diagrams/@ActiveDiagramPng" alt="Architecture Diagram" />
             </div>
         </div>
@@ -388,32 +140,16 @@
 }
 
 @code {
-    private sealed record StarterPrompt(string Tag, string Question);
-
-    private readonly List<StarterPrompt> StarterPrompts = new()
+    private readonly List<string> ExampleQuestions = new()
     {
-        new("CTO/CEO & Global Resources", "Which Planview products fit CTO/CEO visibility, global resource planning, and project budgets?"),
-        new("Tier 1 vs Tier 2 vs Tier 3", "Compare Planview Tier 1 Basic, Tier 2 Advanced, and Tier 3 Enterprise offerings."),
-        new("FLEX Licensing & Pricing", "How does Planview Portfolios FLEX licensing and pricing discovery work?"),
-        new("Product Comparison", "What is the difference between Planview AdaptiveWork, PPM Pro, and ProjectPlace?"),
-        new("Viz, Hub & Anvi AI", "Explain how Planview Viz, Planview Hub, and Planview Anvi AI work together."),
-        new("MCP, NV MSP & Publishing", "How do Central MCP, NV MSP user provisioning, and the Govern -> Approve -> Publish flow work?")
+        "I have 14 developers, need an estimate, and have a budget of $200k — which Planview product should we use?",
+        "Compare Planview Tier 1 Basic, Tier 2 Advanced, and Tier 3 Enterprise",
+        "What is the difference between AgilePlace, AdaptiveWork, and Planview Portfolios?"
     };
 
     private List<ChatMessageItem> Messages { get; set; } = new();
     private string UserInput { get; set; } = string.Empty;
     private bool IsThinking { get; set; }
-
-    // Govern -> Validate -> Approve -> Publish Drawer State
-    private bool ShowWorkflowDrawer { get; set; }
-    private DeliveryWorkflowRun? ActiveWorkflow { get; set; }
-    private string SelectedClientAgent { get; set; } = "One-Page Planview AMA Chatbot";
-    private string SelectedPublishTarget { get; set; } = "Azure VM Showcase";
-    private string WorkflowPrompt { get; set; } = "Enterprise Planview Tier 3 solution for CTO/CEO visibility, global resources, budgets & NV MSP";
-    private string ApproverName { get; set; } = "CTIO / Lead Solution Architect";
-    private string ApprovalNote { get; set; } = "Validated citations & tier sizing; approved to publish showcase VM.";
-
-    // Architecture & Proposal Modal State
     private bool ShowDocsModal { get; set; }
     private int SelectedDiagram { get; set; } = 1;
 
@@ -464,12 +200,7 @@
                 Headline = result.Headline,
                 Text = result.Answer,
                 KeyPoints = result.KeyPoints,
-                MatchedProducts = result.MatchedProducts,
-                RecommendedTier = result.RecommendedTier,
-                Citations = result.Citations,
-                Engine = result.Engine,
-                SourcePrompt = question,
-                CanBuildSolution = result.CanBuildSolution
+                Citations = result.Citations
             });
         }
         finally
@@ -485,76 +216,6 @@
         Messages.Clear();
         UserInput = string.Empty;
     }
-
-    private void ToggleWorkflowDrawer()
-    {
-        ShowWorkflowDrawer = !ShowWorkflowDrawer;
-    }
-
-    private async Task LaunchWorkflowFromMessageAsync(string prompt)
-    {
-        WorkflowPrompt = prompt;
-        ShowWorkflowDrawer = true;
-        await BuildNewWorkflowAsync();
-    }
-
-    private async Task BuildNewWorkflowAsync()
-    {
-        ActiveWorkflow = await WorkflowService.BuildSolutionAsync(new WorkflowBuildRequest
-        {
-            Prompt = WorkflowPrompt,
-            ClientAgent = SelectedClientAgent,
-            TargetType = SelectedPublishTarget
-        });
-    }
-
-    private void RunValidate()
-    {
-        if (ActiveWorkflow is null) return;
-        ActiveWorkflow = WorkflowService.ValidateRun(ActiveWorkflow.RunId);
-    }
-
-    private void RunSubmitApproval()
-    {
-        if (ActiveWorkflow is null) return;
-        ActiveWorkflow = WorkflowService.SubmitForApproval(ActiveWorkflow.RunId, SelectedClientAgent);
-    }
-
-    private void RunApproveAndPublish()
-    {
-        if (ActiveWorkflow is null) return;
-        ActiveWorkflow = WorkflowService.ApproveAndPublish(ActiveWorkflow.RunId, new WorkflowApprovalRequest
-        {
-            ApproverName = ApproverName,
-            TargetType = SelectedPublishTarget,
-            Note = ApprovalNote
-        });
-    }
-
-    private void RunRequestRevision()
-    {
-        if (ActiveWorkflow is null) return;
-        ActiveWorkflow = WorkflowService.RequestRevision(ActiveWorkflow.RunId, ApproverName, ApprovalNote);
-    }
-
-    private static int GetWorkflowStepNumber(string status) => status switch
-    {
-        "Built" => 3,
-        "Validated" => 4,
-        "PendingApproval" => 5,
-        "ApprovedAndPublished" => 6,
-        _ => 3
-    };
-
-    private static string FormatStatus(string status) => status switch
-    {
-        "Built" => "Built (Needs Validation)",
-        "Validated" => "Validated (Ready for Approval)",
-        "PendingApproval" => "Pending Human Approval",
-        "ApprovedAndPublished" => "Approved & Published Live",
-        "RevisionRequested" => "Revision Requested",
-        _ => status
-    };
 
     private async Task ScrollToBottomAsync()
     {
