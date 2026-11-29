@@ -488,80 +488,95 @@ class DiagramBuilder:
 
 class ReferenceHldBuilder:
     """
-    Generates a clean, minimalist top-down High-Level Architecture diagram modeled directly
-    after the user's reference style (graph-grid canvas, pastel blue/mint/amber/grey nodes,
-    dashed green multi-agent container, cylinder Session Store, split Observability card,
-    3 MCP servers + 3 grouped tool/target rows) with embedded vector service logos in both
-    native Draw.io (.drawio) XML and high-DPI PNG render.
+    Generates a cleanly layered and grouped top-down High-Level Architecture diagram
+    (graph-grid canvas, explicit numbered Layer bands, titled visual grouping containers,
+    pastel blue/mint/amber/grey nodes, dashed green Central MCP Agent Core, cylinder
+    Session Store, split Observability card, 3 MCP servers, 3 grouped target containers,
+    AND native Draw.io layer cells + embedded vector service logos).
     """
 
-    def __init__(self, name: str, title: str, width: int = 1600, height: int = 1020):
+    def __init__(self, name: str, title: str, width: int = 1660, height: int = 1080):
         self.name = name
         self.title = title
         self.width = width
         self.height = height
+        self.layer_bands = []
         self.containers = []
         self.boxes = []
         self.cylinders = []
         self.split_boxes = []
         self.texts = []
         self.edges = []
-        self._id = 10
+        self._id = 20
 
     def _next_id(self) -> str:
         self._id += 1
         return f"hld_{self._id}"
 
+    def add_layer_band(self, x, y, w, h, layer_tag, title, fill="#F8FAFC", stroke="#CBD5E1",
+                       tag_fill="#1D4ED8", title_color="#0F172A"):
+        lid = self._next_id()
+        self.layer_bands.append({
+            "id": lid, "x": x, "y": y, "w": w, "h": h,
+            "layer_tag": layer_tag, "title": title,
+            "fill": fill, "stroke": stroke, "tag_fill": tag_fill, "title_color": title_color
+        })
+        return lid
+
     def add_container(self, x, y, w, h, title="", fill="none", stroke="#52B788",
-                      dashed=False, title_y_offset=18, radius=10, title_color="#0F172A"):
+                      dashed=False, title_y_offset=18, radius=10, title_color="#0F172A", layer_idx=1):
         cid = self._next_id()
         self.containers.append({
             "id": cid, "x": x, "y": y, "w": w, "h": h, "title": title,
             "fill": fill, "stroke": stroke, "dashed": dashed,
-            "title_y_offset": title_y_offset, "radius": radius, "title_color": title_color
+            "title_y_offset": title_y_offset, "radius": radius, "title_color": title_color,
+            "layer_idx": layer_idx
         })
         return cid
 
     def add_box(self, x, y, w, h, lines, fill="#D8ECFF", stroke="#5B9BD5",
-                text_color="#0F172A", icons=None, font_size=13.5, bold_first=True, radius=8):
+                text_color="#0F172A", icons=None, font_size=13.0, bold_first=True, radius=8, layer_idx=1):
         bid = self._next_id()
         self.boxes.append({
             "id": bid, "x": x, "y": y, "w": w, "h": h, "lines": lines,
             "fill": fill, "stroke": stroke, "text_color": text_color,
-            "icons": icons or [], "font_size": font_size, "bold_first": bold_first, "radius": radius
+            "icons": icons or [], "font_size": font_size, "bold_first": bold_first,
+            "radius": radius, "layer_idx": layer_idx
         })
         return bid
 
     def add_cylinder(self, x, y, w, h, title, fill="#D8ECFF", stroke="#5B9BD5",
-                     text_color="#0F172A", icons=None):
+                     text_color="#0F172A", icons=None, layer_idx=2):
         cid = self._next_id()
         self.cylinders.append({
             "id": cid, "x": x, "y": y, "w": w, "h": h, "title": title,
-            "fill": fill, "stroke": stroke, "text_color": text_color, "icons": icons or []
+            "fill": fill, "stroke": stroke, "text_color": text_color,
+            "icons": icons or [], "layer_idx": layer_idx
         })
         return cid
 
     def add_split_box(self, x, y, w, h, header, left_lines, right_lines,
                       left_fill="#DAF5E6", left_stroke="#3FA776",
-                      right_fill="#D8ECFF", right_stroke="#5B9BD5", outer_stroke="#5B9BD5"):
+                      right_fill="#D8ECFF", right_stroke="#5B9BD5", outer_stroke="#5B9BD5", layer_idx=2):
         sid = self._next_id()
         self.split_boxes.append({
             "id": sid, "x": x, "y": y, "w": w, "h": h, "header": header,
             "left_lines": left_lines, "right_lines": right_lines,
             "left_fill": left_fill, "left_stroke": left_stroke,
-            "right_fill": right_fill, "right_stroke": right_stroke, "outer_stroke": outer_stroke
+            "right_fill": right_fill, "right_stroke": right_stroke,
+            "outer_stroke": outer_stroke, "layer_idx": layer_idx
         })
         return sid
 
-    def add_text(self, x, y, text, font_size=13, bold=False, color="#1E293B"):
+    def add_text(self, x, y, text, font_size=12.5, bold=False, color="#1E293B", layer_idx=2):
         tid = self._next_id()
         self.texts.append({
             "id": tid, "x": x, "y": y, "text": text,
-            "font_size": font_size, "bold": bold, "color": color
+            "font_size": font_size, "bold": bold, "color": color, "layer_idx": layer_idx
         })
         return tid
 
-    def add_edge(self, points, color="#6495D6", dashed=False):
+    def add_edge(self, points, color="#5B8FD1", dashed=False):
         eid = self._next_id()
         self.edges.append({
             "id": eid, "points": points, "color": color, "dashed": dashed
@@ -569,73 +584,88 @@ class ReferenceHldBuilder:
         return eid
 
     def to_drawio_xml(self) -> str:
-        mxfile = ET.Element("mxfile", host="app.diagrams.net", modified="2026-11-29T14:00:00.000Z",
+        mxfile = ET.Element("mxfile", host="app.diagrams.net", modified="2026-11-29T14:15:00.000Z",
                             agent="EnterpriseMcpAdvisor", version="24.7.17", type="device")
         diagram = ET.SubElement(mxfile, "diagram", id=self.name, name=self.title)
-        model = ET.SubElement(diagram, "mxGraphModel", dx="1422", dy="860", grid="1", gridSize="20",
+        model = ET.SubElement(diagram, "mxGraphModel", dx="1480", dy="900", grid="1", gridSize="20",
                               guides="1", tooltips="1", connect="1", arrows="1", fold="1",
                               page="1", pageScale="1", pageWidth=str(self.width), pageHeight=str(self.height),
                               math="0", shadow="0")
         root = ET.SubElement(model, "root")
         ET.SubElement(root, "mxCell", id="0")
-        ET.SubElement(root, "mxCell", id="1", parent="0")
+        # Real Draw.io toggleable Layers
+        ET.SubElement(root, "mxCell", id="layer_bg", value="Layer Bands & Title", parent="0")
+        ET.SubElement(root, "mxCell", id="layer_1", value="Layer 1: Client & Edge Access", parent="0")
+        ET.SubElement(root, "mxCell", id="layer_2", value="Layer 2: Agents, Governance & AI Foundry", parent="0")
+        ET.SubElement(root, "mxCell", id="layer_3", value="Layer 3: MCP Integration Layer", parent="0")
+        ET.SubElement(root, "mxCell", id="layer_4", value="Layer 4: Knowledge Base, Connectors & Targets", parent="0")
+        ET.SubElement(root, "mxCell", id="layer_edges", value="Flow Connectors", parent="0")
 
-        # Title top-left (matching reference)
+        # Title top-left
         t_cell = ET.SubElement(
             root, "mxCell", id=self._next_id(), value=f"<b>{html.escape(self.title)}</b>",
             style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=19;fontColor=#0F172A;strokeColor=none;fillColor=none;",
-            vertex="1", parent="1"
+            vertex="1", parent="layer_bg"
         )
-        ET.SubElement(t_cell, "mxGeometry", x="36", y="24", width="640", height="34", **{"as": "geometry"})
+        ET.SubElement(t_cell, "mxGeometry", x="36", y="20", width="760", height="34", **{"as": "geometry"})
+
+        # Layer Bands
+        for lb in self.layer_bands:
+            style = (f"rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor={lb['fill']};"
+                     f"strokeColor={lb['stroke']};strokeWidth=1.4;verticalAlign=top;align=left;"
+                     f"spacingLeft=14;spacingTop=6;fontSize=12;fontStyle=1;fontColor={lb['title_color']};")
+            el = ET.SubElement(root, "mxCell", id=lb["id"], value=f"[{html.escape(lb['layer_tag'])}]  {html.escape(lb['title'])}",
+                               style=style, vertex="1", parent="layer_bg")
+            ET.SubElement(el, "mxGeometry", x=str(lb["x"]), y=str(lb["y"]), width=str(lb["w"]), height=str(lb["h"]), **{"as": "geometry"})
 
         # Containers
         for c in self.containers:
+            parent_layer = f"layer_{c['layer_idx']}"
             dash = "dashed=1;dashPattern=6 5;" if c["dashed"] else ""
             fill_s = c["fill"] if c["fill"] != "none" else "none"
             style = (f"rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor={fill_s};"
                      f"strokeColor={c['stroke']};strokeWidth=1.8;{dash}verticalAlign=top;"
-                     f"align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontStyle=1;fontColor={c['title_color']};")
+                     f"align=left;spacingLeft=12;spacingTop=6;fontSize=11.5;fontStyle=1;fontColor={c['title_color']};")
             el = ET.SubElement(root, "mxCell", id=c["id"], value=html.escape(c["title"]),
-                               style=style, vertex="1", parent="1")
+                               style=style, vertex="1", parent=parent_layer)
             ET.SubElement(el, "mxGeometry", x=str(c["x"]), y=str(c["y"]), width=str(c["w"]), height=str(c["h"]), **{"as": "geometry"})
 
         # Split Boxes (Observability)
         for s in self.split_boxes:
+            parent_layer = f"layer_{s['layer_idx']}"
             outer = ET.SubElement(
                 root, "mxCell", id=s["id"], value=f"<b>{html.escape(s['header'])}</b>",
-                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor={s['outer_stroke']};strokeWidth=1.6;verticalAlign=top;align=center;spacingTop=5;fontSize=13;fontColor=#0F172A;",
-                vertex="1", parent="1"
+                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor={s['outer_stroke']};strokeWidth=1.6;verticalAlign=top;align=center;spacingTop=5;fontSize=12.5;fontColor=#0F172A;",
+                vertex="1", parent=parent_layer
             )
             ET.SubElement(outer, "mxGeometry", x=str(s["x"]), y=str(s["y"]), width=str(s["w"]), height=str(s["h"]), **{"as": "geometry"})
             half = (s["w"] - 12) // 2
             lcell = ET.SubElement(
                 root, "mxCell", id=self._next_id(), value="<br/>".join(html.escape(x) for x in s["left_lines"]),
-                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={s['left_fill']};strokeColor={s['left_stroke']};strokeWidth=1.5;align=center;verticalAlign=middle;fontSize=11.5;fontColor=#0F172A;",
-                vertex="1", parent="1"
+                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={s['left_fill']};strokeColor={s['left_stroke']};strokeWidth=1.5;align=center;verticalAlign=middle;fontSize=11;fontColor=#0F172A;",
+                vertex="1", parent=parent_layer
             )
-            ET.SubElement(lcell, "mxGeometry", x=str(s["x"] + 4), y=str(s["y"] + 30), width=str(half), height=str(s["h"] - 34), **{"as": "geometry"})
+            ET.SubElement(lcell, "mxGeometry", x=str(s["x"] + 4), y=str(s["y"] + 28), width=str(half), height=str(s["h"] - 32), **{"as": "geometry"})
             rcell = ET.SubElement(
                 root, "mxCell", id=self._next_id(), value="<br/>".join(html.escape(x) for x in s["right_lines"]),
-                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={s['right_fill']};strokeColor={s['right_stroke']};strokeWidth=1.5;align=center;verticalAlign=middle;fontSize=11.5;fontColor=#0F172A;",
-                vertex="1", parent="1"
+                style=f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={s['right_fill']};strokeColor={s['right_stroke']};strokeWidth=1.5;align=center;verticalAlign=middle;fontSize=11;fontColor=#0F172A;",
+                vertex="1", parent=parent_layer
             )
-            ET.SubElement(rcell, "mxGeometry", x=str(s["x"] + 8 + half), y=str(s["y"] + 30), width=str(half), height=str(s["h"] - 34), **{"as": "geometry"})
+            ET.SubElement(rcell, "mxGeometry", x=str(s["x"] + 8 + half), y=str(s["y"] + 28), width=str(half), height=str(s["h"] - 32), **{"as": "geometry"})
 
         # Boxes + Embedded Vector Service Logos
         for b in self.boxes:
+            parent_layer = f"layer_{b['layer_idx']}"
             formatted = []
             for idx, line in enumerate(b["lines"]):
                 esc = html.escape(line)
-                if idx == 0 and b["bold_first"]:
-                    formatted.append(f"<b>{esc}</b>")
-                else:
-                    formatted.append(esc)
+                formatted.append(f"<b>{esc}</b>" if (idx == 0 and b["bold_first"]) else esc)
             val = "<br/>".join(formatted)
             top_pad = 22 if b["icons"] else 6
             style = (f"rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor={b['fill']};"
                      f"strokeColor={b['stroke']};strokeWidth=1.6;align=center;verticalAlign=middle;"
                      f"spacingTop={top_pad};spacingLeft=8;spacingRight=8;fontSize={b['font_size']};fontColor={b['text_color']};")
-            el = ET.SubElement(root, "mxCell", id=b["id"], value=val, style=style, vertex="1", parent="1")
+            el = ET.SubElement(root, "mxCell", id=b["id"], value=val, style=style, vertex="1", parent=parent_layer)
             ET.SubElement(el, "mxGeometry", x=str(b["x"]), y=str(b["y"]), width=str(b["w"]), height=str(b["h"]), **{"as": "geometry"})
 
             if b["icons"]:
@@ -652,32 +682,25 @@ class ReferenceHldBuilder:
                     ic = ET.SubElement(
                         root, "mxCell", id=self._next_id(), value="",
                         style=f"shape=image;html=1;aspect=fixed;imageAspect=1;image={uri};",
-                        vertex="1", parent="1"
+                        vertex="1", parent=parent_layer
                     )
                     ET.SubElement(ic, "mxGeometry", x=f"{start_x + idx*(icon_size+gap):.1f}", y=str(iy), width=str(icon_size), height=str(icon_size), **{"as": "geometry"})
 
         # Cylinders (Session Store)
         for cy in self.cylinders:
+            parent_layer = f"layer_{cy['layer_idx']}"
             style = (f"shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;"
-                     f"fillColor={cy['fill']};strokeColor={cy['stroke']};strokeWidth=1.8;fontSize=13;fontStyle=1;fontColor={cy['text_color']};")
+                     f"fillColor={cy['fill']};strokeColor={cy['stroke']};strokeWidth=1.8;fontSize=12.5;fontStyle=1;fontColor={cy['text_color']};")
             el = ET.SubElement(root, "mxCell", id=cy["id"], value=html.escape(cy["title"]),
-                               style=style, vertex="1", parent="1")
+                               style=style, vertex="1", parent=parent_layer)
             ET.SubElement(el, "mxGeometry", x=str(cy["x"]), y=str(cy["y"]), width=str(cy["w"]), height=str(cy["h"]), **{"as": "geometry"})
-            for idx, ik in enumerate(cy["icons"]):
-                uri = logo_data_uri(ik)
-                if uri:
-                    ic = ET.SubElement(
-                        root, "mxCell", id=self._next_id(), value="",
-                        style=f"shape=image;html=1;aspect=fixed;imageAspect=1;image={uri};",
-                        vertex="1", parent="1"
-                    )
-                    ET.SubElement(ic, "mxGeometry", x=str(cy["x"] + cy["w"] - 26), y=str(cy["y"] + 24), width="22", height="22", **{"as": "geometry"})
 
         # Free Labels
         for tx in self.texts:
+            parent_layer = f"layer_{tx['layer_idx']}"
             style = f"text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize={tx['font_size']};fontStyle={'1' if tx['bold'] else '0'};fontColor={tx['color']};strokeColor=none;fillColor=none;"
             el = ET.SubElement(root, "mxCell", id=tx["id"], value=html.escape(tx["text"]),
-                               style=style, vertex="1", parent="1")
+                               style=style, vertex="1", parent=parent_layer)
             ET.SubElement(el, "mxGeometry", x=str(tx["x"]), y=str(tx["y"] - 12), width="260", height="24", **{"as": "geometry"})
 
         # Edges
@@ -685,7 +708,7 @@ class ReferenceHldBuilder:
             dash = "dashed=1;dashPattern=5 4;" if e["dashed"] else ""
             style = (f"edgeStyle=none;rounded=1;html=1;strokeColor={e['color']};strokeWidth=1.8;"
                      f"endArrow=classic;endFill=1;{dash}")
-            el = ET.SubElement(root, "mxCell", id=e["id"], value="", style=style, edge="1", parent="1")
+            el = ET.SubElement(root, "mxCell", id=e["id"], value="", style=style, edge="1", parent="layer_edges")
             geom = ET.SubElement(el, "mxGeometry", relative="1", **{"as": "geometry"})
             ET.SubElement(geom, "mxPoint", x=str(e["points"][0][0]), y=str(e["points"][0][1]), **{"as": "sourcePoint"})
             ET.SubElement(geom, "mxPoint", x=str(e["points"][-1][0]), y=str(e["points"][-1][1]), **{"as": "targetPoint"})
@@ -722,42 +745,54 @@ class ReferenceHldBuilder:
         color_to_marker = {col: f"arr_{idx}" for idx, col in enumerate(marker_colors)}
         parts.append('</defs>')
 
-        # Clean graph-grid canvas matching reference picture
+        # Clean graph-grid paper canvas
         parts.append(f'<rect x="0" y="0" width="{self.width}" height="{self.height}" fill="#FFFFFF"/>')
         parts.append(f'<rect x="0" y="0" width="{self.width}" height="{self.height}" fill="url(#majorGrid)"/>')
 
-        # Top-left clean title + compact service logo legend top-right
-        parts.append(f'<text x="44" y="48" fill="#0F172A" font-size="21" font-weight="700">{html.escape(self.title)}</text>')
+        # Top Title + Service Logo Legend Strip
+        parts.append(f'<text x="36" y="42" fill="#0F172A" font-size="21" font-weight="700">{html.escape(self.title)}</text>')
         legend_icons = [
             ("azure", "Azure"), ("foundry", "AI Foundry"), ("model", "GPT-4.1"),
             ("search", "AI Search"), ("mcp", "MCP"), ("dotnet", ".NET 8"), ("planview", "Planview")
         ]
-        lx = self.width - 42 - len(legend_icons) * 96
+        lx = self.width - 36 - len(legend_icons) * 96
         for ik, lbl in legend_icons:
-            parts.append(f'<rect x="{lx}" y="26" width="88" height="28" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>')
-            parts.append(f'<image href="{logo_data_uri(ik)}" x="{lx+5}" y="30" width="20" height="20"/>')
-            parts.append(f'<text x="{lx+30}" y="44" fill="#334155" font-size="11" font-weight="600">{html.escape(lbl)}</text>')
+            parts.append(f'<rect x="{lx}" y="20" width="88" height="28" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>')
+            parts.append(f'<image href="{logo_data_uri(ik)}" x="{lx+5}" y="24" width="20" height="20"/>')
+            parts.append(f'<text x="{lx+30}" y="38" fill="#334155" font-size="11" font-weight="600">{html.escape(lbl)}</text>')
             lx += 96
 
-        # Containers
+        # Horizontal Architectural Layer Bands
+        for lb in self.layer_bands:
+            x, y, w, h = lb["x"], lb["y"], lb["w"], lb["h"]
+            parts.append(
+                f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" '
+                f'fill="{lb["fill"]}" fill-opacity="0.72" stroke="{lb["stroke"]}" stroke-width="1.5"/>'
+            )
+            tag_w = max(72, len(lb["layer_tag"]) * 7.5 + 18)
+            parts.append(f'<rect x="{x+12}" y="{y+9}" width="{tag_w:.0f}" height="22" rx="5" fill="{lb["tag_fill"]}"/>')
+            parts.append(f'<text x="{x+12+tag_w/2:.1f}" y="{y+24}" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">{html.escape(lb["layer_tag"])}</text>')
+            parts.append(f'<text x="{x+22+tag_w:.1f}" y="{y+24}" fill="{lb["title_color"]}" font-size="12.5" font-weight="700">{html.escape(lb["title"])}</text>')
+
+        # Containers / Group Boxes
         for c in self.containers:
             dash_attr = ' stroke-dasharray="6,5"' if c["dashed"] else ""
             parts.append(
                 f'<rect x="{c["x"]}" y="{c["y"]}" width="{c["w"]}" height="{c["h"]}" rx="{c["radius"]}" '
-                f'fill="{c["fill"]}" stroke="{c["stroke"]}" stroke-width="1.8"{dash_attr}/>'
+                f'fill="{c["fill"]}" stroke="{c["stroke"]}" stroke-width="1.7"{dash_attr}/>'
             )
             if c["title"]:
                 parts.append(
                     f'<text x="{c["x"] + 12}" y="{c["y"] + c["title_y_offset"]}" fill="{c["title_color"]}" '
-                    f'font-size="12" font-weight="700">{html.escape(c["title"])}</text>'
+                    f'font-size="11.5" font-weight="700">{html.escape(c["title"])}</text>'
                 )
 
-        # Edges
+        # Edges (drawn cleanly above containers, below boxes)
         for e in self.edges:
             d_str = "M " + " L ".join(f"{px:.1f} {py:.1f}" for px, py in e["points"])
             dash_attr = ' stroke-dasharray="5,4"' if e["dashed"] else ""
             parts.append(
-                f'<path d="{d_str}" fill="none" stroke="{e["color"]}" stroke-width="1.8"{dash_attr} '
+                f'<path d="{d_str}" fill="none" stroke="{e["color"]}" stroke-width="1.9"{dash_attr} '
                 f'stroke-linejoin="round" marker-end="url(#{color_to_marker[e["color"]]})"/>'
             )
 
@@ -765,21 +800,19 @@ class ReferenceHldBuilder:
         for s in self.split_boxes:
             x, y, w, h = s["x"], s["y"], s["w"], s["h"]
             parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#FFFFFF" stroke="{s["outer_stroke"]}" stroke-width="1.6" filter="url(#softShadow)"/>')
-            parts.append(f'<text x="{x + w/2:.1f}" y="{y + 21}" text-anchor="middle" fill="#0F172A" font-size="13.5" font-weight="700">{html.escape(s["header"])}</text>')
+            parts.append(f'<text x="{x + w/2:.1f}" y="{y + 20}" text-anchor="middle" fill="#0F172A" font-size="12.5" font-weight="700">{html.escape(s["header"])}</text>')
             half = (w - 10) / 2
-            # Left green sub-box
-            parts.append(f'<rect x="{x + 3}" y="{y + 30}" width="{half:.1f}" height="{h - 33}" rx="6" fill="{s["left_fill"]}" stroke="{s["left_stroke"]}" stroke-width="1.5"/>')
-            ly = y + 30 + (h - 33) / 2 - ((len(s["left_lines"]) - 1) * 16) / 2 + 4
+            parts.append(f'<rect x="{x + 3}" y="{y + 28}" width="{half:.1f}" height="{h - 31}" rx="6" fill="{s["left_fill"]}" stroke="{s["left_stroke"]}" stroke-width="1.5"/>')
+            ly = y + 28 + (h - 31) / 2 - ((len(s["left_lines"]) - 1) * 15) / 2 + 4
             for line in s["left_lines"]:
-                parts.append(f'<text x="{x + 3 + half/2:.1f}" y="{ly:.1f}" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="600">{html.escape(line)}</text>')
-                ly += 16
-            # Right blue sub-box
+                parts.append(f'<text x="{x + 3 + half/2:.1f}" y="{ly:.1f}" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="600">{html.escape(line)}</text>')
+                ly += 15
             rx = x + 7 + half
-            parts.append(f'<rect x="{rx:.1f}" y="{y + 30}" width="{half:.1f}" height="{h - 33}" rx="6" fill="{s["right_fill"]}" stroke="{s["right_stroke"]}" stroke-width="1.5"/>')
-            ry = y + 30 + (h - 33) / 2 - ((len(s["right_lines"]) - 1) * 16) / 2 + 4
+            parts.append(f'<rect x="{rx:.1f}" y="{y + 28}" width="{half:.1f}" height="{h - 31}" rx="6" fill="{s["right_fill"]}" stroke="{s["right_stroke"]}" stroke-width="1.5"/>')
+            ry = y + 28 + (h - 31) / 2 - ((len(s["right_lines"]) - 1) * 15) / 2 + 4
             for line in s["right_lines"]:
-                parts.append(f'<text x="{rx + half/2:.1f}" y="{ry:.1f}" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="600">{html.escape(line)}</text>')
-                ry += 16
+                parts.append(f'<text x="{rx + half/2:.1f}" y="{ry:.1f}" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="600">{html.escape(line)}</text>')
+                ry += 15
 
         # Boxes + Embedded Vector Service Logos
         for b in self.boxes:
@@ -795,20 +828,20 @@ class ReferenceHldBuilder:
                 gap = 6
                 total_w = n_icons * icon_size + (n_icons - 1) * gap
                 start_x = x + (w - total_w) / 2
-                iy = y + 8
+                iy = y + 7
                 for idx, ik in enumerate(b["icons"]):
                     uri = logo_data_uri(ik)
                     if uri:
                         parts.append(f'<image href="{uri}" x="{start_x + idx*(icon_size+gap):.1f}" y="{iy}" width="{icon_size}" height="{icon_size}"/>')
-                text_top = y + 30
+                text_top = y + 29
 
             avail_h = (y + h) - text_top
-            line_h = b["font_size"] * 1.32
+            line_h = b["font_size"] * 1.3
             block_h = len(b["lines"]) * line_h
-            cy = text_top + (avail_h - block_h) / 2 + b["font_size"] * 0.88
+            cy = text_top + (avail_h - block_h) / 2 + b["font_size"] * 0.86
             for idx, line in enumerate(b["lines"]):
                 weight = "700" if (idx == 0 and b["bold_first"]) else "500"
-                fs = b["font_size"] if idx == 0 else max(11.5, b["font_size"] - 1.2)
+                fs = b["font_size"] if idx == 0 else max(11.0, b["font_size"] - 1.2)
                 parts.append(
                     f'<text x="{x + w/2:.1f}" y="{cy:.1f}" text-anchor="middle" '
                     f'fill="{b["text_color"]}" font-size="{fs}" font-weight="{weight}">{html.escape(line)}</text>'
@@ -818,7 +851,7 @@ class ReferenceHldBuilder:
         # Cylinders (Session Store)
         for cy in self.cylinders:
             x, y, w, h = cy["x"], cy["y"], cy["w"], cy["h"]
-            ry = 11
+            ry = 10
             parts.append(
                 f'<path d="M {x} {y+ry} L {x} {y+h-ry} A {w/2} {ry} 0 0 0 {x+w} {y+h-ry} L {x+w} {y+ry} Z" '
                 f'fill="{cy["fill"]}" stroke="{cy["stroke"]}" stroke-width="1.8" filter="url(#softShadow)"/>'
@@ -830,10 +863,10 @@ class ReferenceHldBuilder:
             if cy["icons"]:
                 uri = logo_data_uri(cy["icons"][0])
                 if uri:
-                    parts.append(f'<image href="{uri}" x="{x + w/2 - 11:.1f}" y="{y + 24}" width="22" height="22"/>')
+                    parts.append(f'<image href="{uri}" x="{x + w/2 - 10:.1f}" y="{y + 21}" width="20" height="20"/>')
             parts.append(
-                f'<text x="{x + w/2:.1f}" y="{y + h - 14}" text-anchor="middle" '
-                f'fill="{cy["text_color"]}" font-size="13.5" font-weight="700">{html.escape(cy["title"])}</text>'
+                f'<text x="{x + w/2:.1f}" y="{y + h - 12}" text-anchor="middle" '
+                f'fill="{cy["text_color"]}" font-size="12.5" font-weight="700">{html.escape(cy["title"])}</text>'
             )
 
         # Free text labels
@@ -876,159 +909,168 @@ class ReferenceHldBuilder:
 def build_hld():
     d = ReferenceHldBuilder(
         "01-High-Level-Architecture",
-        "High-Level Architecture — Planview Central MCP & AI Foundry Platform",
-        width=1600, height=1020
+        "High-Level Architecture (Layered & Grouped) — Planview Central MCP & AI Foundry",
+        width=1660, height=1080
     )
 
-    # Colors matching the user's reference diagram
     BLUE_FILL, BLUE_STROKE = "#D8ECFF", "#5B9BD5"
     GREEN_FILL, GREEN_STROKE = "#DAF5E6", "#3FA776"
     AMBER_FILL, AMBER_STROKE = "#FFF3D4", "#F2C265"
     AMBER_INNER_FILL, AMBER_INNER_STROKE = "#FFF9EA", "#E5B95C"
     GREY_FILL, GREY_STROKE = "#F3F4F6", "#9CA3AF"
-    GREY_CARD_FILL, GREY_CARD_STROKE = "#F8FAFC", "#8D96A5"
-    ARROW = "#6495D6"
+    GREY_CARD_FILL, GREY_CARD_STROKE = "#FFFFFF", "#8D96A5"
+    ARROW = "#5B8FD1"
 
-    # Center spine X = 710
-    # 1. User Interface (Top)
-    d.add_box(610, 78, 200, 82, ["User Interface", "(Chat & Copilot)"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["chat", "copilot"])
+    # ==================== LAYER 1: CLIENT & EDGE ACCESS ====================
+    d.add_layer_band(24, 62, 1612, 148, "LAYER 1", "Client Channels, Edge Security & Identity",
+                     fill="#EFF6FF", stroke="#93C5FD", tag_fill="#1D4ED8", title_color="#1E3A8A")
 
-    # 2. Edge Layer + Authentication (Right)
-    d.add_box(575, 192, 270, 94, ["Edge Layer", "(WAF, DDoS, Rate Limits,", "Azure API Management)"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["azure"], font_size=12.5)
-    d.add_box(1020, 196, 250, 86, ["Authentication", "Microsoft Entra ID / SSO"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["keyvault"], font_size=13)
+    # Evenly balanced across 1612px width, with Central API Gateway aligned at cx=774 directly above Coordinator Agent!
+    d.add_box(58, 104, 240, 88, ["User Interface", "(Planview Chat & Copilot)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["chat", "copilot"], layer_idx=1)
+    d.add_box(348, 104, 260, 88, ["Edge Layer", "(WAF, DDoS, Rate Limits,", "Azure API Management)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["azure"], font_size=12.0, layer_idx=1)
+    d.add_box(654, 104, 240, 88, ["Central API Gateway", "(.NET 8 ASP.NET Core)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["dotnet"], layer_idx=1)
+    d.add_box(974, 104, 280, 88, ["Authentication & SSO", "(Microsoft Entra ID)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["keyvault", "azure"], layer_idx=1)
+    d.add_box(1318, 104, 280, 88, ["Client MCP Callers", "(GitHub Copilot / Custom)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["copilot", "mcp"], layer_idx=1)
 
-    # 3. Central API + PII Redaction (Right)
-    d.add_box(630, 318, 160, 74, ["API Gateway", "(.NET 8)"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["dotnet"])
-    d.add_box(1070, 318, 175, 74, ["PII Redaction", "& Content Safety"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"], font_size=12.5)
+    # Layer 1 horizontal connectors
+    d.add_edge([(298, 148), (348, 148)], color=ARROW)       # UI -> Edge
+    d.add_edge([(608, 148), (654, 148)], color=ARROW)       # Edge -> API Gateway
+    d.add_edge([(894, 148), (974, 148)], color=ARROW)       # API Gateway -> Auth SSO
+    d.add_edge([(1318, 148), (1254, 148)], color=ARROW)     # Client MCP Callers -> Auth / Gateway
 
-    # 4. Dashed Green Agent Orchestration Container (Center)
-    # x=400..1020 (w=620), y=428..728 (h=300)
-    d.add_container(400, 428, 620, 300, title="Central MCP Agent Core",
-                    fill="#FAFFFC", stroke="#52B788", dashed=True, title_color="#166534")
+    # ==================== LAYER 2: AGENT ORCHESTRATION, GOVERNANCE & AI MODELS ====================
+    d.add_layer_band(24, 228, 1612, 434, "LAYER 2", "Central MCP Agent Orchestration, Governance & Microsoft Azure AI Foundry",
+                     fill="#F8FAFC", stroke="#CBD5E1", tag_fill="#047857", title_color="#0F172A")
 
-    # Coordinator Agent inside top of dashed container
-    d.add_box(610, 466, 200, 84, ["Coordinator Agent", "(Central MCP Router)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp", "foundry"])
+    # Left Group: Governance, Observability & FinOps (x=42..392, y=272..642)
+    d.add_container(42, 272, 350, 370, title="Governance, Observability & Cost",
+                    fill="#FFFFFF", stroke="#93C5FD", dashed=False, title_color="#1E3A8A", layer_idx=2)
 
-    # 3 Specialist Agents inside bottom of dashed container
-    d.add_box(426, 608, 172, 92, ["Planview", "Advisor Agent", "(Sizing & KB)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["planview"], font_size=12.8)
-    d.add_box(624, 608, 172, 92, ["Solution", "Builder Agent", "(Govern & Estimate)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["foundry"], font_size=12.8)
-    d.add_box(822, 608, 172, 92, ["Delivery &", "Publish Agent", "(Approve & VM)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["vm"], font_size=12.8)
-
-    # 5. Left Cross-Cutting Boxes: Authorisation, Observability, Cost Tracker
-    d.add_box(170, 466, 170, 84, ["Authorisation", "(RBAC & Policy)"],
-              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"])
-
+    d.add_box(64, 304, 306, 78, ["Authorisation", "(RBAC & Policy Guardrails)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"], layer_idx=2)
     d.add_split_box(
-        34, 590, 314, 132, "Observability (Azure Monitor)",
+        64, 400, 306, 128, "Observability (Azure Monitor)",
         ["Prompts, Agent", "calls, Tool calls", "Citations etc."],
         ["CPU, Memory,", "Latency, VM", "utilisation etc."],
         left_fill=GREEN_FILL, left_stroke=GREEN_STROKE,
-        right_fill=BLUE_FILL, right_stroke=BLUE_STROKE, outer_stroke=BLUE_STROKE
+        right_fill=BLUE_FILL, right_stroke=BLUE_STROKE, outer_stroke=BLUE_STROKE, layer_idx=2
     )
+    d.add_box(64, 544, 306, 78, ["Cost Tracker (FinOps)", "(Tokens, FLEX/AAU & Azure Spend)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["azure"], font_size=12.2, layer_idx=2)
 
-    d.add_box(110, 766, 170, 82, ["Cost Tracker", "(Tokens & FLEX)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["azure"], font_size=12.8)
+    # Center Group: Dashed Green Central MCP Agent Core (x=436..1112, w=676, y=272..642)
+    d.add_container(436, 272, 676, 370, title="Central MCP Agent Core",
+                    fill="#F4FCF7", stroke="#3FA776", dashed=True, title_color="#166534", layer_idx=2)
 
-    # 6. Right Cross-Cutting Boxes: Agent Evaluation Suite, Azure AI Foundry LLM Layer, Session Store
-    d.add_box(1070, 424, 175, 82, ["Agent Evaluation", "Suite (Validate)"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["shield"], font_size=12.5)
+    # Coordinator Agent centered at x=774 (directly below Central API Gateway cx=774!)
+    d.add_box(656, 322, 236, 90, ["Coordinator Agent", "(Central MCP Orchestrator)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp", "foundry"], layer_idx=2)
 
-    # Warm Amber LLM Container (Azure AI Foundry)
-    d.add_container(1070, 530, 430, 122, title="Azure AI Foundry — LLM & Embedding Models",
-                    fill=AMBER_FILL, stroke=AMBER_STROKE, dashed=False, title_color="#92400E")
-    d.add_box(1088, 560, 190, 76, ["Azure Hosted LLM", "(GPT-4.1)"],
-              fill=AMBER_INNER_FILL, stroke=AMBER_INNER_STROKE, icons=["foundry", "model"], font_size=12.5)
-    d.add_box(1292, 560, 190, 76, ["Foundry IQ Model", "(Embeddings)"],
-              fill=AMBER_INNER_FILL, stroke=AMBER_INNER_STROKE, icons=["model", "search"], font_size=12.5)
+    # 3 Specialist Agents centered cleanly inside dashed box
+    d.add_box(460, 492, 184, 114, ["Planview", "Advisor Agent", "(Sizing, Budget & KB)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["planview"], font_size=12.3, layer_idx=2)
+    d.add_box(682, 492, 184, 114, ["Solution", "Builder Agent", "(Govern & Estimate)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["foundry"], font_size=12.3, layer_idx=2)
+    d.add_box(904, 492, 184, 114, ["Delivery &", "Publish Agent", "(Approve & VM)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["vm"], font_size=12.3, layer_idx=2)
 
-    # Session Store Cylinder + side descriptions
-    d.add_cylinder(1110, 702, 155, 94, "Session Store", fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["azure"])
-    d.add_text(1284, 738, "Conversation History", font_size=13.5, bold=True, color="#0F172A")
-    d.add_text(1284, 768, "Inter-agent & Approval State", font_size=13.5, bold=True, color="#0F172A")
+    # Right Group: AI Safety, Models & Session State (x=1156..1618, w=462, y=272..642)
+    d.add_container(1156, 272, 462, 370, title="AI Safety, Azure AI Foundry Models & State",
+                    fill="#FFFFFF", stroke="#F2C265", dashed=False, title_color="#92400E", layer_idx=2)
 
-    # 7. Three MCP Servers directly below the 3 specialist agents
-    d.add_box(426, 766, 172, 68, ["Planview KB", "MCP Server"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5)
-    d.add_box(624, 766, 172, 68, ["Connectors", "MCP Server"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5)
-    d.add_box(822, 766, 172, 68, ["Publish & Approval", "MCP Server"],
-              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5)
+    d.add_box(1176, 304, 204, 78, ["PII Redaction", "& Content Safety"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"], font_size=12.2, layer_idx=2)
+    d.add_box(1396, 304, 204, 78, ["Agent Evaluation", "Suite (Validate)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["shield"], font_size=12.2, layer_idx=2)
 
-    # 8. Bottom Row: 3 Light-Grey Grouped Capability / Downstream Target Containers
-    # Group 1 (under Planview KB MCP Server)
-    d.add_container(266, 886, 360, 102, title="", fill=GREY_FILL, stroke=GREY_STROKE, radius=8)
-    d.add_box(282, 902, 166, 70, ["Planview Public KB", "(Azure AI Search)"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["search", "planview"], font_size=11.5)
-    d.add_box(460, 902, 150, 70, ["Tier, Sizing &", "Budget Matrix"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=11.5)
+    # Amber LLM Sub-Group inside Right Group
+    d.add_container(1176, 400, 424, 118, title="Azure AI Foundry — LLM & Embeddings",
+                    fill=AMBER_FILL, stroke=AMBER_STROKE, dashed=False, title_color="#92400E", layer_idx=2)
+    d.add_box(1192, 430, 188, 74, ["Azure Hosted LLM", "(GPT-4.1)"],
+              fill=AMBER_INNER_FILL, stroke=AMBER_INNER_STROKE, icons=["foundry", "model"], font_size=12.0, layer_idx=2)
+    d.add_box(1396, 430, 188, 74, ["Foundry IQ Model", "(Embeddings)"],
+              fill=AMBER_INNER_FILL, stroke=AMBER_INNER_STROKE, icons=["model", "search"], font_size=12.0, layer_idx=2)
 
-    # Group 2 (under Connectors MCP Server)
-    d.add_container(648, 886, 344, 102, title="", fill=GREY_FILL, stroke=GREY_STROKE, radius=8)
-    d.add_box(664, 902, 150, 70, ["Salesforce", "MCP Connector"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["salesforce"], font_size=11.5)
-    d.add_box(826, 902, 150, 70, ["OutSystems", "AI SDLC"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["outsystems"], font_size=11.5)
+    # Session Store Cylinder + labels inside Right Group
+    d.add_cylinder(1184, 536, 152, 86, "Session Store", fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["azure"], layer_idx=2)
+    d.add_text(1354, 568, "Conversation History", font_size=12.5, bold=True, color="#0F172A", layer_idx=2)
+    d.add_text(1354, 596, "Inter-agent & Approval State", font_size=12.5, bold=True, color="#0F172A", layer_idx=2)
 
-    # Group 3 (under Publish & Approval MCP Server)
-    d.add_container(1014, 886, 514, 102, title="", fill=GREY_FILL, stroke=GREY_STROKE, radius=8)
-    d.add_box(1030, 902, 152, 70, ["Human", "Approval Gate"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["approval"], font_size=11.5)
-    d.add_box(1194, 902, 152, 70, ["Publish to", "Azure VM"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["vm", "azure"], font_size=11.5)
-    d.add_box(1358, 902, 154, 70, ["Publish to", "Live Agent"],
-              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["copilot"], font_size=11.5)
+    # ==================== LAYER 3: MODEL CONTEXT PROTOCOL (MCP) INTEGRATION ====================
+    d.add_layer_band(24, 682, 1612, 134, "LAYER 3", "Model Context Protocol (MCP) Server Layer",
+                     fill="#F0FDF4", stroke="#86EFAC", tag_fill="#059669", title_color="#065F46")
 
-    # ================= CLEAN ORTHOGONAL CONNECTORS =================
-    # Vertical main spine: UI -> Edge -> API -> Coordinator
-    d.add_edge([(710, 160), (710, 192)], color=ARROW)
-    d.add_edge([(845, 239), (1020, 239)], color=ARROW)  # Edge -> Auth
-    d.add_edge([(710, 286), (710, 318)], color=ARROW)
-    d.add_edge([(710, 392), (710, 466)], color=ARROW)
+    # Aligned directly below the 3 specialist agents (cx=552, 774, 996)
+    d.add_box(454, 724, 196, 74, ["Planview KB", "MCP Server"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5, layer_idx=3)
+    d.add_box(676, 724, 196, 74, ["Connectors", "MCP Server"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5, layer_idx=3)
+    d.add_box(898, 724, 196, 74, ["Publish & Approval", "MCP Server"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.5, layer_idx=3)
 
-    # Coordinator -> 3 specialist agents (clean T-branching)
-    d.add_edge([(710, 550), (710, 608)], color=ARROW)
-    d.add_edge([(710, 578), (512, 578), (512, 608)], color=ARROW)
-    d.add_edge([(710, 578), (908, 578), (908, 608)], color=ARROW)
+    # ==================== LAYER 4: KNOWLEDGE BASE, CONNECTORS & TARGETS ====================
+    d.add_layer_band(24, 848, 1612, 212, "LAYER 4", "Knowledge Base, Connectors & Targets",
+                     fill="#F1F5F9", stroke="#94A3B8", tag_fill="#334155", title_color="#0F172A")
 
-    # Coordinator -> Authorisation (left)
-    d.add_edge([(610, 508), (340, 508)], color=ARROW)
+    # Group A: Planview Public Knowledge Base (x=48..536, w=488)
+    d.add_container(48, 892, 488, 150, title="Planview Public Knowledge Base",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(68, 930, 216, 92, ["Planview Public KB", "(Azure AI Search)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["search", "planview"], font_size=12.0, layer_idx=4)
+    d.add_box(302, 930, 214, 92, ["Tier, Sizing &", "Budget Matrix"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=12.0, layer_idx=4)
 
-    # Dashed Container -> Observability (left)
-    d.add_edge([(400, 636), (348, 636)], color=ARROW)
+    # Group B: Enterprise Extensibility Connectors (x=564..1030, w=466)
+    d.add_container(564, 892, 466, 150, title="Enterprise Extensibility Connectors",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(584, 930, 206, 92, ["Salesforce", "MCP Connector"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["salesforce"], font_size=12.0, layer_idx=4)
+    d.add_box(806, 930, 204, 92, ["OutSystems", "AI SDLC"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["outsystems"], font_size=12.0, layer_idx=4)
 
-    # Dashed Container -> Cost Tracker (bottom-left)
-    d.add_edge([(400, 706), (336, 706), (336, 807), (280, 807)], color=ARROW)
+    # Group C: Governed Publishing & Approval Targets (x=1058..1612, w=554)
+    d.add_container(1058, 892, 554, 150, title="Governed Approval & Publish Targets",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(1078, 930, 162, 92, ["Human", "Approval Gate"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["approval"], font_size=11.8, layer_idx=4)
+    d.add_box(1254, 930, 162, 92, ["Publish to", "Azure VM"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["vm", "azure"], font_size=11.8, layer_idx=4)
+    d.add_box(1430, 930, 162, 92, ["Publish to", "Live Agent"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["copilot"], font_size=11.8, layer_idx=4)
 
-    # Dashed Container -> PII Redaction (top-right)
-    d.add_edge([(950, 428), (950, 355), (1070, 355)], color=ARROW)
+    # ==================== CLEAN ORTHOGONAL INTER-LAYER CONNECTORS ====================
+    # Straight vertical drop: Central API Gateway (cx=774) -> Coordinator Agent (cx=774) — ZERO text crossed!
+    d.add_edge([(774, 192), (774, 322)], color=ARROW)
 
-    # Dashed Container -> Agent Evaluation Suite (right)
-    d.add_edge([(1020, 520), (1046, 520), (1046, 465), (1070, 465)], color=ARROW)
+    # Coordinator -> 3 Specialist Agents (clean T-bus at y=452)
+    d.add_edge([(774, 412), (774, 492)], color=ARROW)
+    d.add_edge([(774, 452), (552, 452), (552, 492)], color=ARROW)
+    d.add_edge([(774, 452), (996, 452), (996, 492)], color=ARROW)
 
-    # Dashed Container -> Azure AI Foundry LLM Layer (right)
-    d.add_edge([(1020, 591), (1070, 591)], color=ARROW)
+    # Central MCP Core <-> Left Group (Authorisation, Observability, Cost Tracker)
+    d.add_edge([(656, 348), (370, 348)], color=ARROW)      # Coordinator -> Authorisation
+    d.add_edge([(436, 464), (370, 464)], color=ARROW)      # Core -> Observability
+    d.add_edge([(436, 583), (370, 583)], color=ARROW)      # Core -> Cost Tracker
 
-    # Dashed Container -> Session Store (bottom-right)
-    d.add_edge([(1020, 686), (1065, 686), (1065, 749), (1110, 749)], color=ARROW)
+    # Central MCP Core <-> Right Group (PII/Eval, Azure AI Foundry, Session Store)
+    d.add_edge([(1112, 343), (1176, 343)], color=ARROW)    # Core -> PII & Eval
+    d.add_edge([(1112, 459), (1176, 459)], color=ARROW)    # Core -> Azure AI Foundry LLM Layer
+    d.add_edge([(1112, 579), (1184, 579)], color=ARROW)    # Core -> Session Store
 
-    # 3 Agents -> 3 MCP Servers
-    d.add_edge([(512, 700), (512, 766)], color=ARROW)
-    d.add_edge([(710, 700), (710, 766)], color=ARROW)
-    d.add_edge([(908, 700), (908, 766)], color=ARROW)
+    # Layer 2 (3 Specialist Agents) -> Layer 3 (3 MCP Servers)
+    d.add_edge([(552, 606), (552, 724)], color=ARROW)
+    d.add_edge([(774, 606), (774, 724)], color=ARROW)
+    d.add_edge([(996, 606), (996, 724)], color=ARROW)
 
-    # 3 MCP Servers -> 3 Bottom Grouped Containers
-    d.add_edge([(512, 834), (512, 860), (446, 860), (446, 886)], color=ARROW)
-    d.add_edge([(710, 834), (710, 860), (820, 860), (820, 886)], color=ARROW)
-    d.add_edge([(908, 834), (908, 860), (1271, 860), (1271, 886)], color=ARROW)
+    # Layer 3 (3 MCP Servers) -> Layer 4 (3 Grouped Target Containers) routed cleanly in gap y=832 (ZERO title crossing!)
+    d.add_edge([(552, 798), (552, 832), (460, 832), (460, 892)], color=ARROW)
+    d.add_edge([(774, 798), (774, 832), (797, 832), (797, 892)], color=ARROW)
+    d.add_edge([(996, 798), (996, 832), (1335, 832), (1335, 892)], color=ARROW)
 
     d.save_and_render()
 
