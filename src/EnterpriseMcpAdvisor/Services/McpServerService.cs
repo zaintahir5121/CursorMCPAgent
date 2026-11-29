@@ -19,6 +19,7 @@ public sealed class McpServerService
     private readonly ConnectorOrchestratorService _connectors;
     private readonly PlanviewChatService _chat;
     private readonly DeliveryWorkflowService _workflow;
+    private readonly PartnerLicenseAuditService _partnerAudit;
     private readonly IConfiguration _config;
     private readonly List<McpTraceEntry> _traces = new();
     private readonly object _lock = new();
@@ -32,6 +33,7 @@ public sealed class McpServerService
         ConnectorOrchestratorService connectors,
         PlanviewChatService chat,
         DeliveryWorkflowService workflow,
+        PartnerLicenseAuditService partnerAudit,
         IConfiguration config)
     {
         _kb = kb;
@@ -39,6 +41,7 @@ public sealed class McpServerService
         _connectors = connectors;
         _chat = chat;
         _workflow = workflow;
+        _partnerAudit = partnerAudit;
         _config = config;
 
         Tools = BuildToolCatalog();
@@ -241,6 +244,10 @@ public sealed class McpServerService
                 GetArgString(args, "requirements", "Multi-tenant customer onboarding portal with license approvals and executive dashboard.")),
             "outsystems_run_guardrail_audit" => _connectors.RunOutSystemsGuardrailAudit(
                 GetArgString(args, "appName", "CustomerAdvisoryPortal")),
+            "partner_list_customers" => _partnerAudit.ListTenants(),
+            "partner_run_license_health_check" => _partnerAudit.RunHealthCheck(
+                GetArgString(args, "tenantId", "my-fin-01"),
+                GetArgBool(args, "includeAnviMcp", true)),
             _ => throw new InvalidOperationException($"Unknown MCP tool '{toolName}'.")
         };
     }
@@ -461,6 +468,24 @@ public sealed class McpServerService
             Description = "Executes Enterprise Context Graph dependency, PII redaction, and OutSystems Agent Guardrails pre-release compliance audit.",
             InputSchema = new { type = "object", properties = new { appName = new { type = "string" } }, required = new[] { "appName" } },
             SampleArguments = new() { ["appName"] = "EnterpriseLicenseAdvisorApp" }
+        },
+        new()
+        {
+            Name = "partner_list_customers",
+            Connector = "planview",
+            Mode = "Partner Audit",
+            Description = "Lists demo Malaysian Planview partner customer tenants available for OAuth 2.0 + PKCE license health checks.",
+            InputSchema = new { type = "object", properties = new { } },
+            SampleArguments = new()
+        },
+        new()
+        {
+            Name = "partner_run_license_health_check",
+            Connector = "planview",
+            Mode = "Partner Audit",
+            Description = "Runs the 4-step Partner Audit Agent (OAuth 2.0 + PKCE -> Admin REST APIs + optional Anvi MCP + Partner CRM/Billing -> Bought vs. Used Optimization Report).",
+            InputSchema = new { type = "object", properties = new { tenantId = new { type = "string" }, includeAnviMcp = new { type = "boolean" } }, required = new[] { "tenantId" } },
+            SampleArguments = new() { ["tenantId"] = "my-fin-01", ["includeAnviMcp"] = true }
         }
     };
 

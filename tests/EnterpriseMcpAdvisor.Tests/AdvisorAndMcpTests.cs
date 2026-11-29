@@ -12,6 +12,7 @@ public class AdvisorAndMcpTests
     private readonly ConnectorOrchestratorService _connectors;
     private readonly PlanviewChatService _chat;
     private readonly DeliveryWorkflowService _workflow;
+    private readonly PartnerLicenseAuditService _partnerAudit;
     private readonly McpServerService _mcp;
 
     public AdvisorAndMcpTests()
@@ -30,7 +31,8 @@ public class AdvisorAndMcpTests
         _advisor = new AdvisoryEngineService(_kb, config);
         _chat = new PlanviewChatService(_kb, _advisor, config);
         _workflow = new DeliveryWorkflowService(_kb, _advisor);
-        _mcp = new McpServerService(_kb, _advisor, _connectors, _chat, _workflow, config);
+        _partnerAudit = new PartnerLicenseAuditService();
+        _mcp = new McpServerService(_kb, _advisor, _connectors, _chat, _workflow, _partnerAudit, config);
     }
 
     [Fact]
@@ -225,7 +227,7 @@ public class AdvisorAndMcpTests
 
         var list = await _mcp.HandleRequestAsync(new McpJsonRpcRequest { Id = 2, Method = "tools/list" });
         Assert.Null(list.Error);
-        Assert.Equal(15, _mcp.Tools.Count);
+        Assert.Equal(17, _mcp.Tools.Count);
 
         var askCall = await _mcp.HandleRequestAsync(new McpJsonRpcRequest
         {
@@ -251,5 +253,59 @@ public class AdvisorAndMcpTests
         });
         Assert.Null(res.Error);
         Assert.NotEmpty(_mcp.GetTraces(10));
+    }
+
+    [Fact]
+    public async Task PartnerLicenseAudit_ExecutesOAuthPkceFlowAndGeneratesBoughtVsUsedReport()
+    {
+        var tenants = _partnerAudit.ListTenants();
+        Assert.Equal(3, tenants.Count);
+
+        // Step 1: OAuth 2.0 + PKCE Redirect
+        var session = _partnerAudit.InitiateOAuthPkce("my-fin-01", includeAnviMcp: true);
+        Assert.Equal("AwaitingCustomerConsent", session.Status);
+        Assert.Equal("S256", session.PkceMethod);
+        Assert.Contains("planview.admin.users:read", session.RequestedReadOnlyScopes);
+        Assert.Contains("planview.anvi.mcp:read", session.RequestedReadOnlyScopes);
+
+        // Step 2: Approve & Issue Auto-Expiring Scoped Access Token
+        var approved = _partnerAudit.ApproveOAuthAndIssueToken(session.SessionId, includeAnviMcp: true);
+        Assert.Equal("TokenIssued", approved.Status);
+        Assert.NotNull(approved.ScopedAccessTokenPreview);
+        Assert.NotNull(approved.TokenExpiresAtUtc);
+
+        // Step 3a/3b/3c & Step 4: Compare Bought vs. Used
+        var report = _partnerAudit.RunHealthCheck(approved.TenantId, includeAnviMcp: true, approved.ScopedAccessTokenPreview);
+        Assert.True(report.IsDemoDummyData);
+        Assert.True(report.AnviMcpData.IncludedInRun);
+        Assert.NotEmpty(report.ShelfwareModules);
+        Assert.NotEmpty(report.OverLicensedUsers);
+        Assert.NotEmpty(report.UpsellSignals);
+        Assert.True(report.TotalRecoverableWasteUsd > 0);
+        Assert.True(report.TotalUpsellOpportunityUsd > 0);
+        Assert.Equal(6, report.ExecutionTrace.Count);
+
+        // Optional Anvi disabled path & non-Anvi tenant
+        var noAnviReport = _partnerAudit.RunHealthCheck("my-telco-02", includeAnviMcp: true);
+        Assert.False(noAnviReport.AnviMcpData.IncludedInRun);
+        Assert.Contains(noAnviReport.UpsellSignals, s => s.RecommendedProduct.Contains("Portfolios"));
+
+        // Verify MCP tool exposure
+        var mcpCall = await _mcp.HandleRequestAsync(new McpJsonRpcRequest
+        {
+            Id = 9,
+            Method = "tools/call",
+            Params = new Dictionary<string, object?>
+            {
+                ["name"] = "partner_run_license_health_check",
+                ["arguments"] = new Dictionary<string, object?>
+                {
+                    ["tenantId"] = "my-energy-03",
+                    ["includeAnviMcp"] = true
+                }
+            }
+        });
+        Assert.Null(mcpCall.Error);
+        Assert.NotNull(mcpCall.Result);
     }
 }

@@ -409,3 +409,163 @@ public sealed class DeliveryWorkflowRun
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAtUtc { get; set; }
 }
+
+// ================= PARTNER PLANVIEW TENANT HEALTH CHECK (OAUTH 2.0 + PKCE) MODELS =================
+
+public sealed class PartnerCustomerTenant
+{
+    public string TenantId { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string Industry { get; set; } = string.Empty;
+    public string Region { get; set; } = "Malaysia";
+    public string PlanviewDomain { get; set; } = string.Empty;
+    public string CorporateSsoProvider { get; set; } = "Microsoft Entra ID";
+    public string CustomerAdminName { get; set; } = string.Empty;
+    public string CustomerAdminEmail { get; set; } = string.Empty;
+    public bool AnviMcpEnabled { get; set; }
+    public string RenewalDate { get; set; } = string.Empty;
+    public int DaysToRenewal { get; set; }
+    public decimal AnnualContractValueUsd { get; set; }
+    public List<string> SubscribedProducts { get; set; } = new();
+}
+
+public sealed class PartnerOAuthInitiateRequest
+{
+    public string TenantId { get; set; } = string.Empty;
+    public bool IncludeAnviMcp { get; set; } = true;
+}
+
+public sealed class PartnerOAuthApproveRequest
+{
+    public string SessionId { get; set; } = string.Empty;
+    public bool IncludeAnviMcp { get; set; } = true;
+}
+
+public sealed class PartnerHealthCheckRequest
+{
+    public string TenantId { get; set; } = string.Empty;
+    public bool IncludeAnviMcp { get; set; } = true;
+    public string? AccessTokenPreview { get; set; }
+}
+
+public sealed class OAuthPkceSession
+{
+    public string SessionId { get; set; } = string.Empty;
+    public string TenantId { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string PlanviewDomain { get; set; } = string.Empty;
+    public string CorporateSsoProvider { get; set; } = string.Empty;
+    public string CustomerAdminEmail { get; set; } = string.Empty;
+    public string AuthorizationEndpoint { get; set; } = string.Empty;
+    public string PkceCodeChallenge { get; set; } = string.Empty;
+    public string PkceMethod { get; set; } = "S256";
+    public string State { get; set; } = string.Empty;
+    public List<string> RequestedReadOnlyScopes { get; set; } = new();
+    public string Status { get; set; } = "AwaitingCustomerConsent"; // AwaitingCustomerConsent | TokenIssued
+    public string? ScopedAccessTokenPreview { get; set; }
+    public int TokenTtlMinutes { get; set; } = 15;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? TokenExpiresAtUtc { get; set; }
+}
+
+public sealed class AdminRestApiSnapshot
+{
+    public string SourceLabel { get; set; } = "3a. Planview Admin & Product REST APIs";
+    public int TotalProvisionedUsers { get; set; }
+    public int ActiveUsersLast90Days { get; set; }
+    public int InactiveOrReadOnlyUsers { get; set; }
+    public List<string> AssignedRolesSummary { get; set; } = new();
+    public List<string> ModuleRecordsSummary { get; set; } = new();
+}
+
+public sealed class AnviMcpUsageSnapshot
+{
+    public string SourceLabel { get; set; } = "3b. Planview Anvi MCP Server (Optional)";
+    public bool IncludedInRun { get; set; }
+    public bool CustomerHasAnviEntitlement { get; set; }
+    public string MaturityBand { get; set; } = string.Empty;
+    public int StrategicVsBasicPercent { get; set; }
+    public string PortfolioDepthSummary { get; set; } = string.Empty;
+    public List<string> Observations { get; set; } = new();
+}
+
+public sealed class PartnerCrmBillingSnapshot
+{
+    public string SourceLabel { get; set; } = "3c. Your Partner CRM / Billing";
+    public int TotalBoughtSeats { get; set; }
+    public decimal AnnualContractValueUsd { get; set; }
+    public string RenewalDate { get; set; } = string.Empty;
+    public int DaysToRenewal { get; set; }
+    public List<PurchasedSkuLine> PurchasedSkus { get; set; } = new();
+}
+
+public sealed class PurchasedSkuLine
+{
+    public string ProductName { get; set; } = string.Empty;
+    public string LicenseTier { get; set; } = string.Empty;
+    public int BoughtSeats { get; set; }
+    public int ActiveSeats90d { get; set; }
+    public decimal AnnualSpendUsd { get; set; }
+}
+
+public sealed class ShelfwareModuleFinding
+{
+    public string ProductName { get; set; } = string.Empty;
+    public string LicenseTier { get; set; } = string.Empty;
+    public int BoughtSeats { get; set; }
+    public int ActiveSeats90d { get; set; }
+    public int UtilizationPercent { get; set; }
+    public decimal WastedAnnualSpendUsd { get; set; }
+    public string Recommendation { get; set; } = string.Empty;
+}
+
+public sealed class OverLicensedUserFinding
+{
+    public string UserName { get; set; } = string.Empty;
+    public string Department { get; set; } = string.Empty;
+    public string CurrentLicense { get; set; } = string.Empty;
+    public string Observed90DayActivity { get; set; } = string.Empty;
+    public string RecommendedLicense { get; set; } = string.Empty;
+    public decimal EstimatedAnnualSavingsUsd { get; set; }
+}
+
+public sealed class UpsellSignalFinding
+{
+    public string SignalTitle { get; set; } = string.Empty;
+    public string EvidenceSource { get; set; } = string.Empty;
+    public string ObservedPattern { get; set; } = string.Empty;
+    public string RecommendedProduct { get; set; } = string.Empty;
+    public decimal EstimatedArrUpliftUsd { get; set; }
+    public string Priority { get; set; } = "High";
+}
+
+public sealed class PartnerAuditStepTrace
+{
+    public string StepCode { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
+    public int DurationMs { get; set; }
+    public string Status { get; set; } = "Completed";
+}
+
+public sealed class PartnerHealthCheckReport
+{
+    public string ReportId { get; set; } = string.Empty;
+    public bool IsDemoDummyData { get; set; } = true;
+    public PartnerCustomerTenant Tenant { get; set; } = new();
+    public string OrchestratorRuntime { get; set; } = "Partner Audit Agent (Central MCP Orchestrator — .NET 8 / Azure AI Foundry)";
+    public string AuthSummary { get; set; } = string.Empty;
+    public string TokenExpiryNote { get; set; } = "Scoped read-only access token auto-expires in 15 minutes (no credentials stored).";
+    public AdminRestApiSnapshot AdminRestData { get; set; } = new();
+    public AnviMcpUsageSnapshot AnviMcpData { get; set; } = new();
+    public PartnerCrmBillingSnapshot PartnerBillingData { get; set; } = new();
+    public List<ShelfwareModuleFinding> ShelfwareModules { get; set; } = new();
+    public List<OverLicensedUserFinding> OverLicensedUsers { get; set; } = new();
+    public List<UpsellSignalFinding> UpsellSignals { get; set; } = new();
+    public List<PartnerAuditStepTrace> ExecutionTrace { get; set; } = new();
+    public decimal TotalRecoverableWasteUsd { get; set; }
+    public decimal TotalUpsellOpportunityUsd { get; set; }
+    public int OverallLicenseHealthScore { get; set; }
+    public string ExecutiveSummary { get; set; } = string.Empty;
+    public DateTimeOffset GeneratedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}

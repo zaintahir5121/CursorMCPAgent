@@ -13,6 +13,7 @@ builder.Services.AddSingleton<ConnectorOrchestratorService>();
 builder.Services.AddSingleton<AdvisoryEngineService>();
 builder.Services.AddSingleton<PlanviewChatService>();
 builder.Services.AddSingleton<DeliveryWorkflowService>();
+builder.Services.AddSingleton<PartnerLicenseAuditService>();
 builder.Services.AddSingleton<McpServerService>();
 
 var app = builder.Build();
@@ -84,6 +85,19 @@ app.MapGet("/api/kb/search", (string? q, string? connector, int? topK, Knowledge
 
 app.MapPost("/api/kb/ingest", async (KnowledgeBaseService kb, CancellationToken ct) =>
     Results.Ok(await kb.RunIngestionPipelineAsync(ct)));
+
+// ================= PARTNER PLANVIEW TENANT HEALTH CHECK (OAUTH 2.0 + PKCE DEMO) =================
+app.MapGet("/api/partner/tenants", (PartnerLicenseAuditService audit) =>
+    Results.Ok(audit.ListTenants()));
+
+app.MapPost("/api/partner/oauth/initiate", (PartnerOAuthInitiateRequest req, PartnerLicenseAuditService audit) =>
+    Results.Ok(audit.InitiateOAuthPkce(req.TenantId, req.IncludeAnviMcp)));
+
+app.MapPost("/api/partner/oauth/approve", (PartnerOAuthApproveRequest req, PartnerLicenseAuditService audit) =>
+    Results.Ok(audit.ApproveOAuthAndIssueToken(req.SessionId, req.IncludeAnviMcp)));
+
+app.MapPost("/api/partner/health-check", (PartnerHealthCheckRequest req, PartnerLicenseAuditService audit) =>
+    Results.Ok(audit.RunHealthCheck(req.TenantId, req.IncludeAnviMcp, req.AccessTokenPreview)));
 
 // ================= DELIVERABLE DOWNLOADS (DOCX / PPTX / DRAW.IO) =================
 app.MapGet("/api/downloads/{kind}/{fileName}", (string kind, string fileName, IWebHostEnvironment env) =>
