@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-11-29T12:00:00.000Z" agent="EnterpriseMcpAdvisor" version="24.7.17" type="device">
+  <diagram id="01-High-Level-Architecture" name="High-Level Architecture — Enterprise MCP Agentic Advisory &amp; Automation Platform">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cell_45" value="&lt;b&gt;High-Level Architecture — Enterprise MCP Agentic Advisory &amp;amp; Automation Platform&lt;/b&gt;&lt;br/&gt;&lt;font style='font-size:12px;color:#CBD5E1'&gt;Unified MCP Front-Door on Microsoft .NET 8 + Azure AI Foundry + Foundry IQ (Azure AI Search) across Planview, Salesforce &amp;amp; OutSystems&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#FFFFFF;fontSize=18;align=left;spacingLeft=20;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="24" y="16" width="1572" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_11" value="1. Any MCP Client (Consumers)" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#1D4ED8;strokeColor=#93C5FD;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#EFF6FF;" vertex="1" parent="1">
+          <mxGeometry x="24" y="104" width="290" height="665" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_16" value="2. Unified MCP Front-Door (.NET 8)" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#047857;strokeColor=#86EFAC;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F0FDF4;" vertex="1" parent="1">
+          <mxGeometry x="354" y="104" width="340" height="665" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_20" value="3. Microsoft Azure AI Foundry &amp;amp; Search" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#6D28D9;strokeColor=#C4B5FD;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F5F3FF;" vertex="1" parent="1">
+          <mxGeometry x="734" y="104" width="410" height="665" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_24" value="4. Three Enterprise Connectors (Advisory + Agentic)" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#C2410C;strokeColor=#FDBA74;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#FFF7ED;" vertex="1" parent="1">
+          <mxGeometry x="1184" y="104" width="412" height="665" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_28" value="5. Enterprise Security, Observability &amp;amp; NV MSP Control Plane" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#94A3B8;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F1F5F9;" vertex="1" parent="1">
+          <mxGeometry x="24" y="792" width="1572" height="146" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_12" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;DEMO FRONT-END&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Blazor .NET 8 Executive SPA&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;One-page monolithic portal for CTIO/CEO demos, Planview Discovery &amp;amp; Tier Advisor, and live MCP Playground.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="156" width="250" height="128" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_13" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;ENTERPRISE CHANNEL&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Microsoft Copilot &amp;amp; Teams&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Enterprise business users &amp;amp; executives invoking Planview / Salesforce advisory directly inside M365.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="304" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_14" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;DEVELOPER / AI SDLC&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;AI IDEs &amp;amp; MCP Desktop Clients&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Cursor, VS Code, Claude Desktop &amp;amp; Custom AI Agents consuming standard MCP JSON-RPC tools.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="444" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_15" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;EXTERNAL ADVISOR&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Customer Self-Service Portal&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;New &amp;amp; existing Planview customers entering requirements to discover optimal product mix &amp;amp; tiers.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="584" width="250" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_17" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;PROTOCOL FRONT-DOOR&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;MCP Server Gateway (/mcp)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Standards-compliant JSON-RPC 2.0 &amp;amp; Streamable HTTP/SSE endpoint exposing tools/list, tools/call &amp;amp; resources/read to any client.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="374" y="156" width="300" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_18" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;SECURITY &amp;amp; GOVERNANCE&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Entra ID Auth, RBAC &amp;amp; NV MSP Router&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;OAuth2/OIDC token validation, tenant isolation, NV MSP user-creation governance, rate limits &amp;amp; human-in-the-loop approval gates.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="374" y="326" width="300" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_19" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;.NET 8 CORE ENGINE&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Connector &amp;amp; Workflow Orchestrator&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Routes Advisory queries (Phase 1) and Agentic API actions (Phase 2) cleanly across Planview, Salesforce &amp;amp; OutSystems.&lt;br/&gt;• Schema validation &amp;amp; audit logs&lt;br/&gt;• Circuit breaker &amp;amp; retry policies&lt;br/&gt;• Cross-connector workflows (e.g. Deal -&amp;gt; Project)&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="374" y="496" width="300" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_21" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;REASONING &amp;amp; LLM MODELS&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Azure AI Foundry Agent Service&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Model router hosting gpt-4.1 &amp;amp; gpt-4.1-mini.&lt;br/&gt;Executes multi-step reasoning, tool selection, Foundry Toolbox federation, prompt guardrails &amp;amp; citation grounding.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="754" y="156" width="370" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_22" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;HYBRID RAG KNOWLEDGE BASE&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Foundry IQ (Azure AI Search)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Hybrid Vector (HNSW 3072-dim text-embedding-3-large) + BM25 Keyword + Semantic Reranker.&lt;br/&gt;Indexes Planview public catalog, pricing discovery rules, Salesforce &amp;amp; OutSystems KB via MCP retrieve tool.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="754" y="344" width="370" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_23" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;DECISION INTELLIGENCE&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Advisory &amp;amp; NV Fit Scoring Engine&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Deterministic + LLM hybrid recommendation engine:&lt;br/&gt;• Maps Planning -&amp;gt; Execution -&amp;gt; Resources -&amp;gt; Outcome&lt;br/&gt;• Scores Capability, Attention, Focus &amp;amp; NV AI Agent&lt;br/&gt;• Recommends Tier 1 Basic / Tier 2 Advanced / Tier 3 Enterprise&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="754" y="546" width="370" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_25" value="&lt;div style='font-size:10px;font-weight:700;color:#C2410C;text-transform:uppercase;margin-bottom:2px'&gt;PRIORITY #1 — PLANVIEW&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Connector 1: Planview&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Phase 1 Advisory: Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, Viz, Hub &amp;amp; Anvi AI licensing.&lt;br/&gt;Phase 2 Agentic: Cloud REST/OData APIs, NV MSP automated user creation, live budgets &amp;amp; global resource capacity.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1204" y="156" width="372" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_26" value="&lt;div style='font-size:10px;font-weight:700;color:#0369A1;text-transform:uppercase;margin-bottom:2px'&gt;CONNECTOR #2 — CRM AGENT&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Connector 2: Salesforce&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Phase 1 Advisory: Cloud/Edition sizing &amp;amp; Agentforce ROI.&lt;br/&gt;Phase 2 Agentic: Salesforce Hosted MCP Servers (GA), Flow &amp;amp; Apex automation, CRM updates &amp;amp; Won-Deal -&amp;gt; Planview project sync.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1204" y="356" width="372" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_27" value="&lt;div style='font-size:10px;font-weight:700;color:#B91C1C;text-transform:uppercase;margin-bottom:2px'&gt;CONNECTOR #3 — AI SDLC&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Connector 3: OutSystems (AI SDLC)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Phase 1 Advisory: ODC/O11 &amp;amp; AI SDLC readiness.&lt;br/&gt;Phase 2 Agentic: OutSystems Mentor, Agent Workbench &amp;amp; Enterprise Context Graph via custom .NET 8 MCP bridge for AI-driven SDLC.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DC2626;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1204" y="548" width="372" height="176" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_29" value="&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Azure Key Vault &amp;amp; Managed Identity&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Zero hardcoded secrets; DefaultAzureCredential for Foundry, Search &amp;amp; Connector OAuth tokens.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="838" width="360" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_30" value="&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;OpenTelemetry &amp;amp; Application Insights&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;End-to-end traces across MCP calls, LLM tokens, RAG citations, latency &amp;amp; connector API health.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="426" y="838" width="365" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_31" value="&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;NV MSP Multi-Tenant Provisioning&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Automated customer onboarding, Planview role/FLEX license allocation &amp;amp; usage telemetry.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="813" y="838" width="365" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_32" value="&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;AI Guardrails &amp;amp; Human-in-the-Loop&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;PII redaction, citation enforcement, write-action confirmation &amp;amp; full audit compliance.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="838" width="376" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_33" value="MCP / SignalR" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_12" target="cell_17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_34" value="MCP HTTP" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_13" target="cell_17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_35" value="JSON-RPC 2.0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_14" target="cell_17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_36" value="OIDC / HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_15" target="cell_18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_37" value="Validate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_17" target="cell_18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_38" value="Authorized Context" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_18" target="cell_19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_39" value="Foundry SDK" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_19" target="cell_21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_40" value="knowledge_base_retrieve" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_21" target="cell_22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_41" value="Grounded Chunks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_22" target="cell_23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_42" value="MCP Tools / REST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#EA580C;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_21" target="cell_25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_43" value="Hosted MCP / Flow" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_21" target="cell_26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_44" value="AI SDLC Bridge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_23" target="cell_27">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

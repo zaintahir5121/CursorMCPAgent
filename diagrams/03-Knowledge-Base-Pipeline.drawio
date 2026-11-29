@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-11-29T12:00:00.000Z" agent="EnterpriseMcpAdvisor" version="24.7.17" type="device">
+  <diagram id="03-Knowledge-Base-Pipeline" name="Knowledge Base Construction &amp; Continuous Indexing Flow — Planview Public Listings">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cell_50" value="&lt;b&gt;Knowledge Base Construction &amp;amp; Continuous Indexing Flow — Planview Public Listings&lt;/b&gt;&lt;br/&gt;&lt;font style='font-size:12px;color:#CBD5E1'&gt;End-to-end automated pipeline transforming Planview public listings, licensing docs &amp;amp; director guidance into Azure AI Search (Foundry IQ) hybrid vectors&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#FFFFFF;fontSize=18;align=left;spacingLeft=20;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="24" y="16" width="1572" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_11" value="Stage 1: Data Sources" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#1D4ED8;strokeColor=#93C5FD;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#EFF6FF;" vertex="1" parent="1">
+          <mxGeometry x="24" y="104" width="286" height="510" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_16" value="Stage 2: Extract &amp;amp; Clean" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#047857;strokeColor=#86EFAC;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F0FDF4;" vertex="1" parent="1">
+          <mxGeometry x="344" y="104" width="286" height="510" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_20" value="Stage 3: Normalize &amp;amp; Enrich" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#B45309;strokeColor=#FCD34D;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#FFFBEB;" vertex="1" parent="1">
+          <mxGeometry x="664" y="104" width="286" height="510" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_24" value="Stage 4: Chunk &amp;amp; Embed" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#6D28D9;strokeColor=#C4B5FD;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F5F3FF;" vertex="1" parent="1">
+          <mxGeometry x="984" y="104" width="286" height="510" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_28" value="Stage 5: Index &amp;amp; Retrieve" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#C2410C;strokeColor=#FDBA74;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#FFF7ED;" vertex="1" parent="1">
+          <mxGeometry x="1304" y="104" width="292" height="510" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_32" value="Continuous Governance, Evaluation &amp;amp; Freshness Loop (Zero Stale Pricing / Licensing)" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#1E293B;strokeColor=#94A3B8;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F1F5F9;" vertex="1" parent="1">
+          <mxGeometry x="24" y="646" width="1572" height="224" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_12" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;PUBLIC WEB&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Planview.com Public Catalog&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, Viz, Hub product &amp;amp; pricing pages.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="42" y="156" width="250" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_13" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;OFFICIAL DOCS&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Planview Success Center&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Planview Anvi AI (AAUs), Planview.Me role-based use cases, Hub supported cloud connectors.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="42" y="274" width="250" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_14" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;LICENSING&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Authorized Licensing Guides&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Role tiers (FLEX, Admin, Viewer, Time-Capture), Base/Standard/Custom bundles &amp;amp; discovery units.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="42" y="392" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_15" value="&lt;div style='font-size:10px;font-weight:700;color:#0F766E;text-transform:uppercase;margin-bottom:2px'&gt;INTERNAL IP&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Director &amp;amp; NV MSP Playbook&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tier 1/2/3 packaging, Capability/Attention/Focus/NV AI Agent matrix &amp;amp; NV MSP rules.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F766E;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="42" y="502" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_17" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;INGESTION JOB&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Scheduled Ingestion Worker&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;.NET 8 Azure Function / Container Job triggered weekly or on-demand to fetch approved URLs &amp;amp; docs with ETag / diff detection.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="362" y="156" width="250" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_18" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;PARSER&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;HTML / PDF Boilerplate Stripper&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Removes navigation, cookie banners &amp;amp; footers; extracts clean headings, feature tables, pricing units &amp;amp; exact canonical URLs.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="362" y="306" width="250" height="136" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_19" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;AUDIT SNAPSHOT&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Raw Landing Zone (Azure Blob)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Stores versioned raw snapshots with SHA-256 content hashes &amp;amp; fetch timestamps for full auditability and rollback.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="362" y="462" width="250" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_21" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;SCHEMA&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Structured JSON Schema Mapper&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Maps raw facts into canonical planview-public-kb.json schema (products, tiers, licensingModel, discoveryQuestions, apiReadiness).&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="682" y="156" width="250" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_22" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;METADATA&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Taxonomy &amp;amp; Lifecycle Tagging&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tags every entity with Tier (1/2/3), Lifecycle (Planning/Execution/Resources/Outcome), and Connector (Planview/SF/OS).&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="682" y="311" width="250" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_23" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;QUALITY GATE&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Quality &amp;amp; Citation Validator&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Verifies zero orphan facts: every product &amp;amp; pricing claim must carry a validated sourceUrl and version tag.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="682" y="466" width="250" height="131" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_25" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;CHUNKING&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Semantic Document Chunker&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Splits structured records into retrieval-optimized chunks (400–600 tokens, 80-token overlap) preserving tables &amp;amp; tier rules.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1002" y="156" width="250" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_26" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;FOUNDRY MODEL&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Azure AI Foundry Embeddings&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Calls text-embedding-3-large (3,072 dimensions) via Managed Identity to generate high-recall dense semantic vectors.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1002" y="311" width="250" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_27" value="&lt;div style='font-size:10px;font-weight:700;color:#6D28D9;text-transform:uppercase;margin-bottom:2px'&gt;BATCH PREP&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Index Document Batcher&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Assembles Azure Search upload batches with chunkId, content, contentVector, recommendedTiers[] &amp;amp; sourceUrl.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1002" y="466" width="250" height="131" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_29" value="&lt;div style='font-size:10px;font-weight:700;color:#C2410C;text-transform:uppercase;margin-bottom:2px'&gt;HYBRID INDEX&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Azure AI Search (Foundry IQ)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Index: planview-enterprise-advisory-idx&lt;br/&gt;• HNSW Cosine Vector Search&lt;br/&gt;• BM25 Keyword Scoring&lt;br/&gt;• L2 Semantic Reranker&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1322" y="156" width="256" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_30" value="&lt;div style='font-size:10px;font-weight:700;color:#C2410C;text-transform:uppercase;margin-bottom:2px'&gt;MCP SERVING&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;MCP Retrieval Tool Endpoint&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Exposes knowledge_base_retrieve &amp;amp; planview_search_kb to Azure AI Foundry Agents and any external MCP client.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1322" y="321" width="256" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_31" value="&lt;div style='font-size:10px;font-weight:700;color:#C2410C;text-transform:uppercase;margin-bottom:2px'&gt;OUTPUT&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Grounded Advisory Responses&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Delivers zero-hallucination tier &amp;amp; product recommendations with clickable Planview source citations.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1322" y="471" width="256" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_33" value="&lt;div style='font-size:10px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:2px'&gt;FRESHNESS&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;1. Automated Weekly Delta Sync&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Compares SHA-256 hashes of Planview public pages; re-embeds and upserts only modified sections to minimize Azure AI Foundry token costs.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="44" y="696" width="365" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_34" value="&lt;div style='font-size:10px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:2px'&gt;HUMAN APPROVAL&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;2. SME &amp;amp; Director Review Gate&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Solution Architects &amp;amp; Planview Practice Leads approve new bundles, Anvi AAU pricing changes, or NV MSP tier adjustments before promotion.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="432" y="696" width="365" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_35" value="&lt;div style='font-size:10px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:2px'&gt;EVALS &amp;amp; QA&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;3. Foundry Retrieval Evaluations&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Automated golden-set evals testing Groundedness, Citation Accuracy, and Tier 1/2/3 Classification Precision on every KB update.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="820" y="696" width="365" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_36" value="&lt;div style='font-size:10px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:2px'&gt;SCALABLE PATTERN&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;4. Multi-Connector Reuse Pattern&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Exact same 5-stage pipeline indexes Salesforce Cloud/Agentforce docs and OutSystems ODC/Mentor AI SDLC patterns into connector partitions.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1208" y="696" width="368" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_37" value="Fetch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_12" target="cell_17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_38" value="Parse" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_13" target="cell_18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_39" value="Clean Text" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_17" target="cell_21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_40" value="Hashes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_19" target="cell_23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_41" value="JSON KB" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_21" target="cell_25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_42" value="Metadata" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_22" target="cell_26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_43" value="Chunks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_25" target="cell_29">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_44" value="Vectors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_27" target="cell_29">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_45" value="Query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#EA580C;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_29" target="cell_30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_46" value="Citations" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#EA580C;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_30" target="cell_31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_47" value="Diff Alert" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_33" target="cell_34">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_48" value="Approve" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_34" target="cell_35">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_49" value="Promote" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_35" target="cell_36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
