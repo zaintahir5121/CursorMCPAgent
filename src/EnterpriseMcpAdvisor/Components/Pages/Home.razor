@@ -1,0 +1,851 @@
+@page "/"
+@inject KnowledgeBaseService KbService
+@inject AdvisoryEngineService AdvisorService
+@inject ConnectorOrchestratorService ConnectorService
+@inject McpServerService McpService
+
+<header class="top-header">
+    <div class="header-inner">
+        <div class="brand-block">
+            <div class="brand-icon">MCP</div>
+            <div>
+                <h1 class="brand-title">Enterprise MCP Agentic Advisor</h1>
+                <p class="brand-sub">Microsoft Azure AI Foundry • Foundry IQ (Azure AI Search) • .NET 8 Blazor Monolith • Planview | Salesforce | OutSystems</p>
+            </div>
+        </div>
+        <div class="status-pills">
+            <span class="pill pill-green"><span class="dot"></span> MCP Server Live (/mcp)</span>
+            <span class="pill pill-blue">@(AdvisorService.IsLiveAzureFoundryConfigured ? "Azure AI Foundry: Live" : "Foundry-Grounded Demo Engine")</span>
+            <span class="pill">.NET 8.0</span>
+            <span class="pill">@KbService.PlanviewKb.Products.Count Planview Products • @McpService.Tools.Count MCP Tools</span>
+        </div>
+    </div>
+</header>
+
+<nav class="studio-nav-bar" aria-label="Workspace Studios">
+    <div class="studio-nav-inner">
+        <button class="studio-tab @(ActiveStudio == "advisor" ? "active" : "")" @onclick='() => ActiveStudio = "advisor"'>
+            1. Advisory &amp; Agentic Copilot
+        </button>
+        <button class="studio-tab @(ActiveStudio == "mcp" ? "active" : "")" @onclick='() => ActiveStudio = "mcp"'>
+            2. Unified MCP Front-Door &amp; 3 Connectors
+        </button>
+        <button class="studio-tab @(ActiveStudio == "kb" ? "active" : "")" @onclick='() => ActiveStudio = "kb"'>
+            3. Planview Knowledge Base &amp; Ingestion Flow
+        </button>
+        <button class="studio-tab @(ActiveStudio == "blueprint" ? "active" : "")" @onclick='() => ActiveStudio = "blueprint"'>
+            4. Architecture Diagrams, Roadmap &amp; Proposal
+        </button>
+    </div>
+</nav>
+
+<main class="workspace">
+    <!-- Top Executive KPI Strip -->
+    <section class="kpi-strip">
+        <div class="kpi-card">
+            <div class="kpi-label">Unified MCP Front-Door</div>
+            <div class="kpi-value">3 Connectors / @McpService.Tools.Count Tools</div>
+            <div class="kpi-sub">Planview • Salesforce • OutSystems (JSON-RPC 2.0)</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Planview Public Knowledge Base</div>
+            <div class="kpi-value">@KbService.PlanviewKb.Products.Count Products • 3 Tiers</div>
+            <div class="kpi-sub">@KbService.LatestIngestionRun.TotalChunksIndexed Chunks Indexed (Foundry IQ Ready)</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Active Recommendation</div>
+            <div class="kpi-value">@(Recommendation?.RecommendedTierName.Split('—')[0].Trim() ?? "Tier 3")</div>
+            <div class="kpi-sub">NV Fit Score: @(Recommendation?.FitScorecard.CompositeScore ?? 92)/100 (@(Recommendation?.FitScorecard.QualificationBand ?? "Tier-A"))</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Live MCP Telemetry</div>
+            <div class="kpi-value">@McpService.GetTraces(25).Count RPC Calls</div>
+            <div class="kpi-sub">@ConnectorService.GetRecentActions(25).Count Agentic API Actions Executed</div>
+        </div>
+    </section>
+
+    @if (ActiveStudio == "advisor")
+    {
+        <section class="grid-advisor">
+            <!-- Left Column: Requirement Intake & Connector Controls -->
+            <div class="card">
+                <h2 class="card-title">Customer Discovery Intake</h2>
+                <p class="card-subtitle">Select an enterprise connector or load a real executive scenario to demonstrate Phase 1 Advisory &rarr; Phase 2 Agentic API execution.</p>
+
+                <div class="form-label">Active Enterprise Connector</div>
+                <div class="connector-pills">
+                    <button type="button" class="conn-btn @(Request.ConnectorTarget == "planview" ? "active-planview" : "")" @onclick='() => SwitchConnector("planview")'>
+                        Planview
+                    </button>
+                    <button type="button" class="conn-btn @(Request.ConnectorTarget == "salesforce" ? "active-salesforce" : "")" @onclick='() => SwitchConnector("salesforce")'>
+                        Salesforce
+                    </button>
+                    <button type="button" class="conn-btn @(Request.ConnectorTarget == "outsystems" ? "active-outsystems" : "")" @onclick='() => SwitchConnector("outsystems")'>
+                        OutSystems
+                    </button>
+                </div>
+
+                <div class="form-label">Executive Demo Presets</div>
+                <div class="preset-list">
+                    <button type="button" class="preset-chip" @onclick="LoadPlanviewEnterprisePreset">Planview Tier 3 (CTO/CEO Global)</button>
+                    <button type="button" class="preset-chip" @onclick="LoadPlanviewMidMarketPreset">Planview Tier 2 (IT PMO &amp; Budgets)</button>
+                    <button type="button" class="preset-chip" @onclick="LoadPlanviewStarterPreset">Planview Tier 1 (Basic Team)</button>
+                    <button type="button" class="preset-chip" @onclick="LoadSalesforcePreset">Salesforce Agentic CRM</button>
+                    <button type="button" class="preset-chip" @onclick="LoadOutSystemsPreset">OutSystems AI SDLC</button>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Customer / Account Name</label>
+                    <input class="form-input" @bind="Request.CustomerName" />
+                </div>
+
+                <div class="grid-2" style="gap:10px;">
+                    <div class="form-group">
+                        <label class="form-label">Customer Profile</label>
+                        <select class="form-select" @bind="Request.CustomerType">
+                            <option value="New Customer">New Customer</option>
+                            <option value="Existing Customer">Existing Customer (Expansion)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Estimated Users: <strong>@Request.UserCount</strong></label>
+                        <input type="range" min="10" max="500" step="5" @bind="Request.UserCount" style="width:100%; margin-top:8px;" />
+                    </div>
+                </div>
+
+                <div class="form-label">Discovery Priorities (Director Session Pillars)</div>
+                <div class="checkbox-grid">
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsExecutiveVisibility" /> CTO / CEO Dashboards</label>
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsGlobalResourcePlanning" /> Global Resource Visibility</label>
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsProjectFinancialsAndRedos" /> Financials, Budgets &amp; Redos</label>
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsToolIntegrations" /> Tool Sync (Hub / Jira / SF)</label>
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsAgileOrKanban" /> Agile / Kanban Delivery</label>
+                    <label class="check-item"><input type="checkbox" @bind="Request.NeedsAiAndAgenticAutomation" /> Anvi AI / NV AI Agent</label>
+                </div>
+
+                <div class="form-group">
+                    <label class="check-item" style="background:#eff6ff; border-color:#93c5fd;">
+                        <input type="checkbox" @bind="Request.NeedsNvMspProvisioning" />
+                        <strong>Include NV MSP Managed User Creation &amp; Onboarding</strong>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Existing Toolchain / Systems</label>
+                    <input class="form-input" @bind="Request.ExistingTools" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Customer Requirements (Natural Language)</label>
+                    <textarea class="form-textarea" rows="3" @bind="Request.RequirementsText" placeholder="Describe portfolio, resource, financial, CRM, or AI SDLC needs..."></textarea>
+                </div>
+
+                <button type="button" class="btn btn-primary btn-full" @onclick="RunAdvisoryAsync" disabled="@IsRunningAdvisor">
+                    @(IsRunningAdvisor ? "Analyzing Knowledge Base..." : "Run Grounded Advisory Analysis")
+                </button>
+            </div>
+
+            <!-- Right Column: Live Advisory Recommendation + Agentic Mode Switch -->
+            <div>
+                @if (Recommendation is not null)
+                {
+                    <div class="card">
+                        <div class="rec-banner">
+                            <div class="rec-banner-top">
+                                <div>
+                                    <span class="tier-badge">@Recommendation.ConnectorId.ToUpperInvariant() CONNECTOR • @Recommendation.CustomerType.ToUpperInvariant()</span>
+                                    <h2 class="rec-tier-title">@Recommendation.RecommendedTierName</h2>
+                                    <div style="font-size:13px; color:#93c5fd; margin-top:2px;">@Recommendation.TierTagline</div>
+                                </div>
+                                <div class="confidence-box">
+                                    <div style="font-size:11px; color:#cbd5e1;">ADVISORY CONFIDENCE</div>
+                                    <div style="font-size:24px; font-weight:800; color:#34d399;">@Recommendation.ConfidencePercent%</div>
+                                    <div style="font-size:10.5px; color:#cbd5e1;">@Recommendation.EstimatedAnnualInvestment</div>
+                                </div>
+                            </div>
+                            <p class="rec-summary">@Recommendation.ExecutiveSummary</p>
+                        </div>
+
+                        <!-- Planview Core Value Lifecycle -->
+                        <h3 class="card-title" style="font-size:14.5px;">Value Lifecycle Coverage (Planning &rarr; Execution &rarr; Resources &rarr; Outcome)</h3>
+                        <div class="lifecycle-bar">
+                            @foreach (var lc in Recommendation.LifecycleCoverage)
+                            {
+                                <div class="lifecycle-step @(lc.IsCovered ? "covered" : "")">
+                                    <div class="lifecycle-stage-name">@lc.Stage</div>
+                                    <div class="lifecycle-prod">@lc.MappedProducts</div>
+                                    <div class="lifecycle-desc">@lc.BusinessOutcome</div>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Recommended Products & Licensing -->
+                        <h3 class="card-title" style="font-size:14.5px; margin-top:6px;">
+                            Recommended Product Mix &amp; Licensing Discovery
+                            <span class="tag tag-teal">@Recommendation.RecommendedProducts.Count Products Matched</span>
+                        </h3>
+                        @foreach (var prod in Recommendation.RecommendedProducts)
+                        {
+                            <div class="product-item">
+                                <div class="product-item-head">
+                                    <strong>@prod.Name</strong>
+                                    <span class="tag">@prod.RoleInSolution</span>
+                                </div>
+                                <div style="font-size:12.5px; color:#334155; margin:5px 0;">@prod.FitRationale</div>
+                                <div style="font-size:11.5px; color:#64748b;">
+                                    <strong>Licensing Model:</strong> @prod.LicensingUnit
+                                    @if (!string.IsNullOrWhiteSpace(prod.SourceUrl))
+                                    {
+                                        <span> • <a href="@prod.SourceUrl" target="_blank" rel="noopener" style="color:#2563eb;">Public Source</a></span>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <div class="grid-2" style="margin-top:12px;">
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+                                <div class="form-label" style="color:#1d4ed8;">Pricing Discovery Guidance</div>
+                                <div style="font-size:12.5px; color:#334155; line-height:1.45;">@Recommendation.LicensingDiscoveryGuidance</div>
+                            </div>
+                            <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; padding:12px;">
+                                <div class="form-label" style="color:#047857;">NV MSP User Provisioning Plan</div>
+                                <div style="font-size:12.5px; color:#065f46; line-height:1.45;">@Recommendation.NvMspProvisioningPlan</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Customer Fit Scorecard (Director Framework) -->
+                    <div class="card">
+                        <h3 class="card-title">
+                            Best-Fit Customer Qualification Scorecard ("Which Customer Gives the Best Value")
+                            <span class="tag tag-purple">@Recommendation.FitScorecard.CompositeScore / 100 — @Recommendation.FitScorecard.QualificationBand</span>
+                        </h3>
+                        <p class="card-subtitle">Weighted evaluation across the 4 strategic criteria from the Planview Director briefing.</p>
+
+                        <div class="score-grid">
+                            <div class="score-item">
+                                <div class="score-header"><span>1. Capability</span><span>@Recommendation.FitScorecard.CapabilityScore / 100</span></div>
+                                <div class="bar-track"><div class="bar-fill" style="width:@(Recommendation.FitScorecard.CapabilityScore)%"></div></div>
+                                <div style="font-size:11.5px; color:#64748b;">@Recommendation.FitScorecard.CapabilityReason</div>
+                            </div>
+                            <div class="score-item">
+                                <div class="score-header"><span>2. Attention (Executive Visibility)</span><span>@Recommendation.FitScorecard.AttentionScore / 100</span></div>
+                                <div class="bar-track"><div class="bar-fill" style="width:@(Recommendation.FitScorecard.AttentionScore)%"></div></div>
+                                <div style="font-size:11.5px; color:#64748b;">@Recommendation.FitScorecard.AttentionReason</div>
+                            </div>
+                            <div class="score-item">
+                                <div class="score-header"><span>3. Focus (Lifecycle Outcomes)</span><span>@Recommendation.FitScorecard.FocusScore / 100</span></div>
+                                <div class="bar-track"><div class="bar-fill" style="width:@(Recommendation.FitScorecard.FocusScore)%"></div></div>
+                                <div style="font-size:11.5px; color:#64748b;">@Recommendation.FitScorecard.FocusReason</div>
+                            </div>
+                            <div class="score-item">
+                                <div class="score-header"><span>4. NV AI Agent Readiness</span><span>@Recommendation.FitScorecard.NvAiAgentScore / 100</span></div>
+                                <div class="bar-track"><div class="bar-fill" style="width:@(Recommendation.FitScorecard.NvAiAgentScore)%"></div></div>
+                                <div style="font-size:11.5px; color:#64748b;">@Recommendation.FitScorecard.NvAiAgentReason</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Phase 2: Advisory -> Agentic API Mode Demo Triggers -->
+                    <div class="card">
+                        <h3 class="card-title">
+                            Phase 2 Preview — Switch from Advisory Mode to Agentic API Mode
+                            <span class="tag tag-orange">Live MCP Tool Execution</span>
+                        </h3>
+                        <p class="card-subtitle">Click any action below to invoke the live embedded .NET 8 MCP Server and demonstrate API-driven automation across Planview, Salesforce, and OutSystems.</p>
+
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                            <input class="form-input" style="max-width:260px;" @bind="MspUserEmail" placeholder="NV MSP user email" />
+                            <button type="button" class="btn btn-agentic" @onclick="ExecuteNvMspUserProvisioningAsync">
+                                Provision NV MSP Planview User
+                            </button>
+                            <button type="button" class="btn btn-teal" @onclick="ExecutePortfolioSnapshotAsync">
+                                Fetch CTO/CEO Portfolio Snapshot
+                            </button>
+                            <button type="button" class="btn btn-primary" @onclick="ExecuteSalesforceSyncAsync">
+                                Salesforce Deal &rarr; Planview Project
+                            </button>
+                            <button type="button" class="btn btn-purple" @onclick="ExecuteOutSystemsBlueprintAsync">
+                                Generate OutSystems AI SDLC Spec
+                            </button>
+                        </div>
+
+                        @if (LastAgenticAction is not null)
+                        {
+                            <div class="agentic-result-box">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                    <div>
+                                        <span class="tag tag-teal">@LastAgenticAction.Status.ToUpperInvariant()</span>
+                                        <strong style="margin-left:8px; font-size:14.5px;">@LastAgenticAction.Headline</strong>
+                                    </div>
+                                    <span style="font-size:11.5px; color:#93c5fd;">MCP Tool: @LastAgenticAction.ToolName • ID: @LastAgenticAction.ActionId</span>
+                                </div>
+                                <p style="font-size:12.5px; color:#cbd5e1; margin:8px 0;">@LastAgenticAction.Summary</p>
+                                <div class="metric-grid">
+                                    @foreach (var kv in LastAgenticAction.OutputMetrics)
+                                    {
+                                        <div class="metric-cell">
+                                            <div class="metric-k">@kv.Key</div>
+                                            <div class="metric-v">@kv.Value</div>
+                                        </div>
+                                    }
+                                </div>
+                                <div style="font-size:11.5px; color:#94a3b8;">
+                                    <strong style="color:#e2e8f0;">Execution Trace:</strong>
+                                    @string.Join("  →  ", LastAgenticAction.ExecutionSteps)
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Grounded Citations & Discovery Questions -->
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3 class="card-title" style="font-size:14.5px;">Grounded Knowledge Base Citations</h3>
+                            @foreach (var hit in Recommendation.GroundedCitations)
+                            {
+                                <div style="border-bottom:1px solid #e2e8f0; padding:8px 0;">
+                                    <div style="display:flex; justify-content:space-between; gap:8px;">
+                                        <strong style="font-size:12.5px;">@hit.Title</strong>
+                                        <span class="tag">@((int)(hit.Score * 100))% match</span>
+                                    </div>
+                                    <div style="font-size:11.5px; color:#64748b; margin:3px 0;">@hit.Snippet</div>
+                                    @if (!string.IsNullOrWhiteSpace(hit.SourceUrl))
+                                    {
+                                        <a href="@hit.SourceUrl" target="_blank" rel="noopener" style="font-size:11px; color:#2563eb;">@hit.SourceUrl</a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="card">
+                            <h3 class="card-title" style="font-size:14.5px;">Recommended Discovery Questions</h3>
+                            <ul style="margin:0; padding-left:18px; font-size:12.5px; color:#334155; line-height:1.6;">
+                                @foreach (var q in Recommendation.DiscoveryQuestions)
+                                {
+                                    <li style="margin-bottom:6px;">@q</li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    else if (ActiveStudio == "mcp")
+    {
+        <section>
+            <div class="card">
+                <h2 class="card-title">
+                    Unified MCP Front-Door — Real JSON-RPC 2.0 Server Embedded at <code>POST /mcp</code>
+                    <span class="tag tag-teal">Any MCP Client Compatible</span>
+                </h2>
+                <p class="card-subtitle">Connect Blazor, Microsoft Copilot/Teams, Cursor, VS Code, or Claude Desktop to one governed .NET 8 MCP endpoint serving Planview, Salesforce, and OutSystems.</p>
+
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                    <button type="button" class="btn btn-outline" @onclick='() => RunMcpProtocolMethodAsync("initialize")'>RPC: initialize</button>
+                    <button type="button" class="btn btn-outline" @onclick='() => RunMcpProtocolMethodAsync("tools/list")'>RPC: tools/list (@McpService.Tools.Count)</button>
+                    <button type="button" class="btn btn-outline" @onclick='() => RunMcpProtocolMethodAsync("resources/list")'>RPC: resources/list (@McpService.Resources.Count)</button>
+                    <button type="button" class="btn btn-outline" @onclick='() => RunMcpResourceReadAsync("kb://planview/catalog")'>Read: kb://planview/catalog</button>
+                    <button type="button" class="btn btn-outline" @onclick='() => RunMcpResourceReadAsync("schema://azure-ai-search/index")'>Read: Azure AI Search Index Schema</button>
+                </div>
+
+                <div class="grid-3">
+                    @foreach (var tool in McpService.Tools)
+                    {
+                        var badgeClass = tool.Connector switch
+                        {
+                            "planview" => "tag-orange",
+                            "salesforce" => "tag",
+                            _ => "tag-red"
+                        };
+                        <div class="product-item" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:space-between; border-left-color:@(tool.Connector == "planview" ? "#ea580c" : tool.Connector == "salesforce" ? "#2563eb" : "#dc2626");">
+                            <div>
+                                <div class="product-item-head">
+                                    <code style="font-size:12px; font-weight:700;">@tool.Name</code>
+                                    <span class="tag @badgeClass">@tool.Connector.ToUpperInvariant() • @tool.Mode</span>
+                                </div>
+                                <div style="font-size:12px; color:#475569; margin:7px 0 10px;">@tool.Description</div>
+                            </div>
+                            <div>
+                                <button type="button" class="btn btn-primary" style="padding:6px 12px; font-size:12px;" @onclick="() => RunMcpToolAsync(tool)">
+                                    Invoke via JSON-RPC 2.0
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h3 class="card-title">Live MCP JSON-RPC Request Payload</h3>
+                    <pre class="json-viewer">@LastMcpRequestJson</pre>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Live MCP JSON-RPC Response Payload</h3>
+                    <pre class="json-viewer">@LastMcpResponseJson</pre>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Recent MCP Telemetry &amp; Audit Trace</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Trace ID</th>
+                            <th>Timestamp (UTC)</th>
+                            <th>Method</th>
+                            <th>Tool / Resource</th>
+                            <th>Connector</th>
+                            <th>Latency</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in McpService.GetTraces(10))
+                        {
+                            <tr>
+                                <td><code>@t.TraceId</code></td>
+                                <td>@t.TimestampUtc.ToString("HH:mm:ss")</td>
+                                <td><code>@t.Method</code></td>
+                                <td><strong>@t.ToolOrResource</strong></td>
+                                <td><span class="tag">@t.Connector</span></td>
+                                <td>@t.DurationMs ms</td>
+                                <td><span class="tag @(t.Success ? "tag-teal" : "tag-red")">@(t.Success ? "OK" : "ERROR")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+    else if (ActiveStudio == "kb")
+    {
+        <section>
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <h2 class="card-title" style="margin-bottom:2px;">Planview Public Knowledge Base — 5-Stage Ingestion Pipeline (Foundry IQ)</h2>
+                        <p class="card-subtitle" style="margin-bottom:0;">
+                            Index: <code>@KbService.LatestIngestionRun.IndexName</code> • Embeddings: <strong>@KbService.LatestIngestionRun.EmbeddingModel</strong> • Content SHA-256: <code>@KbService.LatestIngestionRun.ContentHash</code>
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-teal" @onclick="RunKbIngestionAsync" disabled="@IsIngesting">
+                        @(IsIngesting ? "Running Pipeline..." : "Run 5-Stage KB Ingestion Pipeline")
+                    </button>
+                </div>
+
+                <div class="pipeline-grid">
+                    @foreach (var stage in KbService.LatestIngestionRun.Stages)
+                    {
+                        <div class="pipe-stage">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <span class="tag tag-teal">Stage @stage.StageNumber</span>
+                                <span style="font-size:11px; color:#64748b;">@stage.DurationMs ms</span>
+                            </div>
+                            <div style="font-size:13px; font-weight:700; margin:7px 0 4px;">@stage.Name</div>
+                            <div style="font-size:11.5px; color:#475569; line-height:1.4;">@stage.Summary</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Live Hybrid Knowledge Base Search (BM25 + Semantic Keyword Scoring)</h3>
+                <div style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+                    <input class="form-input" style="flex:1; min-width:260px;" @bind="KbSearchQuery" placeholder="Search Planview products, FLEX users, Anvi AAU pricing, Viz flow metrics, Salesforce or OutSystems..." />
+                    <select class="form-select" style="width:170px;" @bind="KbConnectorFilter">
+                        <option value="all">All Connectors</option>
+                        <option value="planview">Planview Only</option>
+                        <option value="salesforce">Salesforce</option>
+                        <option value="outsystems">OutSystems</option>
+                    </select>
+                    <button type="button" class="btn btn-primary" @onclick="ExecuteKbSearch">Search KB</button>
+                </div>
+
+                <div class="grid-2">
+                    @foreach (var hit in KbSearchResults)
+                    {
+                        <div class="product-item" style="margin-bottom:0;">
+                            <div class="product-item-head">
+                                <strong>@hit.Title</strong>
+                                <span class="tag tag-teal">@((int)(hit.Score * 100))% Relevance</span>
+                            </div>
+                            <div style="font-size:11.5px; color:#64748b; margin:3px 0 6px;">@hit.Category • Tiers: @string.Join(", ", hit.RecommendedTiers.Select(t => $"T{t}"))</div>
+                            <div style="font-size:12.5px; color:#334155; margin-bottom:6px;">@hit.Snippet</div>
+                            <div style="font-size:11.5px; color:#475569;"><strong>Licensing:</strong> @hit.LicensingModel</div>
+                            @if (!string.IsNullOrWhiteSpace(hit.SourceUrl))
+                            {
+                                <div style="margin-top:5px;"><a href="@hit.SourceUrl" target="_blank" rel="noopener" style="font-size:11.5px; color:#2563eb;">Verified Source: @hit.SourceUrl</a></div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Complete Curated Planview Public Product Catalog (@KbService.PlanviewKb.Products.Count Offerings)</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Product (Former Name)</th>
+                            <th>Category</th>
+                            <th>Tiers</th>
+                            <th>Lifecycle Stages</th>
+                            <th>Public Licensing &amp; Discovery Model</th>
+                            <th>Source</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in KbService.PlanviewKb.Products)
+                        {
+                            <tr>
+                                <td><strong>@p.Name</strong><br /><span style="color:#64748b; font-size:11px;">@p.FormerName</span></td>
+                                <td>@p.Category</td>
+                                <td>@string.Join(", ", p.RecommendedTiers.Select(t => $"Tier {t}"))</td>
+                                <td>@string.Join(" → ", p.LifecycleStages)</td>
+                                <td>@p.LicensingModel</td>
+                                <td><a href="@p.SourceUrl" target="_blank" rel="noopener" style="color:#2563eb;">Planview Link</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+    else if (ActiveStudio == "blueprint")
+    {
+        <section>
+            <div class="card">
+                <h2 class="card-title">Executive Deliverables — Download Word Proposal, Pitch Deck &amp; Native Draw.io Diagrams</h2>
+                <p class="card-subtitle">All architecture diagrams are authored as native editable <code>.drawio</code> XML files (zero Markdown diagrams) and embedded directly into the Word proposal and PowerPoint deck.</p>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                    <a class="btn btn-primary" href="/api/downloads/docs/Solution-Proposal-Enterprise-MCP-Agentic-Advisor.docx">Download Solution Proposal (.docx)</a>
+                    <a class="btn btn-purple" href="/api/downloads/docs/Executive-Presentation-Enterprise-MCP-Advisor.pptx">Download Executive Deck (.pptx)</a>
+                    <a class="btn btn-outline" href="/api/downloads/diagrams/01-High-Level-Architecture.drawio">HLD (.drawio)</a>
+                    <a class="btn btn-outline" href="/api/downloads/diagrams/02-Low-Level-Design.drawio">LLD (.drawio)</a>
+                    <a class="btn btn-outline" href="/api/downloads/diagrams/03-Knowledge-Base-Pipeline.drawio">KB Pipeline (.drawio)</a>
+                    <a class="btn btn-outline" href="/api/downloads/diagrams/04-Advisory-to-Agentic-Journey.drawio">Advisory-to-Agentic (.drawio)</a>
+                    <a class="btn btn-outline" href="/api/downloads/kb/planview-public-kb.json">Planview KB (.json)</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Interactive Architecture Diagram Viewer (Rendered from Native Draw.io Sources)</h3>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                    <button type="button" class="btn @(SelectedDiagram == "01-High-Level-Architecture.png" ? "btn-primary" : "btn-outline")" @onclick='() => SelectedDiagram = "01-High-Level-Architecture.png"'>1. High-Level Architecture (HLD)</button>
+                    <button type="button" class="btn @(SelectedDiagram == "02-Low-Level-Design.png" ? "btn-primary" : "btn-outline")" @onclick='() => SelectedDiagram = "02-Low-Level-Design.png"'>2. Low-Level Design (.NET 8 LLD)</button>
+                    <button type="button" class="btn @(SelectedDiagram == "03-Knowledge-Base-Pipeline.png" ? "btn-primary" : "btn-outline")" @onclick='() => SelectedDiagram = "03-Knowledge-Base-Pipeline.png"'>3. Planview KB Ingestion Pipeline</button>
+                    <button type="button" class="btn @(SelectedDiagram == "04-Advisory-to-Agentic-Journey.png" ? "btn-primary" : "btn-outline")" @onclick='() => SelectedDiagram = "04-Advisory-to-Agentic-Journey.png"'>4. Advisory-to-Agentic &amp; 3-Tier Matrix</button>
+                </div>
+                <div class="diagram-frame">
+                    <img src="diagrams/@SelectedDiagram" alt="Enterprise MCP Architecture Diagram" />
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h3 class="card-title">18-Week Phased Delivery Roadmap</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Phase</th><th>Duration</th><th>Key Outcome</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>Phase 0</strong></td><td>Complete</td><td>Planview KB, 4 Draw.io Diagrams, Word Proposal, Deck &amp; .NET 8 Blazor Demo</td></tr>
+                            <tr><td><strong>Phase 1</strong></td><td>Weeks 1–6</td><td>Production Planview Advisory MVP on Azure AI Foundry + Foundry IQ + Entra ID</td></tr>
+                            <tr><td><strong>Phase 2</strong></td><td>Weeks 7–10</td><td>Planview Agentic REST/OData APIs &amp; Automated NV MSP User Provisioning</td></tr>
+                            <tr><td><strong>Phase 3</strong></td><td>Weeks 11–14</td><td>Salesforce Advisory + Hosted MCP Servers + Deal-to-Planview Auto-Sync</td></tr>
+                            <tr><td><strong>Phase 4</strong></td><td>Weeks 15–18</td><td>OutSystems AI SDLC MCP Bridge, Guardrails, Teams/Copilot Rollout</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <h3 class="card-title">Resources Required &amp; Indicative Azure Run-Rate</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Role / Cloud Tier</th><th>Allocation / Est.</th><th>Scope</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>Solution Architect</strong></td><td>0.5–1.0 FTE</td><td>Architecture governance, MCP contracts &amp; CTIO alignment</td></tr>
+                            <tr><td><strong>Senior .NET 8 / MCP Dev</strong></td><td>1.0 FTE</td><td>MCP Front-Door, Blazor UI &amp; 3 Connector Adapters</td></tr>
+                            <tr><td><strong>Azure AI / RAG Engineer</strong></td><td>1.0 FTE</td><td>Azure AI Foundry, Foundry IQ Search, Embeddings &amp; Evals</td></tr>
+                            <tr><td><strong>Practice SMEs (PV/SF/OS)</strong></td><td>0.5 FTE / phase</td><td>Licensing rules, SCIM/API setup &amp; SDLC guardrails</td></tr>
+                            <tr><td><strong>DevOps &amp; QA / AI Eval</strong></td><td>0.5 FTE</td><td>Azure Bicep IaC, Key Vault, CI/CD &amp; groundedness tests</td></tr>
+                            <tr><td><strong>Azure Cloud Run-Rate</strong></td><td>$300–$585/mo Pilot<br />$1.3K–$3.2K/mo Prod</td><td>Foundry Models, Azure AI Search, Container Apps &amp; Monitoring</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+</main>
+
+<footer class="footer">
+    Enterprise MCP Agentic Advisory Platform • Built on Microsoft .NET 8 Blazor, Microsoft Azure AI Foundry &amp; Foundry IQ (Azure AI Search) • Unified MCP Front-Door for Planview, Salesforce &amp; OutSystems
+</footer>
+
+@code {
+    private string ActiveStudio { get; set; } = "advisor";
+    private string SelectedDiagram { get; set; } = "01-High-Level-Architecture.png";
+    private bool IsRunningAdvisor { get; set; }
+    private bool IsIngesting { get; set; }
+
+    private CustomerAdvisoryRequest Request { get; set; } = new();
+    private AdvisoryRecommendationResult? Recommendation { get; set; }
+    private AgenticActionResult? LastAgenticAction { get; set; }
+    private string MspUserEmail { get; set; } = "cto.sponsor@northstarenergy.com";
+
+    private string KbSearchQuery { get; set; } = "CTO CEO portfolio dashboard project financials global resource FLEX";
+    private string KbConnectorFilter { get; set; } = "all";
+    private List<KbSearchHit> KbSearchResults { get; set; } = new();
+
+    private string LastMcpRequestJson { get; set; } = "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/list\"\n}";
+    private string LastMcpResponseJson { get; set; } = "// Click any MCP protocol method or connector tool above to execute a live JSON-RPC 2.0 call.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        LoadPlanviewEnterprisePreset();
+        await RunAdvisoryAsync();
+        ExecuteKbSearch();
+        await RunMcpProtocolMethodAsync("initialize");
+    }
+
+    private void SwitchConnector(string connector)
+    {
+        if (connector == "planview") LoadPlanviewEnterprisePreset();
+        else if (connector == "salesforce") LoadSalesforcePreset();
+        else LoadOutSystemsPreset();
+    }
+
+    private void LoadPlanviewEnterprisePreset()
+    {
+        Request = new CustomerAdvisoryRequest
+        {
+            ConnectorTarget = "planview",
+            CustomerName = "Northstar Global Energy",
+            CustomerType = "New Customer",
+            UserCount = 180,
+            NeedsExecutiveVisibility = true,
+            NeedsGlobalResourcePlanning = true,
+            NeedsProjectFinancialsAndRedos = true,
+            NeedsToolIntegrations = true,
+            NeedsAgileOrKanban = true,
+            NeedsAiAndAgenticAutomation = true,
+            NeedsNvMspProvisioning = true,
+            ExistingTools = "Jira, Azure DevOps, ServiceNow, Salesforce",
+            RequirementsText = "Our CTO and CEO need unified portfolio dashboards, global resource visibility, CapEx/OpEx project financials with quarterly budget redos, flow ROI metrics, and NV MSP automated user onboarding with AI insights."
+        };
+        MspUserEmail = "cto.sponsor@northstarenergy.com";
+    }
+
+    private void LoadPlanviewMidMarketPreset()
+    {
+        Request = new CustomerAdvisoryRequest
+        {
+            ConnectorTarget = "planview",
+            CustomerName = "Meridian Healthcare IT PMO",
+            CustomerType = "Existing Customer",
+            UserCount = 75,
+            NeedsExecutiveVisibility = true,
+            NeedsGlobalResourcePlanning = true,
+            NeedsProjectFinancialsAndRedos = true,
+            NeedsToolIntegrations = true,
+            NeedsAgileOrKanban = false,
+            NeedsAiAndAgenticAutomation = false,
+            NeedsNvMspProvisioning = true,
+            ExistingTools = "Jira, ServiceNow, Excel",
+            RequirementsText = "IT PMO upgrading from spreadsheets needs project intake scoring, staffing capacity calendars, timesheets, multi-currency budgets, and Planview.Me executive views."
+        };
+        MspUserEmail = "pmo.director@meridianhealth.org";
+    }
+
+    private void LoadPlanviewStarterPreset()
+    {
+        Request = new CustomerAdvisoryRequest
+        {
+            ConnectorTarget = "planview",
+            CustomerName = "BrightLine Product Studio",
+            CustomerType = "New Customer",
+            UserCount = 25,
+            NeedsExecutiveVisibility = false,
+            NeedsGlobalResourcePlanning = false,
+            NeedsProjectFinancialsAndRedos = false,
+            NeedsToolIntegrations = false,
+            NeedsAgileOrKanban = true,
+            NeedsAiAndAgenticAutomation = false,
+            NeedsNvMspProvisioning = false,
+            ExistingTools = "SharePoint, Teams",
+            RequirementsText = "Small cross-functional delivery team looking for simple milestone Gantt charts, collaborative workspaces, and Kanban task boards on an affordable basic plan."
+        };
+        MspUserEmail = "lead@brightlinestudio.io";
+    }
+
+    private void LoadSalesforcePreset()
+    {
+        Request = new CustomerAdvisoryRequest
+        {
+            ConnectorTarget = "salesforce",
+            CustomerName = "Apex Commercial Group",
+            CustomerType = "Existing Customer",
+            UserCount = 145,
+            NeedsExecutiveVisibility = true,
+            NeedsGlobalResourcePlanning = false,
+            NeedsProjectFinancialsAndRedos = true,
+            NeedsToolIntegrations = true,
+            NeedsAgileOrKanban = false,
+            NeedsAiAndAgenticAutomation = true,
+            NeedsNvMspProvisioning = true,
+            ExistingTools = "Salesforce Sales Cloud, MuleSoft, Planview AdaptiveWork",
+            RequirementsText = "Want both Salesforce advisory and autonomous Agentforce CRM workflows that qualify opportunities, generate quotes, and auto-create Planview projects when deals close-won."
+        };
+    }
+
+    private void LoadOutSystemsPreset()
+    {
+        Request = new CustomerAdvisoryRequest
+        {
+            ConnectorTarget = "outsystems",
+            CustomerName = "Velocity Digital Bank",
+            CustomerType = "Existing Customer",
+            UserCount = 95,
+            NeedsExecutiveVisibility = true,
+            NeedsGlobalResourcePlanning = false,
+            NeedsProjectFinancialsAndRedos = false,
+            NeedsToolIntegrations = true,
+            NeedsAgileOrKanban = true,
+            NeedsAiAndAgenticAutomation = true,
+            NeedsNvMspProvisioning = true,
+            ExistingTools = "OutSystems ODC, Azure DevOps, Salesforce, SAP",
+            RequirementsText = "Build a governed AI SDLC factory on OutSystems using Mentor, Enterprise Context Graph, and Agent Guardrails exposed behind our unified MCP front-door."
+        };
+    }
+
+    private async Task RunAdvisoryAsync()
+    {
+        IsRunningAdvisor = true;
+        try
+        {
+            Recommendation = await AdvisorService.AdviseAsync(Request);
+        }
+        finally
+        {
+            IsRunningAdvisor = false;
+        }
+    }
+
+    private async Task ExecuteNvMspUserProvisioningAsync()
+    {
+        var tier = Recommendation?.RecommendedTierName ?? "Tier 3 — Enterprise";
+        var role = (Recommendation?.RecommendedTierNumber ?? 3) == 3
+            ? "Portfolio Management FLEX User"
+            : (Recommendation?.RecommendedTierNumber == 2 ? "PPM Full User" : "ProjectPlace Team User");
+
+        await InvokeToolAndCaptureActionAsync("planview_provision_msp_user", new Dictionary<string, object?>
+        {
+            ["customerName"] = Request.CustomerName,
+            ["userEmail"] = MspUserEmail,
+            ["role"] = role,
+            ["tier"] = tier
+        });
+        LastAgenticAction = ConnectorService.GetRecentActions(1).FirstOrDefault();
+    }
+
+    private async Task ExecutePortfolioSnapshotAsync()
+    {
+        await InvokeToolAndCaptureActionAsync("planview_get_portfolio_snapshot", new Dictionary<string, object?>
+        {
+            ["customerName"] = Request.CustomerName
+        });
+        LastAgenticAction = ConnectorService.GetRecentActions(1).FirstOrDefault();
+    }
+
+    private async Task ExecuteSalesforceSyncAsync()
+    {
+        await InvokeToolAndCaptureActionAsync("salesforce_sync_deal_to_planview", new Dictionary<string, object?>
+        {
+            ["accountName"] = Request.CustomerName,
+            ["dealName"] = $"{Request.CustomerName} — FY27 Portfolio Transformation",
+            ["budget"] = 485000
+        });
+        LastAgenticAction = ConnectorService.GetRecentActions(1).FirstOrDefault();
+    }
+
+    private async Task ExecuteOutSystemsBlueprintAsync()
+    {
+        await InvokeToolAndCaptureActionAsync("outsystems_generate_sdlc_blueprint", new Dictionary<string, object?>
+        {
+            ["appName"] = $"{Request.CustomerName.Replace(" ", "")}AdvisorApp",
+            ["requirements"] = Request.RequirementsText
+        });
+        LastAgenticAction = ConnectorService.GetRecentActions(1).FirstOrDefault();
+    }
+
+    private async Task InvokeToolAndCaptureActionAsync(string toolName, Dictionary<string, object?> args)
+    {
+        var req = new McpJsonRpcRequest
+        {
+            Id = Random.Shared.Next(100, 999),
+            Method = "tools/call",
+            Params = new Dictionary<string, object?>
+            {
+                ["name"] = toolName,
+                ["arguments"] = args
+            }
+        };
+        await McpService.HandleRequestAsync(req);
+        SyncLatestTraceToInspector();
+    }
+
+    private async Task RunMcpProtocolMethodAsync(string method)
+    {
+        var req = new McpJsonRpcRequest { Id = Random.Shared.Next(10, 99), Method = method };
+        await McpService.HandleRequestAsync(req);
+        SyncLatestTraceToInspector();
+    }
+
+    private async Task RunMcpResourceReadAsync(string uri)
+    {
+        var req = new McpJsonRpcRequest
+        {
+            Id = Random.Shared.Next(10, 99),
+            Method = "resources/read",
+            Params = new Dictionary<string, object?> { ["uri"] = uri }
+        };
+        await McpService.HandleRequestAsync(req);
+        SyncLatestTraceToInspector();
+    }
+
+    private async Task RunMcpToolAsync(McpToolDescriptor tool)
+    {
+        await InvokeToolAndCaptureActionAsync(tool.Name, tool.SampleArguments);
+    }
+
+    private void SyncLatestTraceToInspector()
+    {
+        var latest = McpService.GetTraces(1).FirstOrDefault();
+        if (latest is not null)
+        {
+            LastMcpRequestJson = latest.RequestJson;
+            LastMcpResponseJson = latest.ResponseJson;
+        }
+    }
+
+    private async Task RunKbIngestionAsync()
+    {
+        IsIngesting = true;
+        try
+        {
+            await KbService.RunIngestionPipelineAsync();
+        }
+        finally
+        {
+            IsIngesting = false;
+        }
+    }
+
+    private void ExecuteKbSearch()
+    {
+        KbSearchResults = KbService.Search(KbSearchQuery, KbConnectorFilter, topK: 6);
+    }
+}

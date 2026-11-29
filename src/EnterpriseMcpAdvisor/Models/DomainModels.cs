@@ -1,0 +1,318 @@
+using System.Text.Json.Serialization;
+
+namespace EnterpriseMcpAdvisor.Models;
+
+// ================= KNOWLEDGE BASE MODELS =================
+
+public sealed class PlanviewKnowledgeBase
+{
+    public KbMetadata Metadata { get; set; } = new();
+    public List<OfferingTier> OfferingTiers { get; set; } = new();
+    public List<PlanviewProduct> Products { get; set; } = new();
+}
+
+public sealed class KbMetadata
+{
+    public string KnowledgeBaseId { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string LastUpdated { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public List<string> ValueLifecycle { get; set; } = new();
+    public List<FitDimensionMetadata> CustomerFitDimensions { get; set; } = new();
+    public List<KbSourceLink> Sources { get; set; } = new();
+}
+
+public sealed class FitDimensionMetadata
+{
+    public string Key { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+}
+
+public sealed class KbSourceLink
+{
+    public string Title { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+}
+
+public sealed class OfferingTier
+{
+    public string TierId { get; set; } = string.Empty;
+    public int TierNumber { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Tagline { get; set; } = string.Empty;
+    public string TargetSegment { get; set; } = string.Empty;
+    public List<string> RecommendedProducts { get; set; } = new();
+    public List<string> OptionalAddOns { get; set; } = new();
+    public List<string> KeyCapabilities { get; set; } = new();
+    public string PricingDiscoveryModel { get; set; } = string.Empty;
+    public string EstimatedAnnualInvestmentRange { get; set; } = string.Empty;
+    public string NvMspSupport { get; set; } = string.Empty;
+}
+
+public sealed class PlanviewProduct
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string FormerName { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public List<int> RecommendedTiers { get; set; } = new();
+    public List<string> LifecycleStages { get; set; } = new();
+    public string Summary { get; set; } = string.Empty;
+    public List<string> BestFor { get; set; } = new();
+    public List<string> Capabilities { get; set; } = new();
+    public string LicensingModel { get; set; } = string.Empty;
+    public List<string> DiscoveryQuestions { get; set; } = new();
+    public string ApiAndAgenticReadiness { get; set; } = string.Empty;
+    public List<string> Keywords { get; set; } = new();
+    public string SourceUrl { get; set; } = string.Empty;
+}
+
+public sealed class ConnectorsKnowledgeBase
+{
+    public List<ConnectorProfile> Connectors { get; set; } = new();
+}
+
+public sealed class ConnectorProfile
+{
+    public string ConnectorId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Domain { get; set; } = string.Empty;
+    public string Protocol { get; set; } = string.Empty;
+    public List<string> AdvisoryCapabilities { get; set; } = new();
+    public List<string> AgenticCapabilities { get; set; } = new();
+    public List<ConnectorTierOffering> Offerings { get; set; } = new();
+    public List<string> McpTools { get; set; } = new();
+    public string SourceUrl { get; set; } = string.Empty;
+}
+
+public sealed class ConnectorTierOffering
+{
+    public string Tier { get; set; } = string.Empty;
+    public List<string> Products { get; set; } = new();
+    public string Focus { get; set; } = string.Empty;
+}
+
+public sealed class KbSearchHit
+{
+    public string ChunkId { get; set; } = string.Empty;
+    public string ConnectorId { get; set; } = string.Empty;
+    public string ProductId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Snippet { get; set; } = string.Empty;
+    public string LicensingModel { get; set; } = string.Empty;
+    public List<int> RecommendedTiers { get; set; } = new();
+    public List<string> LifecycleStages { get; set; } = new();
+    public double Score { get; set; }
+    public string SourceUrl { get; set; } = string.Empty;
+    public List<string> MatchedTerms { get; set; } = new();
+}
+
+public sealed class KbIngestionRun
+{
+    public string RunId { get; set; } = string.Empty;
+    public DateTimeOffset ExecutedAtUtc { get; set; }
+    public string IndexName { get; set; } = "planview-enterprise-advisory-idx";
+    public string EmbeddingModel { get; set; } = "text-embedding-3-large (3072-dim)";
+    public int TotalSourcesProcessed { get; set; }
+    public int TotalChunksIndexed { get; set; }
+    public int TotalTokensEstimated { get; set; }
+    public string ContentHash { get; set; } = string.Empty;
+    public List<KbPipelineStage> Stages { get; set; } = new();
+}
+
+public sealed class KbPipelineStage
+{
+    public int StageNumber { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Status { get; set; } = "Completed";
+    public int DurationMs { get; set; }
+    public string Summary { get; set; } = string.Empty;
+}
+
+// ================= ADVISORY & SCORING MODELS =================
+
+public sealed class CustomerAdvisoryRequest
+{
+    public string ConnectorTarget { get; set; } = "planview"; // planview | salesforce | outsystems
+    public string CustomerName { get; set; } = "Global Manufacturing Corp";
+    public string CustomerType { get; set; } = "New Customer"; // New Customer | Existing Customer
+    public int UserCount { get; set; } = 120;
+    public bool NeedsExecutiveVisibility { get; set; } = true;
+    public bool NeedsGlobalResourcePlanning { get; set; } = true;
+    public bool NeedsProjectFinancialsAndRedos { get; set; } = true;
+    public bool NeedsToolIntegrations { get; set; } = true;
+    public bool NeedsAgileOrKanban { get; set; } = false;
+    public bool NeedsAiAndAgenticAutomation { get; set; } = true;
+    public bool NeedsNvMspProvisioning { get; set; } = true;
+    public string ExistingTools { get; set; } = "Jira, Azure DevOps, Salesforce, Excel";
+    public string RequirementsText { get; set; } = string.Empty;
+}
+
+public sealed class CustomerFitScorecard
+{
+    public int CapabilityScore { get; set; }
+    public string CapabilityReason { get; set; } = string.Empty;
+    public int AttentionScore { get; set; }
+    public string AttentionReason { get; set; } = string.Empty;
+    public int FocusScore { get; set; }
+    public string FocusReason { get; set; } = string.Empty;
+    public int NvAiAgentScore { get; set; }
+    public string NvAiAgentReason { get; set; } = string.Empty;
+    public int CompositeScore => (int)Math.Round((CapabilityScore + AttentionScore + FocusScore + NvAiAgentScore) / 4.0);
+    public string QualificationBand => CompositeScore >= 82
+        ? "Tier-A Strategic Priority Account"
+        : CompositeScore >= 65
+            ? "Tier-B High-Growth Account"
+            : "Tier-C Quick-Start Account";
+}
+
+public sealed class LifecycleStageMapping
+{
+    public string Stage { get; set; } = string.Empty;
+    public bool IsCovered { get; set; }
+    public string MappedProducts { get; set; } = string.Empty;
+    public string BusinessOutcome { get; set; } = string.Empty;
+}
+
+public sealed class AdvisoryRecommendationResult
+{
+    public string ConnectorId { get; set; } = "planview";
+    public string CustomerName { get; set; } = string.Empty;
+    public string CustomerType { get; set; } = string.Empty;
+    public string ExecutionEngine { get; set; } = "Foundry-Grounded Local Engine (Azure AI Foundry Ready)";
+    public int RecommendedTierNumber { get; set; }
+    public string RecommendedTierName { get; set; } = string.Empty;
+    public string TierTagline { get; set; } = string.Empty;
+    public int ConfidencePercent { get; set; }
+    public string ExecutiveSummary { get; set; } = string.Empty;
+    public List<RecommendedProductItem> RecommendedProducts { get; set; } = new();
+    public string LicensingDiscoveryGuidance { get; set; } = string.Empty;
+    public string EstimatedAnnualInvestment { get; set; } = string.Empty;
+    public string NvMspProvisioningPlan { get; set; } = string.Empty;
+    public CustomerFitScorecard FitScorecard { get; set; } = new();
+    public List<LifecycleStageMapping> LifecycleCoverage { get; set; } = new();
+    public List<string> DiscoveryQuestions { get; set; } = new();
+    public List<KbSearchHit> GroundedCitations { get; set; } = new();
+    public List<string> AgenticUpgradeActions { get; set; } = new();
+    public DateTimeOffset GeneratedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class RecommendedProductItem
+{
+    public string ProductId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string RoleInSolution { get; set; } = string.Empty;
+    public string LicensingUnit { get; set; } = string.Empty;
+    public string FitRationale { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+}
+
+// ================= AGENTIC ACTION MODELS =================
+
+public sealed class AgenticActionResult
+{
+    public string ActionId { get; set; } = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+    public string ConnectorId { get; set; } = string.Empty;
+    public string ToolName { get; set; } = string.Empty;
+    public string Status { get; set; } = "Succeeded";
+    public string Mode { get; set; } = "Agentic API Simulation (Live Endpoint Ready)";
+    public string Headline { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public Dictionary<string, string> OutputMetrics { get; set; } = new();
+    public List<string> ExecutionSteps { get; set; } = new();
+    public DateTimeOffset ExecutedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+// ================= MCP JSON-RPC 2.0 MODELS =================
+
+public sealed class McpJsonRpcRequest
+{
+    [JsonPropertyName("jsonrpc")]
+    public string JsonRpc { get; set; } = "2.0";
+
+    [JsonPropertyName("id")]
+    public object? Id { get; set; } = 1;
+
+    [JsonPropertyName("method")]
+    public string Method { get; set; } = string.Empty;
+
+    [JsonPropertyName("params")]
+    public Dictionary<string, object?>? Params { get; set; }
+}
+
+public sealed class McpJsonRpcResponse
+{
+    [JsonPropertyName("jsonrpc")]
+    public string JsonRpc { get; set; } = "2.0";
+
+    [JsonPropertyName("id")]
+    public object? Id { get; set; }
+
+    [JsonPropertyName("result")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Result { get; set; }
+
+    [JsonPropertyName("error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public McpJsonRpcError? Error { get; set; }
+}
+
+public sealed class McpJsonRpcError
+{
+    [JsonPropertyName("code")]
+    public int Code { get; set; }
+
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = string.Empty;
+}
+
+public sealed class McpToolDescriptor
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("connector")]
+    public string Connector { get; set; } = string.Empty;
+
+    [JsonPropertyName("mode")]
+    public string Mode { get; set; } = string.Empty;
+
+    [JsonPropertyName("description")]
+    public string Description { get; set; } = string.Empty;
+
+    [JsonPropertyName("inputSchema")]
+    public object InputSchema { get; set; } = new();
+
+    [JsonPropertyName("sampleArguments")]
+    public Dictionary<string, object?> SampleArguments { get; set; } = new();
+}
+
+public sealed class McpResourceDescriptor
+{
+    [JsonPropertyName("uri")]
+    public string Uri { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("mimeType")]
+    public string MimeType { get; set; } = "application/json";
+
+    [JsonPropertyName("description")]
+    public string Description { get; set; } = string.Empty;
+}
+
+public sealed class McpTraceEntry
+{
+    public string TraceId { get; set; } = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+    public DateTimeOffset TimestampUtc { get; set; } = DateTimeOffset.UtcNow;
+    public string Method { get; set; } = string.Empty;
+    public string ToolOrResource { get; set; } = string.Empty;
+    public string Connector { get; set; } = "mcp-core";
+    public int DurationMs { get; set; }
+    public bool Success { get; set; } = true;
+    public string RequestJson { get; set; } = string.Empty;
+    public string ResponseJson { get; set; } = string.Empty;
+}
