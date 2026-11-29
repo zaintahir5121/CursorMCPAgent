@@ -483,7 +483,7 @@ def build_proposal():
             ["Architecture Pattern", "4-Layer Central MCP Platform: Client/Edge -> Agent Core + Governance + Azure AI Foundry -> MCP Servers -> KB & Targets"],
             ["Technology Stack", "Microsoft .NET 8 (Blazor + ASP.NET Core MCP), Azure AI Foundry (GPT-4.1), Foundry IQ (Azure AI Search), Entra ID"],
             ["Enterprise Scale", "Priority #1: Planview + NV MSP  |  Connector #2: Salesforce MCP  |  Connector #3: OutSystems AI SDLC"],
-            ["Included Artifacts", "This Proposal (.docx), 10-Slide Executive Deck (.pptx), 4 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 App"],
+            ["Included Artifacts", "This Proposal (.docx), 11-Slide Executive Deck (.pptx), 5 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 App"],
         ],
         col_widths=[1.85, 5.05],
         header_bg="1E3A8A"
