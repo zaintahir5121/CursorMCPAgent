@@ -17,6 +17,8 @@ public sealed class McpServerService
     private readonly KnowledgeBaseService _kb;
     private readonly AdvisoryEngineService _advisor;
     private readonly ConnectorOrchestratorService _connectors;
+    private readonly PlanviewChatService _chat;
+    private readonly DeliveryWorkflowService _workflow;
     private readonly IConfiguration _config;
     private readonly List<McpTraceEntry> _traces = new();
     private readonly object _lock = new();
@@ -28,11 +30,15 @@ public sealed class McpServerService
         KnowledgeBaseService kb,
         AdvisoryEngineService advisor,
         ConnectorOrchestratorService connectors,
+        PlanviewChatService chat,
+        DeliveryWorkflowService workflow,
         IConfiguration config)
     {
         _kb = kb;
         _advisor = advisor;
         _connectors = connectors;
+        _chat = chat;
+        _workflow = workflow;
         _config = config;
 
         Tools = BuildToolCatalog();
@@ -161,6 +167,27 @@ public sealed class McpServerService
     {
         return toolName switch
         {
+            "planview_ask_kb" => await _chat.AskAsync(
+                GetArgString(args, "question", "What Planview products fit CTO/CEO visibility and global resources?"), ct),
+            "workflow_build_solution" => await _workflow.BuildSolutionAsync(new WorkflowBuildRequest
+            {
+                Prompt = GetArgString(args, "prompt", "Enterprise Planview portfolio & resource planning solution"),
+                ClientAgent = GetArgString(args, "clientAgent", "GitHub Copilot Agent"),
+                TargetType = GetArgString(args, "targetType", "Azure VM Showcase")
+            }, ct),
+            "workflow_validate_solution" => _workflow.ValidateRun(
+                GetArgString(args, "runId", _workflow.ListRuns(1).FirstOrDefault()?.RunId ?? "")),
+            "workflow_submit_approval" => _workflow.SubmitForApproval(
+                GetArgString(args, "runId", _workflow.ListRuns(1).FirstOrDefault()?.RunId ?? ""),
+                GetArgString(args, "requestedBy", "GitHub Copilot Agent")),
+            "workflow_approve_and_publish" => _workflow.ApproveAndPublish(
+                GetArgString(args, "runId", _workflow.ListRuns(1).FirstOrDefault()?.RunId ?? ""),
+                new WorkflowApprovalRequest
+                {
+                    ApproverName = GetArgString(args, "approverName", "CTIO / Lead Architect"),
+                    TargetType = GetArgString(args, "targetType", "Azure VM Showcase"),
+                    Note = GetArgString(args, "note", "Approved via Central MCP gate.")
+                }),
             "planview_search_kb" => new
             {
                 query = GetArgString(args, "query", "Planview Portfolios licensing"),
@@ -300,6 +327,51 @@ public sealed class McpServerService
 
     private static List<McpToolDescriptor> BuildToolCatalog() => new()
     {
+        new()
+        {
+            Name = "planview_ask_kb",
+            Connector = "planview",
+            Mode = "AMA Chatbot",
+            Description = "Answers any natural-language Planview question directly from the Planview Public Knowledge Base with verified citations.",
+            InputSchema = new { type = "object", properties = new { question = new { type = "string" } }, required = new[] { "question" } },
+            SampleArguments = new() { ["question"] = "Which Planview products fit CTO/CEO visibility, budgets, and global resources?" }
+        },
+        new()
+        {
+            Name = "workflow_build_solution",
+            Connector = "mcp-governance",
+            Mode = "Govern & Build",
+            Description = "Builds a governed Planview solution blueprint & deployment artifacts from the Public KB for a Client Agent.",
+            InputSchema = new { type = "object", properties = new { prompt = new { type = "string" }, clientAgent = new { type = "string" }, targetType = new { type = "string" } }, required = new[] { "prompt" } },
+            SampleArguments = new() { ["prompt"] = "Enterprise Planview Tier 3 solution with NV MSP", ["clientAgent"] = "GitHub Copilot Agent", ["targetType"] = "Azure VM Showcase" }
+        },
+        new()
+        {
+            Name = "workflow_validate_solution",
+            Connector = "mcp-governance",
+            Mode = "Validate",
+            Description = "Executes automated KB citation, Tier licensing, PII redaction, and schema validation gates on a built solution.",
+            InputSchema = new { type = "object", properties = new { runId = new { type = "string" } }, required = new[] { "runId" } },
+            SampleArguments = new() { ["runId"] = "WF-LATEST" }
+        },
+        new()
+        {
+            Name = "workflow_submit_approval",
+            Connector = "mcp-governance",
+            Mode = "Approval Gate",
+            Description = "Submits a validated solution artifact to the Human-in-the-Loop Approval Gate prior to VM or Agent publishing.",
+            InputSchema = new { type = "object", properties = new { runId = new { type = "string" }, requestedBy = new { type = "string" } }, required = new[] { "runId" } },
+            SampleArguments = new() { ["runId"] = "WF-LATEST", ["requestedBy"] = "GitHub Copilot Agent" }
+        },
+        new()
+        {
+            Name = "workflow_approve_and_publish",
+            Connector = "mcp-governance",
+            Mode = "Publish to VM/Agent",
+            Description = "Approves a pending artifact and publishes it to the target Azure VM Showcase or Live MCP Agent endpoint.",
+            InputSchema = new { type = "object", properties = new { runId = new { type = "string" }, approverName = new { type = "string" }, targetType = new { type = "string" }, note = new { type = "string" } }, required = new[] { "runId" } },
+            SampleArguments = new() { ["runId"] = "WF-LATEST", ["approverName"] = "Solution Architect", ["targetType"] = "Azure VM Showcase", ["note"] = "Approved for live showcase." }
+        },
         new()
         {
             Name = "planview_search_kb",

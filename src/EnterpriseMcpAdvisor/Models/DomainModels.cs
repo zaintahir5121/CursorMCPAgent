@@ -316,3 +316,96 @@ public sealed class McpTraceEntry
     public string RequestJson { get; set; } = string.Empty;
     public string ResponseJson { get; set; } = string.Empty;
 }
+
+// ================= ONE-PAGE AMA CHATBOT MODELS =================
+
+public sealed class ChatAskRequest
+{
+    public string Question { get; set; } = string.Empty;
+    public string ClientAgent { get; set; } = "One-Page Planview AMA Chatbot";
+}
+
+public sealed class ChatAskResponse
+{
+    public string Headline { get; set; } = string.Empty;
+    public string Answer { get; set; } = string.Empty;
+    public List<string> KeyPoints { get; set; } = new();
+    public List<string> MatchedProducts { get; set; } = new();
+    public string? RecommendedTier { get; set; }
+    public List<KbSearchHit> Citations { get; set; } = new();
+    public string Engine { get; set; } = "Central MCP Agent (.NET 8) + Planview Public KB";
+    public string McpToolUsed { get; set; } = "planview_ask_kb";
+    public bool CanBuildSolution { get; set; } = true;
+    public DateTimeOffset GeneratedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class ChatMessageItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Role { get; set; } = "assistant"; // "user" | "assistant"
+    public string Text { get; set; } = string.Empty;
+    public string? Headline { get; set; }
+    public List<string> KeyPoints { get; set; } = new();
+    public List<string> MatchedProducts { get; set; } = new();
+    public string? RecommendedTier { get; set; }
+    public List<KbSearchHit> Citations { get; set; } = new();
+    public string? Engine { get; set; }
+    public string? SourcePrompt { get; set; }
+    public bool CanBuildSolution { get; set; }
+    public DateTimeOffset TimestampUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+// ================= GOVERN -> VALIDATE -> APPROVE -> PUBLISH WORKFLOW MODELS =================
+
+public sealed class WorkflowBuildRequest
+{
+    public string Prompt { get; set; } = string.Empty;
+    public string ClientAgent { get; set; } = "One-Page Planview AMA Chatbot";
+    public string TargetType { get; set; } = "Azure VM Showcase";
+}
+
+public sealed class WorkflowApprovalRequest
+{
+    public string ApproverName { get; set; } = "Solution Architect / CTIO Reviewer";
+    public string TargetType { get; set; } = "Azure VM Showcase";
+    public string Note { get; set; } = "Approved for showcase deployment.";
+}
+
+public sealed class WorkflowCheckItem
+{
+    public string Name { get; set; } = string.Empty;
+    public bool Passed { get; set; }
+    public string Detail { get; set; } = string.Empty;
+}
+
+public sealed class WorkflowAuditEvent
+{
+    public string Step { get; set; } = string.Empty;
+    public string Actor { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
+    public DateTimeOffset TimestampUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class DeliveryWorkflowRun
+{
+    public string RunId { get; set; } = $"WF-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    public string Title { get; set; } = string.Empty;
+    public string UserPrompt { get; set; } = string.Empty;
+    public string ClientAgent { get; set; } = "One-Page Planview AMA Chatbot";
+    public string Status { get; set; } = "Built"; // Built | Validated | PendingApproval | ApprovedAndPublished | RevisionRequested
+    public string RecommendedTier { get; set; } = string.Empty;
+    public string SolutionSummary { get; set; } = string.Empty;
+    public List<string> RecommendedProducts { get; set; } = new();
+    public List<string> BlueprintArtifacts { get; set; } = new();
+    public List<WorkflowCheckItem> ValidationChecks { get; set; } = new();
+    public List<KbSearchHit> Citations { get; set; } = new();
+    public string? ApproverName { get; set; }
+    public string? ApprovalNote { get; set; }
+    public string PublishTargetType { get; set; } = "Azure VM Showcase";
+    public string? PublishedEndpointUrl { get; set; }
+    public string? PublishedVmName { get; set; }
+    public List<WorkflowAuditEvent> AuditLog { get; set; } = new();
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? PublishedAtUtc { get; set; }
+}

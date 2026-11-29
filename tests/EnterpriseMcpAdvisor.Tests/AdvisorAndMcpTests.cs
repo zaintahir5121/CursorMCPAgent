@@ -10,6 +10,8 @@ public class AdvisorAndMcpTests
     private readonly KnowledgeBaseService _kb;
     private readonly AdvisoryEngineService _advisor;
     private readonly ConnectorOrchestratorService _connectors;
+    private readonly PlanviewChatService _chat;
+    private readonly DeliveryWorkflowService _workflow;
     private readonly McpServerService _mcp;
 
     public AdvisorAndMcpTests()
@@ -26,7 +28,9 @@ public class AdvisorAndMcpTests
         _kb = new KnowledgeBaseService();
         _connectors = new ConnectorOrchestratorService();
         _advisor = new AdvisoryEngineService(_kb, config);
-        _mcp = new McpServerService(_kb, _advisor, _connectors, config);
+        _chat = new PlanviewChatService(_kb, _advisor, config);
+        _workflow = new DeliveryWorkflowService(_kb, _advisor);
+        _mcp = new McpServerService(_kb, _advisor, _connectors, _chat, _workflow, config);
     }
 
     [Fact]
@@ -46,6 +50,76 @@ public class AdvisorAndMcpTests
         Assert.NotEmpty(hits);
         Assert.Contains(hits, h => h.ProductId == "pv-portfolios");
         Assert.All(hits, h => Assert.False(string.IsNullOrWhiteSpace(h.SourceUrl)));
+    }
+
+    [Fact]
+    public async Task PlanviewAmaChatbot_AnswersAnyPlanviewQuestionWithCitations()
+    {
+        var tierAnswer = await _chat.AskAsync("Compare Planview Tier 1 Basic, Tier 2 Advanced, and Tier 3 Enterprise");
+        Assert.Contains("3-Tier", tierAnswer.Headline);
+        Assert.Equal(3, tierAnswer.KeyPoints.Count);
+        Assert.NotEmpty(tierAnswer.Citations);
+
+        var flexAnswer = await _chat.AskAsync("How does Planview Portfolios FLEX licensing and pricing discovery work?");
+        Assert.Contains("Licensing", flexAnswer.Headline);
+        Assert.Contains(flexAnswer.KeyPoints, p => p.Contains("FLEX"));
+        Assert.NotEmpty(flexAnswer.Citations);
+
+        var compAnswer = await _chat.AskAsync("What is the difference between AdaptiveWork and PPM Pro?");
+        Assert.Contains("AdaptiveWork", compAnswer.Headline);
+        Assert.Contains("PPM Pro", compAnswer.Headline);
+        Assert.NotEmpty(compAnswer.Citations);
+
+        var ctoAnswer = await _chat.AskAsync("We have 180 users and need CTO/CEO dashboards, global resources, and project budgets.");
+        Assert.Contains("Tier 3", ctoAnswer.RecommendedTier ?? string.Empty);
+        Assert.NotEmpty(ctoAnswer.Citations);
+    }
+
+    [Fact]
+    public async Task DeliveryWorkflow_EnforcesBuildValidateApprovePublishGate()
+    {
+        var built = await _workflow.BuildSolutionAsync(new WorkflowBuildRequest
+        {
+            Prompt = "Enterprise Planview Tier 3 solution for CTO/CEO visibility and NV MSP",
+            ClientAgent = "GitHub Copilot Agent",
+            TargetType = "Azure VM Showcase"
+        });
+        Assert.Equal("Built", built.Status);
+        Assert.NotEmpty(built.BlueprintArtifacts);
+
+        // Publish must be blocked before validation and human approval
+        Assert.Throws<InvalidOperationException>(() =>
+            _workflow.ApproveAndPublish(built.RunId, new WorkflowApprovalRequest { ApproverName = "Architect" }));
+
+        var validated = _workflow.ValidateRun(built.RunId);
+        Assert.Equal("Validated", validated.Status);
+        Assert.Equal(5, validated.ValidationChecks.Count);
+        Assert.All(validated.ValidationChecks, c => Assert.True(c.Passed));
+
+        var pending = _workflow.SubmitForApproval(built.RunId, "GitHub Copilot Agent");
+        Assert.Equal("PendingApproval", pending.Status);
+
+        var published = _workflow.ApproveAndPublish(built.RunId, new WorkflowApprovalRequest
+        {
+            ApproverName = "CTIO Reviewer",
+            TargetType = "Azure VM Showcase",
+            Note = "Approved for management demo."
+        });
+        Assert.Equal("ApprovedAndPublished", published.Status);
+        Assert.NotNull(published.PublishedEndpointUrl);
+        Assert.Contains("azure.com", published.PublishedEndpointUrl);
+
+        // Verify product-specific prompt builds a tailored Tier 2 package matching mentioned products
+        var tailored = await _workflow.BuildSolutionAsync(new WorkflowBuildRequest
+        {
+            Prompt = "What is the difference between AdaptiveWork and PPM Pro?",
+            ClientAgent = "One-Page Planview AMA Chatbot",
+            TargetType = "Azure VM Showcase"
+        });
+        Assert.Contains("Tier 2", tailored.RecommendedTier);
+        Assert.Equal(2, tailored.RecommendedProducts.Count);
+        Assert.Contains("Planview AdaptiveWork", tailored.RecommendedProducts);
+        Assert.Contains("Planview PPM Pro", tailored.RecommendedProducts);
     }
 
     [Fact]
@@ -130,25 +204,23 @@ public class AdvisorAndMcpTests
 
         var list = await _mcp.HandleRequestAsync(new McpJsonRpcRequest { Id = 2, Method = "tools/list" });
         Assert.Null(list.Error);
-        Assert.Equal(10, _mcp.Tools.Count);
+        Assert.Equal(15, _mcp.Tools.Count);
 
-        var call = await _mcp.HandleRequestAsync(new McpJsonRpcRequest
+        var askCall = await _mcp.HandleRequestAsync(new McpJsonRpcRequest
         {
             Id = 3,
             Method = "tools/call",
             Params = new Dictionary<string, object?>
             {
-                ["name"] = "planview_provision_msp_user",
+                ["name"] = "planview_ask_kb",
                 ["arguments"] = new Dictionary<string, object?>
                 {
-                    ["customerName"] = "Northstar Energy",
-                    ["userEmail"] = "cto@northstar.com",
-                    ["role"] = "Portfolio Management FLEX User"
+                    ["question"] = "What is Planview Portfolios?"
                 }
             }
         });
-        Assert.Null(call.Error);
-        Assert.NotNull(call.Result);
+        Assert.Null(askCall.Error);
+        Assert.NotNull(askCall.Result);
 
         var res = await _mcp.HandleRequestAsync(new McpJsonRpcRequest
         {

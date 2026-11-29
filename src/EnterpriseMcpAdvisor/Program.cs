@@ -11,6 +11,8 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<KnowledgeBaseService>();
 builder.Services.AddSingleton<ConnectorOrchestratorService>();
 builder.Services.AddSingleton<AdvisoryEngineService>();
+builder.Services.AddSingleton<PlanviewChatService>();
+builder.Services.AddSingleton<DeliveryWorkflowService>();
 builder.Services.AddSingleton<McpServerService>();
 
 var app = builder.Build();
@@ -23,14 +25,15 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 app.UseAntiforgery();
 
-// ================= EMBEDDED MCP SERVER (JSON-RPC 2.0) =================
+// ================= CENTRAL MCP SERVER (JSON-RPC 2.0) =================
 app.MapGet("/mcp", (McpServerService mcp) => Results.Ok(new
 {
     status = "ready",
     protocol = "Model Context Protocol (JSON-RPC 2.0 over HTTP)",
     endpoint = "POST /mcp",
+    flow = "Client Agent (Copilot / Custom / AMA Chatbot) -> Central MCP -> Public KB -> Govern & Build -> Validate -> Approval -> Publish to VM/Agent",
     supportedMethods = new[] { "initialize", "tools/list", "tools/call", "resources/list", "resources/read" },
-    connectors = new[] { "planview", "salesforce", "outsystems" },
+    connectors = new[] { "planview", "salesforce", "outsystems", "mcp-governance" },
     toolCount = mcp.Tools.Count,
     resourceCount = mcp.Resources.Count
 }));
@@ -41,23 +44,40 @@ app.MapPost("/mcp", async (McpJsonRpcRequest rpcRequest, McpServerService mcp, C
     return Results.Ok(response);
 });
 
-// ================= REST ADVISORY & KB APIS =================
-app.MapGet("/api/health", (KnowledgeBaseService kb, AdvisoryEngineService advisor, McpServerService mcp) => Results.Ok(new
+// ================= AMA CHATBOT & GOVERNED WORKFLOW APIS =================
+app.MapGet("/api/health", (KnowledgeBaseService kb, PlanviewChatService chat, McpServerService mcp, DeliveryWorkflowService wf) => Results.Ok(new
 {
     status = "healthy",
-    runtime = ".NET 8 Blazor + Embedded MCP Server",
-    azureFoundryLiveMode = advisor.IsLiveAzureFoundryConfigured,
+    runtime = ".NET 8 Blazor 1-Page Planview AMA Chatbot + Central MCP Server",
+    azureFoundryLiveMode = chat.IsLiveAzureFoundryConfigured,
     planviewProductsIndexed = kb.PlanviewKb.Products.Count,
     offeringTiers = kb.PlanviewKb.OfferingTiers.Count,
     mcpTools = mcp.Tools.Count,
-    latestIngestionRunId = kb.LatestIngestionRun.RunId
+    workflowRuns = wf.ListRuns(25).Count
 }));
 
-app.MapPost("/api/advise", async (CustomerAdvisoryRequest req, AdvisoryEngineService advisor, CancellationToken ct) =>
+app.MapPost("/api/chat", async (ChatAskRequest req, PlanviewChatService chat, CancellationToken ct) =>
 {
-    var result = await advisor.AdviseAsync(req, ct);
-    return Results.Ok(result);
+    var answer = await chat.AskAsync(req.Question, ct);
+    return Results.Ok(answer);
 });
+
+app.MapGet("/api/workflow", (DeliveryWorkflowService wf) => Results.Ok(wf.ListRuns(20)));
+
+app.MapPost("/api/workflow/build", async (WorkflowBuildRequest req, DeliveryWorkflowService wf, CancellationToken ct) =>
+    Results.Ok(await wf.BuildSolutionAsync(req, ct)));
+
+app.MapPost("/api/workflow/{runId}/validate", (string runId, DeliveryWorkflowService wf) =>
+    Results.Ok(wf.ValidateRun(runId)));
+
+app.MapPost("/api/workflow/{runId}/submit-approval", (string runId, DeliveryWorkflowService wf) =>
+    Results.Ok(wf.SubmitForApproval(runId)));
+
+app.MapPost("/api/workflow/{runId}/approve-publish", (string runId, WorkflowApprovalRequest req, DeliveryWorkflowService wf) =>
+    Results.Ok(wf.ApproveAndPublish(runId, req)));
+
+app.MapPost("/api/advise", async (CustomerAdvisoryRequest req, AdvisoryEngineService advisor, CancellationToken ct) =>
+    Results.Ok(await advisor.AdviseAsync(req, ct)));
 
 app.MapGet("/api/kb/search", (string? q, string? connector, int? topK, KnowledgeBaseService kb) =>
     Results.Ok(kb.Search(q ?? string.Empty, connector, topK ?? 6)));
