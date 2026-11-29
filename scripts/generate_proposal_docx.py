@@ -328,10 +328,10 @@ def add_framed_diagram(doc, png_filename: str, caption: str, drawio_ref: str, wi
     sp.paragraph_format.space_after = Pt(6)
 
 
-def add_demo_showcase_pair(doc):
-    """Side-by-side framed screenshots of the live .NET 8 Planview Advisor app."""
-    img1 = RENDERED_DIR / "demo-welcome.png"
-    img2 = RENDERED_DIR / "demo-estimate.png"
+def add_screenshot_pair(doc, img1_name, label1, img2_name, label2):
+    """Side-by-side framed screenshots of the live .NET 8 application."""
+    img1 = RENDERED_DIR / img1_name
+    img2 = RENDERED_DIR / img2_name
     if not (img1.exists() and img2.exists()):
         return
 
@@ -340,10 +340,7 @@ def add_demo_showcase_pair(doc):
     tbl.autofit = False
     set_row_cant_split(tbl.rows[0])
 
-    specs = [
-        (img1, "Screen 1 — Clean 1-Page Planview Advisor Landing"),
-        (img2, "Screen 2 — Live Estimate: 14 Developers & $200K Budget"),
-    ]
+    specs = [(img1, label1), (img2, label2)]
     for i, (img_path, label) in enumerate(specs):
         cell = tbl.cell(0, i)
         cell.width = Inches(3.45)
@@ -369,6 +366,16 @@ def add_demo_showcase_pair(doc):
     sp = doc.add_paragraph()
     sp.paragraph_format.space_before = Pt(0)
     sp.paragraph_format.space_after = Pt(6)
+
+
+def add_demo_showcase_pair(doc):
+    add_screenshot_pair(
+        doc,
+        "demo-welcome.png",
+        "Screen 1 — Clean 1-Page Planview Advisor Landing",
+        "demo-estimate.png",
+        "Screen 2 — Live Estimate: 14 Developers & $200K Budget",
+    )
 
 
 def build_proposal():
@@ -479,11 +486,11 @@ def build_proposal():
         ["Proposal Attribute", "Specification"],
         [
             ["Target Audience", "CTIO, Practice Directors, Enterprise Architects & Pre-Sales Leadership"],
-            ["Primary Experience", "Simple 1-Page Planview AI Advisor Chat (product sizing, team & budget estimates, licensing discovery)"],
-            ["Architecture Pattern", "4-Layer Central MCP Platform: Client/Edge -> Agent Core + Governance + Azure AI Foundry -> MCP Servers -> KB & Targets"],
-            ["Technology Stack", "Microsoft .NET 8 (Blazor + ASP.NET Core MCP), Azure AI Foundry (GPT-4.1), Foundry IQ (Azure AI Search), Entra ID"],
-            ["Enterprise Scale", "Priority #1: Planview + NV MSP  |  Connector #2: Salesforce MCP  |  Connector #3: OutSystems AI SDLC"],
-            ["Included Artifacts", "This Proposal (.docx), 11-Slide Executive Deck (.pptx), 5 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 App"],
+            ["Primary Experience", "Partner Tenant Health Check Portal (OAuth 2.0 + PKCE) & 1-Page Planview AI Advisor Chat"],
+            ["Architecture Pattern", "4-Layer Central MCP Platform: Partner Portal & Planview ID -> Agent Core + AI Foundry -> MCP Servers -> Tenant APIs, Billing & Targets"],
+            ["Technology Stack", "Microsoft .NET 8 (Blazor + ASP.NET Core MCP, 17 tools), Azure AI Foundry (GPT-4.1), Foundry IQ, Planview ID (Entra ID / Okta)"],
+            ["Enterprise Scale", "Priority #1: Planview Advisor + Partner License Audit  |  Connector #2: Salesforce MCP  |  Connector #3: OutSystems AI SDLC"],
+            ["Included Artifacts", "This Proposal (.docx), 12-Slide Executive Deck (.pptx), 5 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 Portal"],
         ],
         col_widths=[1.85, 5.05],
         header_bg="1E3A8A"
@@ -510,7 +517,7 @@ def build_proposal():
     )
     add_bullet(doc, "Frictionless Front-End: ", "A clean, distraction-free 1-page .NET 8 Blazor chat interface — just a text box and clear cited answers. No complex forms or workflow clutter for end users.")
     add_bullet(doc, "Real-World Sizing & Budget Intelligence: ", "Understands natural language (even with casual typos), extracts headcount and budget, maps to Tier 1/2/3 Planview products, provides indicative Year-1 estimates, and links directly to official Planview pages.")
-    add_bullet(doc, "One Central MCP Platform: ", "Exposes 15 JSON-RPC 2.0 MCP tools so GitHub Copilot, internal developer agents, and customer apps share one governed knowledge base and approval pipeline.")
+    add_bullet(doc, "One Central MCP Platform: ", "Exposes 17 JSON-RPC 2.0 MCP tools (including Partner License Health Check) so GitHub Copilot, Claude Agent SDK, LangGraph, and internal web portals share one governed hub.")
     add_bullet(doc, "Built for Multi-Practice Reuse: ", "Launches Planview-first (Priority #1 + NV MSP provisioning) and plugs cleanly into Salesforce Hosted MCP and OutSystems AI SDLC using the same MCP server layer.")
 
     add_sub_heading(doc, "Working Prototype Proof — Live .NET 8 Planview Advisor")
@@ -537,19 +544,19 @@ def build_proposal():
         "01-High-Level-Architecture.png",
         "Figure 1 — 4-Layer High-Level Architecture with Visual Groupings & Embedded Service Logos",
         "01-High-Level-Architecture.drawio",
-        width_in=6.15
+        width_in=5.65
     )
 
     add_styled_table(
         doc,
         ["Layer", "Key Components & Groups", "Core Responsibility"],
         [
-            ["Layer 1: Client & Edge", "Planview Chat UI, GitHub Copilot, Azure APIM/WAF, .NET 8 API Gateway, Entra ID SSO", "Terminates TLS/WAF, enforces rate limits & SSO authentication, and routes web or MCP callers."],
-            ["Layer 2: Agents, Governance & AI Foundry", "Coordinator Agent -> Advisor, Builder & Publish Agents; Authorisation, Observability, FinOps; PII Redaction, Eval Suite, GPT-4.1 & Session Store", "Orchestrates multi-agent reasoning, grounds answers on KB facts, tracks tokens/telemetry, and maintains conversation/approval state."],
-            ["Layer 3: MCP Integration", "Planview KB MCP Server, Connectors MCP Server, Publish & Approval MCP Server", "Provides a standardized JSON-RPC 2.0 tool interface decoupling AI reasoning from downstream data and APIs."],
-            ["Layer 4: Knowledge, Connectors & Targets", "Planview Public KB (Azure AI Search) + Sizing Matrix; Salesforce & OutSystems; Human Approval Gate + Azure VM / Live Agent", "Stores hybrid vector knowledge, connects external SaaS ecosystems, and publishes approved outputs safely."],
+            ["Layer 1: Portal, Edge & SSO", "Partner Portal / Advisor Chat, Azure APIM/WAF, .NET 8 Gateway, Planview ID (OAuth 2.0 + PKCE | Entra ID / Okta), MCP Callers", "Handles Customer Admin OAuth 2.0 + PKCE sign-in, enforces WAF/rate limits & routes web or MCP callers."],
+            ["Layer 2: Agents & AI Foundry", "Coordinator -> Advisor, License Audit & Publish Agents; Scoped Token Guard, Monitor, FinOps; Tenant Isolation, Eval, GPT-4.1 & Session", "Enforces auto-expiring read-only tokens, compares bought vs. used seats, grounds KB answers & tracks state."],
+            ["Layer 3: MCP Integration", "Planview KB & Anvi MCP Server, Admin REST & Partner Billing MCP, Connectors & Publish MCP Server", "Provides a standardized 17-tool JSON-RPC 2.0 interface decoupling agent reasoning from APIs & publishing."],
+            ["Layer 4: Tenants & Outputs", "Planview KB + Anvi MCP (3b); Admin REST (3a), Partner CRM (3c), SF/OutSystems; Optimization Report (Step 4), Approval & Azure VM", "Reconciles tenant activity, optional Anvi maturity & billing SKUs into optimization reports & VM releases."],
         ],
-        col_widths=[1.45, 2.55, 2.9],
+        col_widths=[1.45, 2.65, 2.8],
         header_bg="0F172A"
     )
 
@@ -626,11 +633,11 @@ def build_proposal():
         doc,
         ["Component", "Implementation", "Key Capability"],
         [
-            ["1-Page Advisor UI", "Home.razor + app.css", "Clean text-box chat experience with starter prompts, exact source links, and Diagrams/Proposal modal."],
+            ["Partner Portal & Chat UI", "Home.razor + app.css", "Unified .NET 8 portal with interactive Partner Tenant Health Check (OAuth 2.0 + PKCE dummy demo) + 1-page Advisor chat."],
+            ["Partner Audit Engine", "PartnerLicenseAuditService.cs", "Simulates Planview ID OAuth 2.0 + PKCE consent, auto-expiring read-only tokens, 3a/3b/3c evidence merge & Bought vs. Used scoring."],
             ["Advisor Chat Engine", "PlanviewChatService.cs", "Typo-tolerant team sizing, budget estimation, tier comparisons & optional live Azure AI Foundry GPT-4.1 synthesis."],
-            ["Central MCP Hub", "McpServerService.cs (/mcp)", "15 JSON-RPC 2.0 tools & KB resources consumed by GitHub Copilot Agents and custom enterprise clients."],
-            ["Public KB Engine", "KnowledgeBaseService.cs", "Hybrid BM25 + semantic scoring over 9 Planview products, 3 tiers, Salesforce & OutSystems metadata."],
-            ["Governed Pipeline", "DeliveryWorkflowService.cs", "Enforces automated validation + human approval before publishing approved blueprints to Azure VM / Agent."],
+            ["Central MCP Hub", "McpServerService.cs (/mcp)", "17 JSON-RPC 2.0 tools & KB resources consumed by GitHub Copilot, Claude Agent SDK, LangGraph & custom clients."],
+            ["Public KB & Pipeline", "KnowledgeBaseService.cs + DeliveryWorkflowService.cs", "Hybrid BM25 + semantic search over 9 Planview products & enforced automated validation + human approval publish gates."],
         ],
         col_widths=[1.4, 1.85, 3.65],
         header_bg="0F172A"
@@ -646,8 +653,70 @@ def build_proposal():
 
     doc.add_page_break()
 
-    # ==================== SECTION 5: IMPLEMENTATION, TIMELINE, TEAM & COST ====================
-    add_section_heading(doc, "5.", "12-Week Implementation Roadmap")
+    # ==================== SECTION 5: PARTNER TENANT LICENSE HEALTH CHECK PORTAL ====================
+    add_section_heading(doc, "5.", "Partner Planview Tenant Health Check (OAuth 2.0 + PKCE)")
+    add_body(
+        doc,
+        "For Planview partners (such as Malaysia delivery and licensing practices), Planview Anvi AI alone cannot audit across "
+        "multiple customer accounts because Anvi operates strictly inside a single customer tenant. To check whether customers hold "
+        "the right licenses, identify unused shelfware, and surface upsell opportunities without storing customer credentials, the "
+        "platform adds a zero-trust Partner Audit Agent powered by delegated OAuth 2.0 + PKCE through Planview ID."
+    )
+    add_framed_diagram(
+        doc,
+        "05-Partner-License-Audit-Agent.png",
+        "Figure 5 — Partner Planview Tenant Health Check Architecture (OAuth 2.0 + PKCE -> 3a/3b/3c -> Optimization Report)",
+        "05-Partner-License-Audit-Agent.drawio",
+        width_in=4.65
+    )
+
+    add_styled_table(
+        doc,
+        ["Step", "Component / Integration", "Data & Security Behavior"],
+        [
+            ["Step 1", "Partner Portal -> Planview ID (OAuth + PKCE)", "Customer Admin clicks 'Connect Planview Tenant & Run Health Check' via corporate SSO (Entra ID / Okta)."],
+            ["Step 2", "Scoped Read-Only Access Token", "Admin approves read-only scopes; returns auto-expiring (15m) token with zero stored partner passwords."],
+            ["Step 3a", "Planview Admin & Product REST APIs", "MCP Orchestrator fetches 90-day active logins, assigned FLEX/Full roles, and module records."],
+            ["Step 3b", "Planview Anvi MCP Server (Optional)", "When licensed, evaluates strategic vs. basic task usage and portfolio maturity depth inside tenant."],
+            ["Step 3c", "Your Partner CRM / Billing", "Loads contracted bought seats, license tiers, annual contract value (ACV), and renewal dates."],
+            ["Step 4", "Compare Bought vs. Used Report", "Flags Unused 'Shelfware' Modules, Over-Licensed Users (downgrade savings), and Upsell Signals."],
+        ],
+        col_widths=[0.75, 2.30, 3.85],
+        header_bg="1E3A8A"
+    )
+
+    add_sub_heading(doc, "Live .NET 8 Partner Health Check Portal Walkthrough (Dummy Data Demo)")
+    add_body(
+        doc,
+        "The live .NET 8 portal includes an interactive Partner Health Check workspace preloaded with 3 realistic Malaysian "
+        "enterprise dummy tenants (Financial Services, Telecommunications, and Energy & Industrial PMO). Selecting a customer and "
+        "clicking 'Connect Planview Tenant & Run Health Check' walks live through the OAuth 2.0 + PKCE Planview ID consent screen, "
+        "issues a simulated auto-expiring read-only token, executes the 3a/3b/3c MCP orchestrator trace, and renders the Bought vs. Used "
+        "Optimization Report."
+    )
+    add_screenshot_pair(
+        doc,
+        "demo-partner-oauth.png",
+        "Screen 3 — Step 1–2: Planview ID (Entra ID / Okta) OAuth 2.0 + PKCE Consent",
+        "demo-partner-report.png",
+        "Screen 4 — Step 3–4: Bought vs. Used Optimization Report (Dummy Bank Demo)",
+    )
+    add_bullet(doc, "Demo Tenant 1 — Kuala Lumpur Digital Bank ($318K ACV): ", "Uncovers $92,780/yr in recoverable waste (14% ProjectPlace & 12% Viz shelfware + 23 over-licensed seats) and $90,000/yr in Anvi AI & AdaptiveWork upsell signals.")
+    add_bullet(doc, "Demo Tenant 2 — Selangor Telecom Engineering ($114K ACV): ", "Detects wrong product fit — 42 AgilePlace boards used as makeshift CapEx roadmaps — triggering a $95K Planview Portfolios upgrade + $26K Hub & $18K Anvi AI signals.")
+    add_bullet(doc, "Demo Tenant 3 — Penang Energy & Industrial PMO ($245K ACV): ", "Identifies $41,170/yr in idle AdaptiveWork & read-only Portfolios FLEX seats to fund a $36K AgilePlace expansion for plant-automation squads.")
+    add_callout(
+        doc,
+        "Pre-Production Validation Note (API & Scope Confirmation)",
+        "The live portal uses simulated dummy customer data and representative read-only OAuth scopes for executive demonstration. "
+        "Before connecting production customer tenants, confirm exact Planview ID OAuth 2.0 + PKCE client registration, product-specific "
+        "read-only Admin REST/SOAP endpoints, and customer delegated-access governance with Planview Partner Engineering.",
+        bg_hex="FFFBEB", border_hex="D97706"
+    )
+
+    doc.add_page_break()
+
+    # ==================== SECTION 6: IMPLEMENTATION, TIMELINE, TEAM & COST ====================
+    add_section_heading(doc, "6.", "12-Week Implementation Roadmap")
     add_styled_table(
         doc,
         ["Phase", "Timeline", "Key Deliverables", "Success Exit Gate"],
@@ -660,7 +729,7 @@ def build_proposal():
         header_bg="047857"
     )
 
-    add_section_heading(doc, "6.", "Delivery Team, Azure Investment & Risk Mitigation")
+    add_section_heading(doc, "7.", "Delivery Team, Azure Investment & Risk Mitigation")
     add_sub_heading(doc, "Core Delivery Team (2.25 FTE)")
     add_styled_table(
         doc,
