@@ -490,7 +490,7 @@ def build_proposal():
             ["Architecture Pattern", "4-Layer Central MCP Platform: Partner Portal & Planview ID -> Agent Core + AI Foundry -> MCP Servers -> Tenant APIs, Billing & Targets"],
             ["Technology Stack", "Microsoft .NET 8 (Blazor + ASP.NET Core MCP, 17 tools), Azure AI Foundry (GPT-4.1), Foundry IQ, Planview ID (Entra ID / Okta)"],
             ["Enterprise Scale", "Priority #1: Planview Advisor + Partner License Audit  |  Connector #2: Salesforce MCP  |  Connector #3: OutSystems AI SDLC"],
-            ["Included Artifacts", "This Proposal (.docx), 12-Slide Executive Deck (.pptx), 5 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 Portal"],
+            ["Included Artifacts", "This Proposal (.docx), 13-Slide Executive Deck (.pptx), 6 Layered Draw.io Diagrams (.drawio + PNG), Live .NET 8 Portal"],
         ],
         col_widths=[1.85, 5.05],
         header_bg="1E3A8A"
@@ -551,10 +551,10 @@ def build_proposal():
         doc,
         ["Layer", "Key Components & Groups", "Core Responsibility"],
         [
-            ["Layer 1: Portal, Edge & SSO", "Partner Portal / Advisor Chat, Azure APIM/WAF, .NET 8 Gateway, Planview ID (OAuth 2.0 + PKCE | Entra ID / Okta), MCP Callers", "Handles Customer Admin OAuth 2.0 + PKCE sign-in, enforces WAF/rate limits & routes web or MCP callers."],
-            ["Layer 2: Agents & AI Foundry", "Coordinator -> Advisor, License Audit & Publish Agents; Scoped Token Guard, Monitor, FinOps; Tenant Isolation, Eval, GPT-4.1 & Session", "Enforces auto-expiring read-only tokens, compares bought vs. used seats, grounds KB answers & tracks state."],
-            ["Layer 3: MCP Integration", "Planview KB & Anvi MCP Server, Admin REST & Partner Billing MCP, Connectors & Publish MCP Server", "Provides a standardized 17-tool JSON-RPC 2.0 interface decoupling agent reasoning from APIs & publishing."],
-            ["Layer 4: Tenants & Outputs", "Planview KB + Anvi MCP (3b); Admin REST (3a), Partner CRM (3c), SF/OutSystems; Optimization Report (Step 4), Approval & Azure VM", "Reconciles tenant activity, optional Anvi maturity & billing SKUs into optimization reports & VM releases."],
+            ["Layer 1: Channels, Edge & SSO", "User Interface & Partner Portal, Azure APIM/WAF, .NET 8 Gateway, Entra ID / Planview ID (OAuth 2.0 + PKCE), MCP Callers", "Routes Advisor Chat, Partner Portal & MCP callers behind WAF/APIM and Entra ID / Planview ID OAuth + PKCE."],
+            ["Layer 2: Agents & AI Foundry", "Coordinator -> Advisor, Solution Builder, Partner Audit (OAuth) & Publish Agents; RBAC/PKCE Guard, Monitor, FinOps; PII, Eval, GPT-4.1", "Preserves original Advisory/Builder/Publish core while adding zero-trust Bought vs. Used partner auditing."],
+            ["Layer 3: MCP Integration", "Planview KB MCP, Connectors MCP, Partner Audit & Anvi MCP, and Publish & Approval MCP Server", "Provides a standardized 17-tool JSON-RPC 2.0 interface decoupling agent reasoning from KBs, APIs & publishing."],
+            ["Layer 4: Data, Audit & Targets", "Planview Public KB + Tier Matrix; Salesforce & OutSystems; Partner 3a/3b/3c -> Step 4 Report; Human Approval, Azure VM & Live Agent", "Grounds advisory answers, runs Bought vs. Used license audits & gates every Azure VM / Live Agent release."],
         ],
         col_widths=[1.45, 2.65, 2.8],
         header_bg="0F172A"
@@ -653,21 +653,34 @@ def build_proposal():
 
     doc.add_page_break()
 
-    # ==================== SECTION 5: PARTNER TENANT LICENSE HEALTH CHECK PORTAL ====================
-    add_section_heading(doc, "5.", "Partner Planview Tenant Health Check (OAuth 2.0 + PKCE)")
+    # ==================== SECTION 5: PARTNER LICENSE HEALTH & OAUTH 2.0 + PKCE ====================
+    add_section_heading(doc, "5.", "Partner License Health & Upsell Agent (Multi-Tenant & OAuth 2.0 + PKCE)")
     add_body(
         doc,
         "For Planview partners (such as Malaysia delivery and licensing practices), Planview Anvi AI alone cannot audit across "
-        "multiple customer accounts because Anvi operates strictly inside a single customer tenant. To check whether customers hold "
-        "the right licenses, identify unused shelfware, and surface upsell opportunities without storing customer credentials, the "
-        "platform adds a zero-trust Partner Audit Agent powered by delegated OAuth 2.0 + PKCE through Planview ID."
+        "multiple customer accounts because Anvi operates strictly inside a single customer tenant. Below are the two complementary "
+        "partner blueprints: Figure 5 shows the multi-tenant operating architecture and Anvi AI boundary across customer accounts, "
+        "while Figure 6 details the zero-trust 4-step OAuth 2.0 + PKCE consent and Bought vs. Used reconciliation flow."
     )
+    add_sub_heading(doc, "5.1 Multi-Tenant Partner License Health & Upsell Architecture (Malaysia)")
     add_framed_diagram(
         doc,
         "05-Partner-License-Audit-Agent.png",
-        "Figure 5 — Partner Planview Tenant Health Check Architecture (OAuth 2.0 + PKCE -> 3a/3b/3c -> Optimization Report)",
+        "Figure 5 — Multi-Tenant Partner License Health & Upsell Agent (External Audit Agent Outside Anvi AI)",
         "05-Partner-License-Audit-Agent.drawio",
-        width_in=4.65
+        width_in=5.55
+    )
+    add_bullet(doc, "Anvi AI Boundary: ", "Planview Anvi AI operates inside each individual customer tenant on project/portfolio work data; it cannot see cross-customer entitlements or license admin metadata.")
+    add_bullet(doc, "Isolated Multi-Tenant Runs: ", "The Partner Audit Coordinator fans out one isolated, read-only run per customer tenant combining Partner CRM entitlements, tenant admin APIs, and optional Anvi MCP signals.")
+
+    doc.add_page_break()
+    add_sub_heading(doc, "5.2 Zero-Trust 4-Step Tenant Health Check Flow (OAuth 2.0 + PKCE)")
+    add_framed_diagram(
+        doc,
+        "06-Partner-OAuth-Health-Check-Flow.png",
+        "Figure 6 — Partner Planview Tenant Health Check (OAuth 2.0 + PKCE -> 3a/3b/3c -> Bought vs. Used Report)",
+        "06-Partner-OAuth-Health-Check-Flow.drawio",
+        width_in=4.25
     )
 
     add_styled_table(
@@ -685,7 +698,7 @@ def build_proposal():
         header_bg="1E3A8A"
     )
 
-    add_sub_heading(doc, "Live .NET 8 Partner Health Check Portal Walkthrough (Dummy Data Demo)")
+    add_sub_heading(doc, "5.3 Live .NET 8 Partner Health Check Portal Walkthrough (Dummy Data Demo)")
     add_body(
         doc,
         "The live .NET 8 portal includes an interactive Partner Health Check workspace preloaded with 3 realistic Malaysian "

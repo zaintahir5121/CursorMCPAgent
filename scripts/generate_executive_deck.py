@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generates a boardroom-ready, 12-slide widescreen Executive Presentation (.pptx) featuring:
+Generates a boardroom-ready, 13-slide widescreen Executive Presentation (.pptx) featuring:
 - Sleek consulting-grade visual hierarchy (16:9 widescreen 13.333" x 7.5")
 - Aspect-ratio-locked image placement (ZERO clipping or slide overflow!)
 - Embedded service logo strip on Cover Slide
@@ -41,7 +41,7 @@ SLATE = RGBColor(0x33, 0x41, 0x55)
 MUTED = RGBColor(0x64, 0x74, 0x8B)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
-TOTAL_SLIDES = 12
+TOTAL_SLIDES = 13
 
 
 def add_rect(slide, x, y, w, h, fill=None, line=None, line_pt=1.0, rounded=False):
@@ -276,12 +276,12 @@ def build_deck():
             add_textbox(s2, x + 0.40, by, 3.35, 0.68, b, size=11.0, color=SLATE)
 
     # ==================== SLIDE 3: LAYERED HIGH-LEVEL ARCHITECTURE ====================
-    s3 = style_content_slide(prs, "Target Architecture", "High-Level Architecture — Planview Partner Portal, Central MCP & AI Foundry", 3)
+    s3 = style_content_slide(prs, "Target Architecture", "High-Level Architecture — 4 Explicit Layers (Advisor + Partner Audit)", 3)
     add_fitted_picture(s3, RENDERED_DIR / "01-High-Level-Architecture.png", 0.55, 1.10, 12.23, 5.20, frame=True)
     add_bottom_pills(s3, [
-        (BLUE, "Layer 1 & 2 — Portal, Planview ID & AI Core", "OAuth 2.0 + PKCE (Entra ID / Okta) -> Auto-expiring scoped token -> Advisor, License Audit & Publish agents."),
-        (PURPLE, "Layer 3 — Central MCP Server Layer", "Decouples agent orchestration across Planview KB/Anvi MCP, Admin REST/Billing MCP & Ext. Connectors."),
-        (TEAL, "Layer 4 — Tenant APIs, Billing & Outputs", "Reconciles Admin REST (3a), optional Anvi MCP (3b) & Partner CRM (3c) into Optimization Reports & Azure VM."),
+        (BLUE, "Layer 1 & 2 — Edge, Agents & AI Foundry", "Preserves all 3 Advisor/Builder/Publish agents + adds Partner Audit Agent (OAuth 2.0 + PKCE) on GPT-4.1."),
+        (PURPLE, "Layer 3 — 4 Central MCP Servers", "Planview KB MCP, Connectors MCP, Partner Audit & Anvi MCP, and Publish & Approval MCP."),
+        (TEAL, "Layer 4 — KB, Connectors, Audit & Targets", "Foundry IQ KB + Tier Matrix, Salesforce/OutSystems, Partner 3a–3c -> Step 4 Report & Azure VM."),
     ], y=6.40, h=0.62)
 
     # ==================== SLIDE 4: LIVE APPLICATION SHOWCASE ====================
@@ -413,17 +413,26 @@ def build_deck():
         add_rect(s9, x + 0.16, 5.88, 3.61, 0.76, fill=tint, line=accent, line_pt=1.0, rounded=True)
         add_textbox(s9, x + 0.28, 5.98, 3.38, 0.58, gate, size=10.2, bold=True, color=NAVY)
 
-    # ==================== SLIDE 10: PARTNER PLANVIEW TENANT HEALTH CHECK FLOW ====================
-    s10a = style_content_slide(prs, "Partner Architecture", "Partner Planview Tenant Health Check — OAuth 2.0 + PKCE Flow", 10)
+    # ==================== SLIDE 10: PARTNER LICENSE HEALTH AGENT (MULTI-TENANT) ====================
+    s10a = style_content_slide(prs, "Partner Opportunity", "Partner License Health & Upsell Agent — Planview Malaysia (Multi-Tenant)", 10)
     add_fitted_picture(s10a, RENDERED_DIR / "05-Partner-License-Audit-Agent.png", 0.55, 1.10, 12.23, 5.20, frame=True)
     add_bottom_pills(s10a, [
+        (PURPLE, "Why Not Anvi Alone?", "Anvi works inside one tenant on work data. It has no cross-customer view or license admin data."),
+        (BLUE, "Three Evidence Sources", "Partner entitlements + per-tenant read-only admin APIs + optional Anvi MCP for AI Unit customers."),
+        (TEAL, "Output: Upsell Report", "Over-licensed users, shelfware modules and wrong-fit tiers, flagged per customer on every run."),
+    ], y=6.40, h=0.62)
+
+    # ==================== SLIDE 11: PARTNER PLANVIEW TENANT HEALTH CHECK (OAUTH 2.0 + PKCE) ====================
+    s10b = style_content_slide(prs, "Zero-Trust Auth Flow", "Partner Planview Tenant Health Check — OAuth 2.0 + PKCE 4-Step Flow", 11)
+    add_fitted_picture(s10b, RENDERED_DIR / "06-Partner-OAuth-Health-Check-Flow.png", 0.55, 1.10, 12.23, 5.20, frame=True)
+    add_bottom_pills(s10b, [
         (AMBER, "1–2. Zero-Trust Planview ID Auth", "Customer Admin signs in via Entra ID / Okta (OAuth 2.0 + PKCE) and approves auto-expiring read-only scopes."),
         (BLUE, "3a/3b/3c. Parallel MCP Orchestrator", "Fetches Admin REST roles/logins (3a), optional Anvi MCP maturity (3b) & Partner CRM/Billing SKUs (3c)."),
         (TEAL, "4. Bought vs. Used Optimization", "Outputs unused shelfware modules, over-licensed users & high-value Planview upsell signals per tenant."),
     ], y=6.40, h=0.62)
 
-    # ==================== SLIDE 11: LIVE PARTNER PORTAL DEMO (DUMMY DATA) ====================
-    s11 = style_content_slide(prs, "Live Partner Portal Demo", "Working .NET 8 Partner Health Check Portal — Dummy Customer Walkthrough", 11)
+    # ==================== SLIDE 12: LIVE PARTNER PORTAL DEMO (DUMMY DATA) ====================
+    s11 = style_content_slide(prs, "Live Partner Portal Demo", "Working .NET 8 Partner Health Check Portal — Dummy Customer Walkthrough", 12)
 
     # Left Screen Card: OAuth 2.0 + PKCE Consent Modal
     add_rect(s11, 0.55, 1.14, 5.98, 4.92, fill=WHITE, line=BORDER, line_pt=1.0, rounded=True)
@@ -443,8 +452,8 @@ def build_deck():
         (TEAL, "$90,000/yr Qualified Upsell Signals", "Identifies Anvi AI Unit expansion & AdaptiveWork reinvestment funded directly from reclaimed waste."),
     ], y=6.20, h=0.80)
 
-    # ==================== SLIDE 12: TEAM, AZURE COST & NEXT STEPS ====================
-    s10 = style_content_slide(prs, "Investment & Decision", "Lean 2.25 FTE Pod, Azure Cloud Run-Rate & Next Steps", 12)
+    # ==================== SLIDE 13: TEAM, AZURE COST & NEXT STEPS ====================
+    s10 = style_content_slide(prs, "Investment & Decision", "Lean 2.25 FTE Pod, Azure Cloud Run-Rate & Next Steps", 13)
 
     # Left Column: Delivery Team
     add_textbox(s10, 0.55, 1.15, 5.9, 0.34, "Core Delivery Pod (2.25 FTE)", size=13.5, bold=True, color=NAVY)
@@ -494,7 +503,7 @@ def build_deck():
 
     out_path = DOCS_DIR / "Executive-Presentation-Enterprise-MCP-Advisor.pptx"
     prs.save(str(out_path))
-    print(f"Generated polished 12-slide Executive Presentation: {out_path}")
+    print(f"Generated polished 13-slide Executive Presentation: {out_path}")
 
 
 if __name__ == "__main__":
