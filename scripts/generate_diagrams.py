@@ -1293,9 +1293,129 @@ def build_govern_publish_flow():
     d.save_and_render()
 
 
+def build_partner_license_audit():
+    d = ReferenceHldBuilder(
+        "05-Partner-License-Audit-Agent",
+        "Partner License Health & Upsell Agent — Planview (Malaysia)",
+        width=1660, height=1120
+    )
+
+    BLUE_FILL, BLUE_STROKE = "#D8ECFF", "#5B9BD5"
+    GREEN_FILL, GREEN_STROKE = "#DAF5E6", "#3FA776"
+    AMBER_FILL, AMBER_STROKE = "#FFF3D4", "#F2C265"
+    GREY_FILL, GREY_STROKE = "#F3F4F6", "#9CA3AF"
+    GREY_CARD_FILL, GREY_CARD_STROKE = "#FFFFFF", "#8D96A5"
+    ARROW = "#5B8FD1"
+
+    # ==================== LAYER 1: PARTNER CHANNELS, CONSENT & SCHEDULING ====================
+    d.add_layer_band(24, 62, 1612, 140, "LAYER 1", "Partner Channels & Scheduling",
+                     fill="#EFF6FF", stroke="#93C5FD", tag_fill="#1D4ED8", title_color="#1E3A8A")
+    d.add_box(58, 104, 400, 80, ["Partner Account & CS Team", "(Planview partner, Malaysia)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["chat", "web"], layer_idx=1)
+    d.add_box(808, 104, 420, 80, ["Scheduled Audit Run", "(weekly health check or on-demand)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["azure"], layer_idx=1)
+    d.add_box(1258, 104, 350, 80, ["Partner Audit Console", "(.NET 8 Blazor reports & approvals)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["dotnet"], layer_idx=1)
+
+    d.add_edge([(458, 144), (808, 144)], color=ARROW)
+    d.add_edge([(1433, 266), (1433, 184)], color=ARROW, dashed=True)
+
+    # ==================== LAYER 2: AUDIT AGENTS, COORDINATION & GOVERNANCE ====================
+    d.add_layer_band(24, 222, 1612, 412, "LAYER 2", "Audit Agents, Coordination & Governance",
+                     fill="#F8FAFC", stroke="#CBD5E1", tag_fill="#047857", title_color="#0F172A")
+
+    d.add_container(48, 266, 760, 340, title="Specialist Analysis Agents",
+                    fill="#F4FCF7", stroke="#3FA776", dashed=True, title_color="#166534", layer_idx=2)
+    d.add_box(68, 306, 228, 250, ["Entitlement Agent", "(bought vs. contracted", "tier, seats & modules)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["planview", "foundry"], font_size=12.3, layer_idx=2)
+    d.add_box(316, 306, 228, 250, ["Usage Analyst Agent", "(logins, active users,", "board & project activity)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["search", "model"], font_size=12.3, layer_idx=2)
+    d.add_box(564, 306, 228, 250, ["Product Fit Agent", "(shelfware, wrong tier,", "workaround patterns)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["planview", "mcp"], font_size=12.3, layer_idx=2)
+
+    d.add_container(828, 266, 380, 340, title="Partner Audit Coordinator",
+                    fill="#FFFFFF", stroke="#3FA776", dashed=False, title_color="#166534", layer_idx=2)
+    d.add_box(848, 306, 340, 110, ["Audit Coordinator Agent", "(fan-out per customer tenant,", "merges evidence)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp", "foundry"], font_size=12.3, layer_idx=2)
+    d.add_box(848, 436, 340, 110, ["Tenant Isolation Scheduler", "(one isolated run per customer)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["shield"], font_size=12.3, layer_idx=2)
+
+    d.add_container(1228, 266, 380, 340, title="Governance, Consent & FinOps",
+                    fill="#FFFFFF", stroke="#F2C265", dashed=False, title_color="#92400E", layer_idx=2)
+    d.add_box(1248, 306, 340, 66, ["Customer Consent Gate", "(delegated read-only access only)"],
+              fill=AMBER_FILL, stroke=AMBER_STROKE, icons=["keyvault"], font_size=12.2, layer_idx=2)
+    d.add_box(1248, 384, 340, 66, ["Read-Only Scope Guard", "(no writes to customer tenants)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"], font_size=12.2, layer_idx=2)
+    d.add_box(1248, 462, 340, 66, ["Tenant Isolation & PII Redaction", "(no cross-customer data mixing)"],
+              fill=BLUE_FILL, stroke=BLUE_STROKE, icons=["shield"], font_size=12.2, layer_idx=2)
+    d.add_box(1248, 540, 340, 66, ["Cost Tracker (FinOps)", "(tokens, AAUs & Azure spend)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["azure"], font_size=12.2, layer_idx=2)
+
+    d.add_edge([(1018, 416), (1018, 436)], color=ARROW)
+    d.add_edge([(848, 361), (808, 361)], color=ARROW)
+    d.add_edge([(1228, 361), (1208, 361)], color=ARROW)
+    d.add_edge([(1018, 184), (1018, 266)], color=ARROW)
+
+    # ==================== LAYER 3: MCP SERVER LAYER ====================
+    d.add_layer_band(24, 646, 1612, 120, "LAYER 3", "MCP Servers",
+                     fill="#F0FDF4", stroke="#86EFAC", tag_fill="#059669", title_color="#065F46")
+    d.add_box(62, 684, 240, 72, ["Entitlements MCP", "Server (partner data)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.3, layer_idx=3)
+    d.add_box(520, 684, 350, 72, ["Tenant Admin API MCP", "(Portfolios, AdaptiveWork, AgilePlace, Anvi opt.)"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp", "planview"], font_size=12.3, layer_idx=3)
+    d.add_box(900, 684, 250, 72, ["Report & Approval", "MCP Server"],
+              fill=GREEN_FILL, stroke=GREEN_STROKE, icons=["mcp"], font_size=12.3, layer_idx=3)
+
+    d.add_edge([(250, 556), (250, 684)], color=ARROW)
+    d.add_edge([(530, 556), (530, 684)], color=ARROW)
+    d.add_edge([(700, 556), (700, 684)], color=ARROW)
+    d.add_edge([(1018, 546), (1018, 684)], color=ARROW)
+
+    # ==================== LAYER 4: DATA SOURCES, TENANTS & OUTPUTS ====================
+    d.add_layer_band(24, 780, 1612, 260, "LAYER 4", "Data Sources, Tenants & Outputs",
+                     fill="#F1F5F9", stroke="#94A3B8", tag_fill="#334155", title_color="#0F172A")
+
+    d.add_container(48, 820, 470, 200, title="Commercial Entitlements (Partner Data)",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(68, 862, 216, 130, ["Partner CRM & Renewals", "(contracts, seats, tiers)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["azure"], font_size=12.0, layer_idx=4)
+    d.add_box(302, 862, 200, 130, ["Planview Partner Portal", "(purchase export)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=12.0, layer_idx=4)
+
+    d.add_container(540, 820, 540, 200, title="Customer Tenants (read-only admin APIs)",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(558, 862, 164, 130, ["Portfolios SOAP", "UserService", "(RoleKey & licences)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=11.6, layer_idx=4)
+    d.add_box(732, 862, 164, 130, ["AdaptiveWork &", "AgilePlace REST", "(users, boards)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=11.6, layer_idx=4)
+    d.add_box(906, 862, 164, 130, ["Anvi AI Units", "(if purchased,", "via Anvi MCP)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["foundry"], font_size=11.6, layer_idx=4)
+
+    d.add_container(1100, 820, 512, 200, title="Customer Optimization & Upsell Report",
+                    fill=GREY_FILL, stroke=GREY_STROKE, radius=8, title_color="#334155", layer_idx=4)
+    d.add_box(1116, 862, 150, 130, ["Over-Licensed", "Users", "(full seats, 90+ days", "idle or read-only)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["approval"], font_size=11.4, layer_idx=4)
+    d.add_box(1281, 862, 150, 130, ["Unused Products", "(shelfware with", "near-zero activity)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=11.4, layer_idx=4)
+    d.add_box(1446, 862, 150, 130, ["Wrong Product Fit", "(upgrade to Portfolios", "or AdaptiveWork)"],
+              fill=GREY_CARD_FILL, stroke=GREY_CARD_STROKE, icons=["planview"], font_size=11.4, layer_idx=4)
+
+    d.add_edge([(250, 756), (250, 772), (400, 772), (400, 820)], color=ARROW)
+    d.add_edge([(850, 756), (850, 820)], color=ARROW)
+    d.add_edge([(1018, 756), (1018, 772), (1520, 772), (1520, 820)], color=ARROW)
+
+    d.add_text(36, 1078,
+               "Boundary: Anvi AI works only inside each customer tenant. This partner agent sits outside Anvi and uses "
+               "customer-granted read-only APIs plus partner entitlement records.",
+               font_size=12.5, bold=True, color="#7C2D12", layer_idx=2)
+
+    d.save_and_render()
+
+
 if __name__ == "__main__":
     build_hld()
     build_lld()
     build_kb_pipeline()
     build_govern_publish_flow()
-    print("All 4 Draw.io diagrams with service logos and PNG renders completed successfully.")
+    build_partner_license_audit()
+    print("All 5 Draw.io diagrams with service logos and PNG renders completed successfully.")

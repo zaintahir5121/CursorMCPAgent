@@ -130,6 +130,7 @@
                 <button type="button" class="tab-btn @(SelectedDiagram == 2 ? "active" : "")" @onclick="() => SelectedDiagram = 2">2. Low-Level Design</button>
                 <button type="button" class="tab-btn @(SelectedDiagram == 3 ? "active" : "")" @onclick="() => SelectedDiagram = 3">3. KB Pipeline</button>
                 <button type="button" class="tab-btn @(SelectedDiagram == 4 ? "active" : "")" @onclick="() => SelectedDiagram = 4">4. Govern &amp; Tiers</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 5 ? "active" : "")" @onclick="() => SelectedDiagram = 5">5. Partner License Agent</button>
             </div>
 
             <div class="diagram-box">
@@ -158,6 +159,7 @@
         2 => "02-Low-Level-Design.png",
         3 => "03-Knowledge-Base-Pipeline.png",
         4 => "04-Govern-Validate-Approve-Publish-Flow.png",
+        5 => "05-Partner-License-Audit-Agent.png",
         _ => "01-High-Level-Architecture.png"
     };
 
@@ -166,6 +168,7 @@
         2 => "02-Low-Level-Design.drawio",
         3 => "03-Knowledge-Base-Pipeline.drawio",
         4 => "04-Govern-Validate-Approve-Publish-Flow.drawio",
+        5 => "05-Partner-License-Audit-Agent.drawio",
         _ => "01-High-Level-Architecture.drawio"
     };
 
