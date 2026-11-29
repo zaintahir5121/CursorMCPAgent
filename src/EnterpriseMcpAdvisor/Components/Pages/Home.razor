@@ -510,7 +510,8 @@
                 <button type="button" class="tab-btn @(SelectedDiagram == 2 ? "active" : "")" @onclick="() => SelectedDiagram = 2">2. Low-Level Design</button>
                 <button type="button" class="tab-btn @(SelectedDiagram == 3 ? "active" : "")" @onclick="() => SelectedDiagram = 3">3. KB Pipeline</button>
                 <button type="button" class="tab-btn @(SelectedDiagram == 4 ? "active" : "")" @onclick="() => SelectedDiagram = 4">4. Govern &amp; Tiers</button>
-                <button type="button" class="tab-btn @(SelectedDiagram == 5 ? "active" : "")" @onclick="() => SelectedDiagram = 5">5. Partner License Health Flow</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 5 ? "active" : "")" @onclick="() => SelectedDiagram = 5">5. Partner Multi-Tenant Audit</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 6 ? "active" : "")" @onclick="() => SelectedDiagram = 6">6. Partner OAuth + PKCE Flow</button>
             </div>
 
             <div class="diagram-box">
@@ -558,6 +559,7 @@
         3 => "03-Knowledge-Base-Pipeline.png",
         4 => "04-Govern-Validate-Approve-Publish-Flow.png",
         5 => "05-Partner-License-Audit-Agent.png",
+        6 => "06-Partner-OAuth-Health-Check-Flow.png",
         _ => "01-High-Level-Architecture.png"
     };
 
@@ -567,6 +569,7 @@
         3 => "03-Knowledge-Base-Pipeline.drawio",
         4 => "04-Govern-Validate-Approve-Publish-Flow.drawio",
         5 => "05-Partner-License-Audit-Agent.drawio",
+        6 => "06-Partner-OAuth-Health-Check-Flow.drawio",
         _ => "01-High-Level-Architecture.drawio"
     };
 
