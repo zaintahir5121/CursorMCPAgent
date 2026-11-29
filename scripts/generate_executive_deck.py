@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Generates a boardroom-ready, 10-slide widescreen Executive Presentation (.pptx) featuring:
+Generates a boardroom-ready, 11-slide widescreen Executive Presentation (.pptx) featuring:
 - Sleek consulting-grade visual hierarchy (16:9 widescreen 13.333" x 7.5")
 - Aspect-ratio-locked image placement (ZERO clipping or slide overflow!)
 - Embedded service logo strip on Cover Slide
-- New 4-Layer & Grouped High-Level Architecture diagram + all 3 supporting Draw.io diagrams
+- 4-Layer & Grouped High-Level Architecture diagram + supporting Draw.io diagrams + Partner License Health agent
 - Dedicated Live App Showcase slide with real screenshots of the 1-page .NET 8 Planview Advisor
   solving the "14 developers / $200K budget" sizing & product recommendation prompt
 - Native KPI cards, 3-Tier Planview Matrix, 12-Week Visual Roadmap, Team & Azure Run-Rate
@@ -42,7 +42,7 @@ SLATE = RGBColor(0x33, 0x41, 0x55)
 MUTED = RGBColor(0x64, 0x74, 0x8B)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
-TOTAL_SLIDES = 10
+TOTAL_SLIDES = 11
 
 
 def add_rect(slide, x, y, w, h, fill=None, line=None, line_pt=1.0, rounded=False):
@@ -414,8 +414,17 @@ def build_deck():
         add_rect(s9, x + 0.16, 5.88, 3.61, 0.76, fill=tint, line=accent, line_pt=1.0, rounded=True)
         add_textbox(s9, x + 0.28, 5.98, 3.38, 0.58, gate, size=10.2, bold=True, color=NAVY)
 
-    # ==================== SLIDE 10: TEAM, AZURE COST & NEXT STEPS ====================
-    s10 = style_content_slide(prs, "Investment & Decision", "Lean 2.25 FTE Pod, Azure Cloud Run-Rate & Next Steps", 10)
+    # ==================== SLIDE 10: PARTNER LICENSE HEALTH AGENT ====================
+    s10a = style_content_slide(prs, "Partner Opportunity", "Partner License Health & Upsell Agent — Planview Malaysia", 10)
+    add_fitted_picture(s10a, RENDERED_DIR / "05-Partner-License-Audit-Agent.png", 0.55, 1.10, 12.23, 5.20, frame=True)
+    add_bottom_pills(s10a, [
+        (PURPLE, "Why Not Anvi Alone?", "Anvi works inside one tenant on work data. It has no cross-customer view or license admin data."),
+        (BLUE, "Three Evidence Sources", "Partner entitlements + per-tenant read-only admin APIs + optional Anvi MCP for AI Unit customers."),
+        (TEAL, "Output: Upsell Report", "Over-licensed users, shelfware modules and wrong-fit tiers, flagged per customer on every run."),
+    ], y=6.40, h=0.62)
+
+    # ==================== SLIDE 11: TEAM, AZURE COST & NEXT STEPS ====================
+    s10 = style_content_slide(prs, "Investment & Decision", "Lean 2.25 FTE Pod, Azure Cloud Run-Rate & Next Steps", 11)
 
     # Left Column: Delivery Team
     add_textbox(s10, 0.55, 1.15, 5.9, 0.34, "Core Delivery Pod (2.25 FTE)", size=13.5, bold=True, color=NAVY)
@@ -465,7 +474,7 @@ def build_deck():
 
     out_path = DOCS_DIR / "Executive-Presentation-Enterprise-MCP-Advisor.pptx"
     prs.save(str(out_path))
-    print(f"Generated polished 10-slide Executive Presentation: {out_path}")
+    print(f"Generated polished 11-slide Executive Presentation: {out_path}")
 
 
 if __name__ == "__main__":
