@@ -1,0 +1,705 @@
+@page "/"
+@inject PlanviewChatService ChatService
+@inject PartnerLicenseAuditService PartnerAudit
+@inject IJSRuntime JS
+
+<div class="simple-shell">
+    <header class="simple-header">
+        <div class="simple-header-inner wide-header">
+            <div class="brand-group">
+                <span class="simple-brand">Planview Partner Portal</span>
+                <div class="mode-switch">
+                    <button type="button"
+                            class="mode-btn @(ActiveMode == "partner" ? "active" : "")"
+                            @onclick='() => ActiveMode = "partner"'>
+                        Partner Health Check
+                    </button>
+                    <button type="button"
+                            class="mode-btn @(ActiveMode == "advisor" ? "active" : "")"
+                            @onclick='() => ActiveMode = "advisor"'>
+                        Planview Advisor Chat
+                    </button>
+                </div>
+            </div>
+            <div class="simple-actions">
+                <button type="button" class="link-btn" @onclick="() => ShowDocsModal = true">Diagrams &amp; Proposal</button>
+                @if (ActiveMode == "advisor" && Messages.Count > 0)
+                {
+                    <button type="button" class="link-btn" @onclick="ResetChat">New chat</button>
+                }
+            </div>
+        </div>
+    </header>
+
+    @if (ActiveMode == "partner")
+    {
+        <main class="simple-main portal-main">
+            <div class="portal-container">
+                <div class="portal-hero">
+                    <div class="hero-top-row">
+                        <div>
+                            <div class="demo-pill">INTERACTIVE DEMO &bull; DUMMY CUSTOMER DATA &bull; MALAYSIA PLANVIEW PARTNER</div>
+                            <h1 class="portal-title">Planview Tenant License &amp; Product Health Check</h1>
+                            <p class="portal-sub">
+                                Connect a customer tenant via <strong>Planview ID (OAuth 2.0 + PKCE)</strong> using short-lived read-only scopes,
+                                run the <strong>Partner Audit Agent (MCP Orchestrator)</strong> across Admin APIs, optional Anvi MCP, and Partner Billing,
+                                and generate a <strong>Bought vs. Used Optimization Report</strong>.
+                            </p>
+                        </div>
+                        @if (ActiveReport is not null)
+                        {
+                            <div class="hero-action-col">
+                                <button type="button" class="secondary-btn" @onclick="ResetAudit">Switch Customer</button>
+                                <button type="button" class="primary-btn" @onclick="AskAdvisorAboutReportAsync">Ask Advisor AI</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="pipeline-stepper">
+                        <div class="step-item @(CurrentStep >= 1 ? "done" : "") @(CurrentStep == 1 ? "current" : "")">
+                            <span class="step-num">1</span>
+                            <div>
+                                <div class="step-title">OAuth 2.0 + PKCE</div>
+                                <div class="step-desc">Planview ID (Entra ID / Okta)</div>
+                            </div>
+                        </div>
+                        <div class="step-arrow">&rarr;</div>
+                        <div class="step-item @(CurrentStep >= 2 ? "done" : "") @(CurrentStep == 2 ? "current" : "")">
+                            <span class="step-num">2</span>
+                            <div>
+                                <div class="step-title">Scoped Read-Only Token</div>
+                                <div class="step-desc">Auto-expires (15 min)</div>
+                            </div>
+                        </div>
+                        <div class="step-arrow">&rarr;</div>
+                        <div class="step-item @(CurrentStep >= 3 ? "done" : "") @(CurrentStep == 3 ? "current" : "")">
+                            <span class="step-num">3</span>
+                            <div>
+                                <div class="step-title">MCP Orchestrator (3a/3b/3c)</div>
+                                <div class="step-desc">Admin REST &bull; Anvi &bull; Billing</div>
+                            </div>
+                        </div>
+                        <div class="step-arrow">&rarr;</div>
+                        <div class="step-item @(CurrentStep >= 4 ? "done" : "") @(CurrentStep == 4 ? "current" : "")">
+                            <span class="step-num">4</span>
+                            <div>
+                                <div class="step-title">Bought vs. Used Report</div>
+                                <div class="step-desc">Shelfware &bull; Seats &bull; Upsell</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (ActiveReport is null)
+                {
+                    <div class="tenant-section">
+                        <div class="section-head">
+                            <h2>Select a Demo Planview Customer Tenant</h2>
+                            <span class="muted-note">Simulated Malaysian partner accounts with realistic dummy license &amp; usage records</span>
+                        </div>
+
+                        <div class="tenant-grid">
+                            @foreach (var tenant in DemoTenants)
+                            {
+                                var isSelected = SelectedTenantId == tenant.TenantId;
+                                <button type="button"
+                                        class="tenant-card @(isSelected ? "selected" : "")"
+                                        @onclick="() => SelectTenant(tenant.TenantId)">
+                                    <div class="tenant-card-top">
+                                        <span class="tenant-name">@tenant.CustomerName</span>
+                                        <span class="sso-tag">@tenant.CorporateSsoProvider</span>
+                                    </div>
+                                    <div class="tenant-meta">@tenant.Industry &bull; @tenant.Region &bull; <code>@tenant.PlanviewDomain</code></div>
+                                    <div class="tenant-metrics">
+                                        <span><strong>$@tenant.AnnualContractValueUsd.ToString("N0")</strong>/yr ACV</span>
+                                        <span>Renewal: <strong>@tenant.DaysToRenewal d</strong></span>
+                                        <span class="anvi-tag @(tenant.AnviMcpEnabled ? "on" : "off")">
+                                            @(tenant.AnviMcpEnabled ? "Anvi MCP: Licensed" : "Anvi MCP: Not Licensed")
+                                        </span>
+                                    </div>
+                                    <div class="sku-chips">
+                                        @foreach (var prod in tenant.SubscribedProducts)
+                                        {
+                                            <span class="sku-chip">@prod.Replace("Planview ", "")</span>
+                                        }
+                                    </div>
+                                </button>
+                            }
+                        </div>
+
+                        <div class="launch-bar">
+                            <label class="anvi-toggle">
+                                <input type="checkbox" @bind="IncludeAnviMcp" />
+                                <span>Include <strong>3b. Planview Anvi MCP Server (Optional)</strong> for strategic vs. basic usage maturity</span>
+                            </label>
+
+                            <button type="button"
+                                    class="connect-cta-btn"
+                                    disabled="@IsRunningAudit"
+                                    @onclick="StartOAuthRedirect">
+                                @if (IsRunningAudit)
+                                {
+                                    <span>Running Partner Audit Agent...</span>
+                                }
+                                else
+                                {
+                                    <span>Connect Planview Tenant &amp; Run Health Check</span>
+                                }
+                            </button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="token-strip">
+                        <div class="token-strip-left">
+                            <span class="status-dot"></span>
+                            <strong>@ActiveReport.Tenant.CustomerName</strong>
+                            <span class="sep">|</span>
+                            <span>@ActiveReport.AuthSummary</span>
+                        </div>
+                        <span class="token-expiry">@ActiveReport.TokenExpiryNote</span>
+                    </div>
+
+                    <div class="kpi-grid">
+                        <div class="kpi-card kpi-blue">
+                            <div class="kpi-label">Annual Contract Value (3c)</div>
+                            <div class="kpi-value">$@ActiveReport.Tenant.AnnualContractValueUsd.ToString("N0")</div>
+                            <div class="kpi-sub">@ActiveReport.PartnerBillingData.TotalBoughtSeats bought seats &bull; Renews @ActiveReport.Tenant.RenewalDate</div>
+                        </div>
+                        <div class="kpi-card kpi-red">
+                            <div class="kpi-label">Recoverable License Waste</div>
+                            <div class="kpi-value">$@ActiveReport.TotalRecoverableWasteUsd.ToString("N0")<span class="kpi-unit">/yr</span></div>
+                            <div class="kpi-sub">@ActiveReport.ShelfwareModules.Count shelfware module(s) &bull; @ActiveReport.OverLicensedUsers.Count over-licensed group(s)</div>
+                        </div>
+                        <div class="kpi-card kpi-green">
+                            <div class="kpi-label">Qualified Upsell Signals</div>
+                            <div class="kpi-value">$@ActiveReport.TotalUpsellOpportunityUsd.ToString("N0")<span class="kpi-unit">/yr</span></div>
+                            <div class="kpi-sub">@ActiveReport.UpsellSignals.Count expansion &amp; tier-fit opportunities identified</div>
+                        </div>
+                        <div class="kpi-card kpi-amber">
+                            <div class="kpi-label">License Health Score</div>
+                            <div class="kpi-value">@ActiveReport.OverallLicenseHealthScore<span class="kpi-unit">/100</span></div>
+                            <div class="kpi-sub">@ActiveReport.AdminRestData.ActiveUsersLast90Days of @ActiveReport.AdminRestData.TotalProvisionedUsers users active (90d)</div>
+                        </div>
+                    </div>
+
+                    <div class="exec-banner">
+                        <div class="exec-banner-label">Step 4 &bull; Executive Summary (Bought vs. Used Comparison)</div>
+                        <p>@ActiveReport.ExecutiveSummary</p>
+                    </div>
+
+                    <div class="sources-grid">
+                        <div class="source-card">
+                            <div class="source-card-head head-blue">3a. Planview Admin &amp; Product REST APIs</div>
+                            <div class="source-card-stat">
+                                <strong>@ActiveReport.AdminRestData.ActiveUsersLast90Days</strong> active / <strong>@ActiveReport.AdminRestData.TotalProvisionedUsers</strong> provisioned users (90d)
+                            </div>
+                            <ul class="compact-list">
+                                @foreach (var item in ActiveReport.AdminRestData.AssignedRolesSummary)
+                                {
+                                    <li>@item</li>
+                                }
+                            </ul>
+                        </div>
+
+                        <div class="source-card">
+                            <div class="source-card-head head-purple">3b. Planview Anvi MCP Server (Optional)</div>
+                            <div class="source-card-stat">
+                                <strong>@ActiveReport.AnviMcpData.MaturityBand</strong>
+                            </div>
+                            <p class="source-card-p">@ActiveReport.AnviMcpData.PortfolioDepthSummary</p>
+                            <ul class="compact-list">
+                                @foreach (var obs in ActiveReport.AnviMcpData.Observations)
+                                {
+                                    <li>@obs</li>
+                                }
+                            </ul>
+                        </div>
+
+                        <div class="source-card">
+                            <div class="source-card-head head-teal">3c. Your Partner CRM / Billing</div>
+                            <div class="source-card-stat">
+                                <strong>$@ActiveReport.PartnerBillingData.AnnualContractValueUsd.ToString("N0")</strong> ACV &bull; Renewal in <strong>@ActiveReport.PartnerBillingData.DaysToRenewal days</strong>
+                            </div>
+                            <ul class="compact-list">
+                                @foreach (var sku in ActiveReport.PartnerBillingData.PurchasedSkus)
+                                {
+                                    <li><strong>@sku.ProductName</strong> (@sku.LicenseTier): @sku.BoughtSeats bought / @sku.ActiveSeats90d active &mdash; $@sku.AnnualSpendUsd.ToString("N0")</li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="report-panel">
+                        <div class="panel-header">
+                            <h3>Unused &ldquo;Shelfware&rdquo; Modules</h3>
+                            <span class="badge badge-red">Immediate Renewal Savings</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="audit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Module &amp; Tier</th>
+                                        <th>Bought</th>
+                                        <th>Active (90d)</th>
+                                        <th>Utilization</th>
+                                        <th>Wasted / Yr</th>
+                                        <th>Partner Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in ActiveReport.ShelfwareModules)
+                                    {
+                                        <tr>
+                                            <td><strong>@m.ProductName</strong><br /><span class="sub-cell">@m.LicenseTier</span></td>
+                                            <td>@m.BoughtSeats</td>
+                                            <td>@m.ActiveSeats90d</td>
+                                            <td>
+                                                <div class="util-wrap">
+                                                    <div class="util-bar"><div class="util-fill" style="width:@(m.UtilizationPercent)%"></div></div>
+                                                    <span>@m.UtilizationPercent%</span>
+                                                </div>
+                                            </td>
+                                            <td class="money-red">$@m.WastedAnnualSpendUsd.ToString("N0")</td>
+                                            <td>@m.Recommendation</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="report-panel">
+                        <div class="panel-header">
+                            <h3>Over-Licensed Users</h3>
+                            <span class="badge badge-amber">Right-Size Seat Tiers</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="audit-table">
+                                <thead>
+                                    <tr>
+                                        <th>User / Group</th>
+                                        <th>Department</th>
+                                        <th>Current License</th>
+                                        <th>90-Day Observed Activity</th>
+                                        <th>Recommended Tier</th>
+                                        <th>Est. Savings / Yr</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var u in ActiveReport.OverLicensedUsers)
+                                    {
+                                        <tr>
+                                            <td><strong>@u.UserName</strong></td>
+                                            <td>@u.Department</td>
+                                            <td>@u.CurrentLicense</td>
+                                            <td>@u.Observed90DayActivity</td>
+                                            <td><span class="tier-pill">@u.RecommendedLicense</span></td>
+                                            <td class="money-green">$@u.EstimatedAnnualSavingsUsd.ToString("N0")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="report-panel">
+                        <div class="panel-header">
+                            <h3>Upsell &amp; Product-Fit Signals</h3>
+                            <span class="badge badge-green">Partner Expansion Pipeline</span>
+                        </div>
+                        <div class="upsell-grid">
+                            @foreach (var sig in ActiveReport.UpsellSignals)
+                            {
+                                <div class="upsell-card">
+                                    <div class="upsell-top">
+                                        <span class="priority-tag">@sig.Priority Priority</span>
+                                        <span class="arr-tag">+$@sig.EstimatedArrUpliftUsd.ToString("N0") ARR</span>
+                                    </div>
+                                    <div class="upsell-title">@sig.SignalTitle</div>
+                                    <div class="upsell-meta">Evidence: @sig.EvidenceSource</div>
+                                    <p class="upsell-body">@sig.ObservedPattern</p>
+                                    <div class="upsell-rec">Recommended: <strong>@sig.RecommendedProduct</strong></div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="report-panel">
+                        <div class="panel-header">
+                            <h3>Partner Audit Agent (MCP Orchestrator) Execution Trace</h3>
+                            <span class="badge badge-slate">Report ID: @ActiveReport.ReportId</span>
+                        </div>
+                        <div class="trace-list">
+                            @foreach (var step in ActiveReport.ExecutionTrace)
+                            {
+                                <div class="trace-row">
+                                    <span class="trace-code">Step @step.StepCode</span>
+                                    <div class="trace-info">
+                                        <strong>@step.Title</strong>
+                                        <span>@step.Detail</span>
+                                    </div>
+                                    <span class="trace-ms">@step.DurationMs ms</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </main>
+    }
+    else
+    {
+        <main class="simple-main" id="chat-scroll-container">
+            <div class="simple-container">
+                @if (Messages.Count == 0)
+                {
+                    <div class="welcome-box">
+                        <h1 class="welcome-title">Ask anything about Planview</h1>
+                        <p class="welcome-sub">
+                            Ask about products, team sizing, budgets, estimates, or licensing.
+                        </p>
+
+                        <div class="example-list">
+                            @foreach (var example in ExampleQuestions)
+                            {
+                                <button type="button" class="example-chip" @onclick="() => SendPromptAsync(example)" disabled="@IsThinking">
+                                    @example
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="msg-feed">
+                        @foreach (var msg in Messages)
+                        {
+                            if (msg.Role == "user")
+                            {
+                                <div class="msg-row msg-user">
+                                    <div class="user-bubble">@msg.Text</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="msg-row msg-bot">
+                                    <div class="bot-card">
+                                        @if (!string.IsNullOrWhiteSpace(msg.Headline))
+                                        {
+                                            <div class="bot-title">@msg.Headline</div>
+                                        }
+
+                                        <p class="bot-text">@msg.Text</p>
+
+                                        @if (msg.KeyPoints.Count > 0)
+                                        {
+                                            <ul class="bot-list">
+                                                @foreach (var pt in msg.KeyPoints)
+                                                {
+                                                    <li>@pt</li>
+                                                }
+                                            </ul>
+                                        }
+
+                                        @if (msg.Citations.Count > 0)
+                                        {
+                                            <div class="source-row">
+                                                <span class="source-label">Sources:</span>
+                                                @foreach (var cite in msg.Citations.Take(3))
+                                                {
+                                                    <a class="source-link" href="@cite.SourceUrl" target="_blank" rel="noopener">@cite.Title</a>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+
+                        @if (IsThinking)
+                        {
+                            <div class="msg-row msg-bot">
+                                <div class="bot-card thinking">Thinking...</div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </main>
+
+        <footer class="input-bar">
+            <form class="input-form" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
+                <input class="chat-input"
+                       type="text"
+                       @bind="UserInput"
+                       @bind:event="oninput"
+                       placeholder="Ask e.g. I have 14 developers and a budget of $200k, which Planview product should I use?"
+                       disabled="@IsThinking" />
+                <button type="submit" class="send-btn" disabled="@(IsThinking || string.IsNullOrWhiteSpace(UserInput))">
+                    Send
+                </button>
+            </form>
+        </footer>
+    }
+</div>
+
+@if (PendingOAuthSession is not null)
+{
+    <div class="modal-backdrop" @onclick="CancelOAuth"></div>
+    <div class="oauth-modal">
+        <div class="modal-head">
+            <span class="modal-title">Step 1 &rarr; Planview ID (Corporate SSO: @PendingOAuthSession.CorporateSsoProvider)</span>
+            <button type="button" class="close-btn" @onclick="CancelOAuth">&times;</button>
+        </div>
+        <div class="oauth-body">
+            <div class="oauth-badge-row">
+                <span class="oauth-pill">OAuth 2.0 + PKCE (@PendingOAuthSession.PkceMethod)</span>
+                <span class="oauth-pill pill-green">Read-Only Consent</span>
+                <span class="oauth-pill pill-amber">Token Auto-Expires: @PendingOAuthSession.TokenTtlMinutes min</span>
+            </div>
+
+            <div class="oauth-info-box">
+                <div><strong>Customer Tenant:</strong> @PendingOAuthSession.CustomerName (<code>@PendingOAuthSession.PlanviewDomain</code>)</div>
+                <div><strong>Signed-In Customer Admin:</strong> @PendingOAuthSession.CustomerAdminEmail</div>
+                <div><strong>PKCE Code Challenge:</strong> <code>@PendingOAuthSession.PkceCodeChallenge</code> &nbsp;|&nbsp; <strong>State:</strong> <code>@PendingOAuthSession.State</code></div>
+            </div>
+
+            <div class="scope-box">
+                <div class="scope-title">Partner Audit Agent is requesting temporary read-only access to:</div>
+                <ul class="scope-list">
+                    @foreach (var scope in PendingOAuthSession.RequestedReadOnlyScopes)
+                    {
+                        <li><code>@scope</code> &mdash; @DescribeScope(scope)</li>
+                    }
+                </ul>
+                <div class="scope-guard-note">
+                    Zero write permissions requested. Partner never sees or stores the Customer Admin password.
+                </div>
+            </div>
+
+            <div class="oauth-actions">
+                <button type="button" class="secondary-btn" @onclick="CancelOAuth">Cancel</button>
+                <button type="button" class="connect-cta-btn" @onclick="ApproveOAuthAndRunAsync">
+                    Approve Read-Only Scopes &amp; Issue Scoped Token
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (ShowDocsModal)
+{
+    <div class="modal-backdrop" @onclick="() => ShowDocsModal = false"></div>
+    <div class="docs-modal">
+        <div class="modal-head">
+            <span class="modal-title">Architecture Diagrams &amp; Proposal</span>
+            <button type="button" class="close-btn" @onclick="() => ShowDocsModal = false">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="download-row">
+                <a class="dl-link dl-primary" href="/api/downloads/docs/Solution-Proposal-Enterprise-MCP-Agentic-Advisor.docx" target="_blank">Word Proposal (.docx)</a>
+                <a class="dl-link" href="/api/downloads/docs/Executive-Presentation-Enterprise-MCP-Advisor.pptx" target="_blank">Presentation (.pptx)</a>
+                <a class="dl-link" href="/api/downloads/diagrams/@ActiveDiagramDrawio" target="_blank">Editable .drawio</a>
+            </div>
+
+            <div class="tab-row">
+                <button type="button" class="tab-btn @(SelectedDiagram == 1 ? "active" : "")" @onclick="() => SelectedDiagram = 1">1. High-Level Architecture</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 2 ? "active" : "")" @onclick="() => SelectedDiagram = 2">2. Low-Level Design</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 3 ? "active" : "")" @onclick="() => SelectedDiagram = 3">3. KB Pipeline</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 4 ? "active" : "")" @onclick="() => SelectedDiagram = 4">4. Govern &amp; Tiers</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 5 ? "active" : "")" @onclick="() => SelectedDiagram = 5">5. Partner Multi-Tenant Audit</button>
+                <button type="button" class="tab-btn @(SelectedDiagram == 6 ? "active" : "")" @onclick="() => SelectedDiagram = 6">6. Partner OAuth + PKCE Flow</button>
+            </div>
+
+            <div class="diagram-box">
+                <img src="/diagrams/@ActiveDiagramPng" alt="Architecture Diagram" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly List<string> ExampleQuestions = new()
+    {
+        "I have 14 developers, need an estimate, and have a budget of $200k — which Planview product should we use?",
+        "Compare Planview Tier 1 Basic, Tier 2 Advanced, and Tier 3 Enterprise",
+        "What is the difference between AgilePlace, AdaptiveWork, and Planview Portfolios?"
+    };
+
+    private string ActiveMode { get; set; } = "partner";
+    private IReadOnlyList<PartnerCustomerTenant> DemoTenants { get; set; } = Array.Empty<PartnerCustomerTenant>();
+    private string SelectedTenantId { get; set; } = "my-fin-01";
+    private bool IncludeAnviMcp { get; set; } = true;
+    private bool IsRunningAudit { get; set; }
+    private int CurrentStep { get; set; } = 0;
+    private OAuthPkceSession? PendingOAuthSession { get; set; }
+    private PartnerHealthCheckReport? ActiveReport { get; set; }
+
+    private List<ChatMessageItem> Messages { get; set; } = new();
+    private string UserInput { get; set; } = string.Empty;
+    private bool IsThinking { get; set; }
+    private bool ShowDocsModal { get; set; }
+    private int SelectedDiagram { get; set; } = 1;
+
+    protected override void OnInitialized()
+    {
+        DemoTenants = PartnerAudit.ListTenants();
+        if (DemoTenants.Count > 0)
+        {
+            SelectedTenantId = DemoTenants[0].TenantId;
+        }
+    }
+
+    private string ActiveDiagramPng => SelectedDiagram switch
+    {
+        2 => "02-Low-Level-Design.png",
+        3 => "03-Knowledge-Base-Pipeline.png",
+        4 => "04-Govern-Validate-Approve-Publish-Flow.png",
+        5 => "05-Partner-License-Audit-Agent.png",
+        6 => "06-Partner-OAuth-Health-Check-Flow.png",
+        _ => "01-High-Level-Architecture.png"
+    };
+
+    private string ActiveDiagramDrawio => SelectedDiagram switch
+    {
+        2 => "02-Low-Level-Design.drawio",
+        3 => "03-Knowledge-Base-Pipeline.drawio",
+        4 => "04-Govern-Validate-Approve-Publish-Flow.drawio",
+        5 => "05-Partner-License-Audit-Agent.drawio",
+        6 => "06-Partner-OAuth-Health-Check-Flow.drawio",
+        _ => "01-High-Level-Architecture.drawio"
+    };
+
+    private void SelectTenant(string tenantId)
+    {
+        SelectedTenantId = tenantId;
+        ActiveReport = null;
+        CurrentStep = 0;
+    }
+
+    private void StartOAuthRedirect()
+    {
+        PendingOAuthSession = PartnerAudit.InitiateOAuthPkce(SelectedTenantId, IncludeAnviMcp);
+        CurrentStep = 1;
+    }
+
+    private void CancelOAuth()
+    {
+        PendingOAuthSession = null;
+        if (ActiveReport is null) CurrentStep = 0;
+    }
+
+    private async Task ApproveOAuthAndRunAsync()
+    {
+        if (PendingOAuthSession is null) return;
+
+        var session = PartnerAudit.ApproveOAuthAndIssueToken(PendingOAuthSession.SessionId, IncludeAnviMcp);
+        PendingOAuthSession = null;
+        IsRunningAudit = true;
+        CurrentStep = 2;
+        StateHasChanged();
+
+        await Task.Delay(260);
+        CurrentStep = 3;
+        StateHasChanged();
+
+        await Task.Delay(320);
+        ActiveReport = PartnerAudit.RunHealthCheck(session.TenantId, IncludeAnviMcp, session.ScopedAccessTokenPreview);
+        CurrentStep = 4;
+        IsRunningAudit = false;
+        StateHasChanged();
+    }
+
+    private void ResetAudit()
+    {
+        ActiveReport = null;
+        PendingOAuthSession = null;
+        CurrentStep = 0;
+    }
+
+    private async Task AskAdvisorAboutReportAsync()
+    {
+        if (ActiveReport is null) return;
+        var prompt =
+            $"For {ActiveReport.Tenant.CustomerName} ({ActiveReport.PartnerBillingData.TotalBoughtSeats} seats, " +
+            $"${ActiveReport.Tenant.AnnualContractValueUsd:N0} annual spend, ${ActiveReport.TotalRecoverableWasteUsd:N0} recoverable shelfware), " +
+            $"which Planview tier and product mix fits best?";
+        ActiveMode = "advisor";
+        StateHasChanged();
+        await SendPromptAsync(prompt);
+    }
+
+    private static string DescribeScope(string scope) => scope switch
+    {
+        "openid" => "Standard OIDC identity verification via corporate SSO",
+        "profile" => "Customer Admin display name & tenant identifier",
+        "planview.admin.users:read" => "Read active logins & user seat assignments (3a)",
+        "planview.admin.roles:read" => "Read FLEX / license roles to detect over-licensed seats (3a)",
+        "planview.product.usage:read" => "Read module records & 90-day activity summaries (3a)",
+        "planview.anvi.mcp:read" => "Optional Anvi MCP check for strategic vs. basic usage maturity (3b)",
+        _ => "Read-only diagnostic metadata"
+    };
+
+    private async Task HandleSubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UserInput) || IsThinking) return;
+        var q = UserInput.Trim();
+        UserInput = string.Empty;
+        await SendPromptAsync(q);
+    }
+
+    private async Task SendPromptAsync(string question)
+    {
+        if (string.IsNullOrWhiteSpace(question) || IsThinking) return;
+
+        Messages.Add(new ChatMessageItem
+        {
+            Role = "user",
+            Text = question
+        });
+
+        IsThinking = true;
+        StateHasChanged();
+        await ScrollToBottomAsync();
+
+        try
+        {
+            var result = await ChatService.AskAsync(question);
+            Messages.Add(new ChatMessageItem
+            {
+                Role = "assistant",
+                Headline = result.Headline,
+                Text = result.Answer,
+                KeyPoints = result.KeyPoints,
+                Citations = result.Citations
+            });
+        }
+        finally
+        {
+            IsThinking = false;
+            StateHasChanged();
+            await ScrollToBottomAsync();
+        }
+    }
+
+    private void ResetChat()
+    {
+        Messages.Clear();
+        UserInput = string.Empty;
+    }
+
+    private async Task ScrollToBottomAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("scrollChatToBottom");
+        }
+        catch
+        {
+            // Ignore prerender JS interop
+        }
+    }
+}

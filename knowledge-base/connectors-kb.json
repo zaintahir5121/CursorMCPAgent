@@ -1,0 +1,110 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "lastUpdated": "2026-11-29",
+    "description": "Multi-Connector Enterprise Knowledge Base extending the unified MCP Front-Door to Salesforce (Advisory + CRM Automation) and OutSystems (AI SDLC)."
+  },
+  "connectors": [
+    {
+      "connectorId": "planview",
+      "name": "Planview Connector",
+      "domain": "Strategic Portfolio, Resource & Financial Advisory + NV MSP Automation",
+      "protocol": "MCP Tool Bridge -> Planview Cloud REST/OData APIs & Admin SCIM",
+      "advisoryCapabilities": [
+        "Product mix & license tier recommendation (Tier 1 Basic / Tier 2 Advanced / Tier 3 Enterprise)",
+        "Discovery pricing estimator by role counts, FLEX packs, Hub flows, and Anvi AAUs",
+        "Customer Fit Scorecard evaluation (Capability, Attention, Focus, NV AI Agent)",
+        "Lifecycle gap mapping (Planning -> Execution -> Resources -> Outcome)"
+      ],
+      "agenticCapabilities": [
+        "Automated NV MSP tenant & user provisioning with RBAC role assignment",
+        "Live portfolio health, budget variance (redos), and global resource capacity lookup",
+        "Automated discovery quote & implementation blueprint generation"
+      ],
+      "mcpTools": [
+        "planview_search_kb",
+        "planview_recommend_solution",
+        "planview_provision_msp_user",
+        "planview_get_portfolio_snapshot"
+      ]
+    },
+    {
+      "connectorId": "salesforce",
+      "name": "Salesforce Connector",
+      "domain": "CRM Solution Advisory & Autonomous Sales/Service Automation",
+      "protocol": "MCP Federation -> Salesforce Hosted MCP Servers (GA) + REST/Flow/Apex APIs",
+      "advisoryCapabilities": [
+        "Salesforce Cloud & Edition sizing (Sales Cloud, Service Cloud, Data Cloud, Agentforce)",
+        "License optimization & Agentforce Flex Credit / consumption discovery",
+        "CRM workflow automation opportunity assessment & ROI sizing"
+      ],
+      "agenticCapabilities": [
+        "Automated Opportunity/Lead triage, enrichment, and stage progression via Salesforce Flows",
+        "Zero-touch Case resolution, SLA escalation, and customer quote generation",
+        "Cross-system sync: Create Planview AdaptiveWork/Portfolios project automatically when Salesforce Opportunity closes-won"
+      ],
+      "offerings": [
+        {
+          "tier": "Tier 1 — Basic",
+          "products": ["Sales Cloud Starter/Pro", "Service Cloud Pro"],
+          "focus": "Core CRM pipeline, case management, and guided advisory setup"
+        },
+        {
+          "tier": "Tier 2 — Advanced",
+          "products": ["Enterprise Edition", "Salesforce Flow Automation", "MuleSoft Starter"],
+          "focus": "Automated lead-to-cash workflows, custom Apex/Flow actions, ERP/Planview sync"
+        },
+        {
+          "tier": "Tier 3 — Enterprise",
+          "products": ["Unlimited / Agentforce 1 Edition", "Data Cloud", "Hosted MCP Servers"],
+          "focus": "Autonomous Agentforce + Atlas Reasoning Engine federated with Enterprise MCP Front-Door"
+        }
+      ],
+      "mcpTools": [
+        "salesforce_advise_architecture",
+        "salesforce_automate_opportunity_flow",
+        "salesforce_sync_deal_to_planview"
+      ],
+      "sourceUrl": "https://www.outsystems.com/ai/ai-agent-development-platforms"
+    },
+    {
+      "connectorId": "outsystems",
+      "name": "OutSystems Connector",
+      "domain": "AI-Driven Software Development Lifecycle (AI SDLC) & Enterprise App Governance",
+      "protocol": "Custom .NET 8 MCP Adapter -> OutSystems ODC / O11 REST APIs, Mentor & Agent Workbench",
+      "advisoryCapabilities": [
+        "OutSystems ODC vs O11 modernization & AI SDLC maturity assessment",
+        "Application Unit (AU) & Mentor / Agent Workbench licensing guidance",
+        "Enterprise Context Graph & Data Fabric integration blueprint"
+      ],
+      "agenticCapabilities": [
+        "AI SDLC Requirement-to-Spec generator (User Stories -> Entities, Screens, Server Actions, Test Cases)",
+        "Automated Architecture Guardrails & PII/Security compliance pre-flight checks",
+        "CI/CD Pipeline orchestration & release readiness gate triggered via MCP"
+      ],
+      "offerings": [
+        {
+          "tier": "Tier 1 — Basic",
+          "products": ["OutSystems ODC Foundation", "Mentor App Generator"],
+          "focus": "Rapid AI-assisted prototype & departmental web/mobile app generation"
+        },
+        {
+          "tier": "Tier 2 — Advanced",
+          "products": ["OutSystems ODC Standard", "Mentor in IDE", "Data Fabric Connectors"],
+          "focus": "End-to-end AI SDLC with automated unit testing, impact analysis, and enterprise data integration"
+        },
+        {
+          "tier": "Tier 3 — Enterprise",
+          "products": ["OutSystems Agentic Systems Platform", "Agent Workbench", "Enterprise Context Graph", "Agent Guardrails & Evaluations"],
+          "focus": "Multi-agent governed AI SDLC, full DevOps governance, and MCP/A2A enterprise federation"
+        }
+      ],
+      "mcpTools": [
+        "outsystems_advise_ai_sdlc",
+        "outsystems_generate_sdlc_blueprint",
+        "outsystems_run_guardrail_audit"
+      ],
+      "sourceUrl": "https://www.outsystems.com/ai/best-ai-development-platforms"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "name": "planview-enterprise-advisory-idx",
+  "description": "Azure AI Search (Foundry IQ) hybrid vector + semantic search index for Planview Public Listings, Licensing Tiers, Salesforce, and OutSystems AI SDLC Knowledge Base.",
+  "fields": [
+    {
+      "name": "chunkId",
+      "type": "Edm.String",
+      "key": true,
+      "filterable": true,
+      "searchable": false
+    },
+    {
+      "name": "connectorId",
+      "type": "Edm.String",
+      "filterable": true,
+      "facetable": true,
+      "searchable": false
+    },
+    {
+      "name": "productId",
+      "type": "Edm.String",
+      "filterable": true,
+      "facetable": true,
+      "searchable": false
+    },
+    {
+      "name": "productName",
+      "type": "Edm.String",
+      "searchable": true,
+      "filterable": true,
+      "sortable": true
+    },
+    {
+      "name": "category",
+      "type": "Edm.String",
+      "searchable": true,
+      "filterable": true,
+      "facetable": true
+    },
+    {
+      "name": "recommendedTiers",
+      "type": "Collection(Edm.Int32)",
+      "filterable": true,
+      "facetable": true
+    },
+    {
+      "name": "lifecycleStages",
+      "type": "Collection(Edm.String)",
+      "filterable": true,
+      "facetable": true
+    },
+    {
+      "name": "content",
+      "type": "Edm.String",
+      "searchable": true,
+      "analyzer": "en.microsoft"
+    },
+    {
+      "name": "licensingModel",
+      "type": "Edm.String",
+      "searchable": true
+    },
+    {
+      "name": "sourceUrl",
+      "type": "Edm.String",
+      "filterable": false,
+      "searchable": false
+    },
+    {
+      "name": "lastIndexedUtc",
+      "type": "Edm.DateTimeOffset",
+      "filterable": true,
+      "sortable": true
+    },
+    {
+      "name": "contentVector",
+      "type": "Collection(Edm.Single)",
+      "searchable": true,
+      "dimensions": 3072,
+      "vectorSearchProfile": "foundry-hnsw-profile"
+    }
+  ],
+  "vectorSearch": {
+    "algorithms": [
+      {
+        "name": "foundry-hnsw-algo",
+        "kind": "hnsw",
+        "hnswParameters": {
+          "metric": "cosine",
+          "m": 4,
+          "efConstruction": 400,
+          "efSearch": 500
+        }
+      }
+    ],
+    "vectorizers": [
+      {
+        "name": "azure-foundry-embedding-vectorizer",
+        "kind": "azureOpenAI",
+        "azureOpenAIParameters": {
+          "resourceUri": "https://<your-foundry-resource>.openai.azure.com",
+          "deploymentId": "text-embedding-3-large",
+          "modelName": "text-embedding-3-large"
+        }
+      }
+    ],
+    "profiles": [
+      {
+        "name": "foundry-hnsw-profile",
+        "algorithm": "foundry-hnsw-algo",
+        "vectorizer": "azure-foundry-embedding-vectorizer"
+      }
+    ]
+  },
+  "semantic": {
+    "defaultConfiguration": "planview-semantic-config",
+    "configurations": [
+      {
+        "name": "planview-semantic-config",
+        "prioritizedFields": {
+          "titleField": {
+            "fieldName": "productName"
+          },
+          "prioritizedContentFields": [
+            {
+              "fieldName": "content"
+            },
+            {
+              "fieldName": "licensingModel"
+            }
+          ],
+          "prioritizedKeywordsFields": [
+            {
+              "fieldName": "category"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
