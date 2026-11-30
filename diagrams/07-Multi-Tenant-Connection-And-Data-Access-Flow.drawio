@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-11-29T13:45:00.000Z" agent="EnterpriseMcpAdvisor" version="24.7.17" type="device">
+  <diagram id="07-Multi-Tenant-Connection-And-Data-Access-Flow" name="Partner Connection Flow — Connecting to Each Customer Planview Tenant &amp; Accessing Data">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1860" pageHeight="1480" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cell_66" value="&lt;b&gt;Partner Connection Flow — Connecting to Each Customer Planview Tenant &amp;amp; Accessing Data&lt;/b&gt;&lt;br/&gt;&lt;font style='font-size:12px;color:#CBD5E1'&gt;Per-tenant onboarding → admin SSO consent (PKCE, read-only) → short-lived token → read APIs → isolated normalization → bought-vs-used report → audit log&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#FFFFFF;fontSize=18;align=left;spacingLeft=20;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="24" y="16" width="1812" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_11" value="PARTNER-LEVEL PREREQUISITES (one-time, shared by every tenant) — items needed from the director" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#92400E;strokeColor=#FCD34D;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#FFFBEB;" vertex="1" parent="1">
+          <mxGeometry x="64" y="100" width="1756" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_17" value="TENANT ISOLATION BOUNDARY — Kuala Lumpur Digital Bank (my-fin-01) · tokens, data and cache never cross this line" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#1E40AF;strokeColor=#3B82F6;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#EFF6FF;" vertex="1" parent="1">
+          <mxGeometry x="64" y="320" width="1190" height="254" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_25" value="TENANT ISOLATION BOUNDARY — Selangor Telecom Engineering (my-telco-02) · tokens, data and cache never cross this line" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#5B21B6;strokeColor=#8B5CF6;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F5F3FF;" vertex="1" parent="1">
+          <mxGeometry x="64" y="594" width="1190" height="254" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_33" value="TENANT ISOLATION BOUNDARY — Penang Energy &amp;amp; Industrial PMO (my-energy-03) · tokens, data and cache never cross this line" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#166534;strokeColor=#22C55E;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F0FDF4;" vertex="1" parent="1">
+          <mxGeometry x="64" y="868" width="1190" height="254" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_41" value="PARTNER CONTROL PLANE — shared, tenant-tagged" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#64748B;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F8FAFC;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="320" width="520" height="802" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_51" value="AUDIT LOGGING — append-only, tenant-tagged, no tokens or customer PII stored (item 10 · assumption)" style="swimlane;startSize=34;rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#94A3B8;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;fontSize=13;swimlaneFillColor=#F1F5F9;" vertex="1" parent="1">
+          <mxGeometry x="64" y="1150" width="1756" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_12" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;ITEM 1 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Planview ID OAuth client&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Public client, PKCE S256, one per environment. Client secret needed? Unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="84" y="146" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_13" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;ITEMS 2 · 3 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Redirect URIs &amp;amp; read-only scopes&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Callback per env. users:read, roles:read, anvi.mcp:read (optional). Scope names are placeholders.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="434" y="146" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_14" value="&lt;div style='font-size:10px;font-weight:700;color:#B91C1C;text-transform:uppercase;margin-bottom:2px'&gt;ITEM 4 · UNKNOWN&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Environments &amp;amp; API base URLs&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Sandbox vs production endpoints not provided. Portal uses dummy data today.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="784" y="146" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_15" value="&lt;div style='font-size:10px;font-weight:700;color:#B91C1C;text-transform:uppercase;margin-bottom:2px'&gt;ITEM 8 · UNKNOWN&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Rate limits &amp;amp; API access terms&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Unknown. Assume partner-level quota, so audits run as scheduled per-tenant batches.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1134" y="146" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_16" value="&lt;div style='font-size:10px;font-weight:700;color:#B91C1C;text-transform:uppercase;margin-bottom:2px'&gt;ITEM 9 · UNKNOWN&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Partner agreement &amp;amp; contract&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Unknown. Needs delegated read access to customer tenants and a partner billing export.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1484" y="146" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_18" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;1 ONBOARD · ITEM 5 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Onboard &amp;amp; register tenant&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tenant ID: my-fin-01&lt;br/&gt;Domain: kldigitalbank.planview.com&lt;br/&gt;Customer admin contact + SSO: Microsoft Entra ID&lt;br/&gt;Tenant ID format and partner-issued customer ID are unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="84" y="370" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_19" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;2 CONSENT · ITEM 6 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Customer admin SSO consent&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Admin signs in via Microsoft Entra ID at Planview ID.&lt;br/&gt;PKCE S256: code_challenge + state.&lt;br/&gt;Approves read-only scopes only.&lt;br/&gt;Extra API enablement on customer side: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="384" y="370" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_20" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;3 TOKEN · ITEM 10 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Per-tenant token issue &amp;amp; storage&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Short-lived token (15 min), bound to my-fin-01 only.&lt;br/&gt;Held in memory, never persisted.&lt;br/&gt;No refresh token or secret stored.&lt;br/&gt;Dropped on expiry or revoke.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="684" y="370" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_21" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;4 READ APIS · ITEM 7 · PART STATED&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Partner agent reads tenant APIs&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Entitlements: purchased modules / SKUs.&lt;br/&gt;Roles: Full / Team / Viewer, FLEX (stated).&lt;br/&gt;Activity: 90-day logins, boards, records.&lt;br/&gt;Exact endpoints and fields: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="984" y="370" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_26" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;1 ONBOARD · ITEM 5 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Onboard &amp;amp; register tenant&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tenant ID: my-telco-02&lt;br/&gt;Domain: selangortelco.planview.com&lt;br/&gt;Customer admin contact + SSO: Okta Enterprise SSO&lt;br/&gt;Tenant ID format and partner-issued customer ID are unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="84" y="644" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_27" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;2 CONSENT · ITEM 6 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Customer admin SSO consent&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Admin signs in via Okta Enterprise SSO at Planview ID.&lt;br/&gt;PKCE S256: code_challenge + state.&lt;br/&gt;Approves read-only scopes only.&lt;br/&gt;Extra API enablement on customer side: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="384" y="644" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_28" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;3 TOKEN · ITEM 10 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Per-tenant token issue &amp;amp; storage&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Short-lived token (15 min), bound to my-telco-02 only.&lt;br/&gt;Held in memory, never persisted.&lt;br/&gt;No refresh token or secret stored.&lt;br/&gt;Dropped on expiry or revoke.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="684" y="644" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_29" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;4 READ APIS · ITEM 7 · PART STATED&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Partner agent reads tenant APIs&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Entitlements: purchased modules / SKUs.&lt;br/&gt;Roles: Full / Team / Viewer, FLEX (stated).&lt;br/&gt;Activity: 90-day logins, boards, records.&lt;br/&gt;Exact endpoints and fields: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="984" y="644" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_34" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;1 ONBOARD · ITEM 5 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Onboard &amp;amp; register tenant&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tenant ID: my-energy-03&lt;br/&gt;Domain: penangenergy.planview.com&lt;br/&gt;Customer admin contact + SSO: Microsoft Entra ID&lt;br/&gt;Tenant ID format and partner-issued customer ID are unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="84" y="918" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_35" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;2 CONSENT · ITEM 6 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Customer admin SSO consent&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Admin signs in via Microsoft Entra ID at Planview ID.&lt;br/&gt;PKCE S256: code_challenge + state.&lt;br/&gt;Approves read-only scopes only.&lt;br/&gt;Extra API enablement on customer side: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="384" y="918" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_36" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;3 TOKEN · ITEM 10 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Per-tenant token issue &amp;amp; storage&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Short-lived token (15 min), bound to my-energy-03 only.&lt;br/&gt;Held in memory, never persisted.&lt;br/&gt;No refresh token or secret stored.&lt;br/&gt;Dropped on expiry or revoke.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="684" y="918" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_37" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;4 READ APIS · ITEM 7 · PART STATED&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Partner agent reads tenant APIs&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Entitlements: purchased modules / SKUs.&lt;br/&gt;Roles: Full / Team / Viewer, FLEX (stated).&lt;br/&gt;Activity: 90-day logins, boards, records.&lt;br/&gt;Exact endpoints and fields: unknown.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="984" y="918" width="250" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_42" value="&lt;div style='font-size:10px;font-weight:700;color:#B45309;text-transform:uppercase;margin-bottom:2px'&gt;STEP 5 · ITEM 10 · ASSUMPTION&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;5 · Normalize per tenant&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Map entitlements, roles and activity into one schema.&lt;br/&gt;Tag every record with its tenant ID.&lt;br/&gt;No cross-tenant joins or shared cache.&lt;br/&gt;PII redaction before reporting (assumption).&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=78;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="370" width="480" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_67" value="" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;align=center;aspect=fixed;imageAspect=1;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iI0QxRkFFNSIvPjxyZWN0IHg9IjYiIHk9IjE0IiB3aWR0aD0iMTAiIGhlaWdodD0iMTIiIHJ4PSIzIiBmaWxsPSIjMDQ3ODU3Ii8+PHJlY3QgeD0iMjQiIHk9IjE0IiB3aWR0aD0iMTAiIGhlaWdodD0iMTIiIHJ4PSIzIiBmaWxsPSIjMDU5NjY5Ii8+PHBhdGggZD0iTTE2IDE3aDhNMTYgMjNoOCIgc3Ryb2tlPSIjMDQ3ODU3IiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMy41IiBmaWxsPSIjMTBCOTgxIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMS41Ii8+PC9zdmc+;" vertex="1" parent="1">
+          <mxGeometry x="1764" y="378" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_68" value="" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;align=center;aspect=fixed;imageAspect=1;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJmZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwRUE1RTkiLz48c3RvcCBvZmZzZXQ9IjU1JSIgc3RvcC1jb2xvcj0iIzYzNjZGMSIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzkzMzNFQSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcng9IjgiIGZpbGw9IiNFRUYyRkYiLz48cGF0aCBkPSJNMjAgNmwxMiA3djE0bC0xMiA3LTEyLTdWMTNsMTItN3oiIGZpbGw9InVybCgjZmcpIi8+PHBhdGggZD0iTTIwIDExbDMgNi41TDI5LjUgMjAgMjMgMjIuNSAyMCAyOWwtMy02LjVMMTAuNSAyMCAxNyAxNy41IDIwIDExeiIgZmlsbD0iI0ZGRkZGRiIvPjwvc3ZnPg==;" vertex="1" parent="1">
+          <mxGeometry x="1732" y="378" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_43" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;STEP 6 · ITEM 7 · PART STATED&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;6 · Compare bought vs. used&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Bought: seats, SKUs, ACV, renewal from partner CRM / billing (export access is an assumption).&lt;br/&gt;Used: 90-day tenant activity.&lt;br/&gt;Product and tier packaging: stated by director.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F172A;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=78;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="595" width="480" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_69" value="" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;align=center;aspect=fixed;imageAspect=1;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iI0ZGRURENSIvPjxyZWN0IHg9IjkiIHk9IjIxIiB3aWR0aD0iNS41IiBoZWlnaHQ9IjExIiByeD0iMS41IiBmaWxsPSIjRUE1ODBDIi8+PHJlY3QgeD0iMTcuMiIgeT0iMTUiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTciIHJ4PSIxLjUiIGZpbGw9IiNGOTczMTYiLz48cmVjdCB4PSIyNS41IiB5PSI5IiB3aWR0aD0iNS41IiBoZWlnaHQ9IjIzIiByeD0iMS41IiBmaWxsPSIjQzI0MTBDIi8+PGNpcmNsZSBjeD0iMTEuOCIgY3k9IjEzIiByPSIyLjYiIGZpbGw9IiMwRjE3MkEiLz48L3N2Zz4=;" vertex="1" parent="1">
+          <mxGeometry x="1764" y="603" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_70" value="" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;align=center;aspect=fixed;imageAspect=1;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iI0UwRjJGRSIvPjxwYXRoIGQ9Ik0xNy4yIDdMOCAzMWg3LjFsNC44LTEyLjVMMjMuNSAyN2gtNy44bC0yLjMgNGgxOC42TDIxLjkgN2gtNC43eiIgZmlsbD0iIzAwNzhENCIvPjxwYXRoIGQ9Ik0xNy4yIDdMOCAzMWg3LjFsNi42LTE3LjJMMTcuMiA3eiIgZmlsbD0iIzM4QkRGOCIvPjwvc3ZnPg==;" vertex="1" parent="1">
+          <mxGeometry x="1732" y="603" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_44" value="&lt;div style='font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;margin-bottom:2px'&gt;STEP 7 · OUTPUT&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;7 · Report output (one per tenant)&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Customer License &amp;amp; Product Optimization Report:&lt;br/&gt;• Unused shelfware modules to reclaim at renewal&lt;br/&gt;• Over-licensed users to downgrade (Full to Viewer)&lt;br/&gt;• Upsell signals (Portfolios, Hub, Anvi AAUs)&lt;br/&gt;Delivered to the partner, not shared across tenants.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=44;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="830" width="480" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_71" value="" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;align=center;aspect=fixed;imageAspect=1;image=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iI0ZFRjNDNyIvPjxjaXJjbGUgY3g9IjE3IiBjeT0iMTQiIHI9IjQuNSIgZmlsbD0iI0Q5NzcwNiIvPjxwYXRoIGQ9Ik05LjUgMjljMC00LjIgMy40LTcgNy41LTdzNy41IDIuOCA3LjUgNyIgZmlsbD0iI0Q5NzcwNiIvPjxjaXJjbGUgY3g9IjI5IiBjeT0iMjYiIHI9IjYiIGZpbGw9IiMwNTk2NjkiLz48cGF0aCBkPSJNMjYuNSAyNmwxLjcgMS44IDMuNS0zLjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=;" vertex="1" parent="1">
+          <mxGeometry x="1764" y="838" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_52" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;STEP 2&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Consent events&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Who approved, when, which scopes, which SSO provider.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="84" y="1194" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_53" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;STEP 3&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Token lifecycle events&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Issued, expired, revoked. Token value never logged.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="414" y="1194" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_54" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;STEP 4&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Tenant API call events&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Tenant ID, endpoint, scope, timestamp, result.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="744" y="1194" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_55" value="&lt;div style='font-size:10px;font-weight:700;color:#1D4ED8;text-transform:uppercase;margin-bottom:2px'&gt;STEPS 5 · 6&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Normalize &amp;amp; compare events&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Records processed per tenant, findings counted.&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1074" y="1194" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_56" value="&lt;div style='font-size:10px;font-weight:700;color:#B91C1C;text-transform:uppercase;margin-bottom:2px'&gt;ITEM 10 · UNKNOWN&lt;/div&gt;&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Append-only audit store&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Retention, residency and logging rules are unknown (ask director).&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="1194" width="320" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_65" value="&lt;div style='font-size:13px;font-weight:700;color:#0F172A'&gt;Legend&lt;/div&gt;&lt;div style='font-size:11px;color:#334155;margin-top:4px;line-height:1.3'&gt;Green badge = stated by director (tier packaging, NV MSP, Full / Team / Viewer and FLEX roles). Amber = our assumption, to confirm. Red = unknown, ask director. ITEM n = number in the director-requirements list (1 client, 2 redirect URIs, 3 scopes, 4 URLs, 5 tenant IDs, 6 consent, 7 products and data, 8 rate limits, 9 contract, 10 security).&lt;/div&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;spacingBottom=6;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="64" y="1352" width="1756" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_18" target="cell_19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_19" target="cell_20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_20" target="cell_21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_26" target="cell_27">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_27" target="cell_28">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_32" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_28" target="cell_29">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_34" target="cell_35">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_39" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_35" target="cell_36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_40" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_36" target="cell_37">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_45" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F172A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_42" target="cell_43">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_46" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F172A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_43" target="cell_44">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_47" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_21" target="cell_42">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1266" y="465.0" />
+              <mxPoint x="1266" y="465" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cell_48" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_29" target="cell_42">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1276" y="739.0" />
+              <mxPoint x="1276" y="465" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cell_49" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_37" target="cell_42">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1286" y="1013.0" />
+              <mxPoint x="1286" y="465" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cell_50" value="one-time setup applies to every tenant" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_11" target="cell_17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_57" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_52" target="cell_53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_58" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_53" target="cell_54">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_59" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_54" target="cell_55">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_60" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_55" target="cell_56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_61" value="report generated" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_44" target="cell_56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cell_62" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_17" target="cell_52">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="447.0" />
+              <mxPoint x="44" y="1256.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cell_63" value="audit events" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_25" target="cell_52">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="721.0" />
+              <mxPoint x="44" y="1256.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cell_64" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cell_33" target="cell_52">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="995.0" />
+              <mxPoint x="44" y="1256.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

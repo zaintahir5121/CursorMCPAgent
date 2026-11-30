@@ -1545,11 +1545,149 @@ def build_partner_oauth_health_check():
     d.save_and_render()
 
 
+def build_multi_tenant_connection_flow():
+    d = DiagramBuilder(
+        "07-Multi-Tenant-Connection-And-Data-Access-Flow",
+        "Partner Connection Flow — Connecting to Each Customer Planview Tenant & Accessing Data",
+        "Per-tenant onboarding → admin SSO consent (PKCE, read-only) → short-lived token → read APIs → isolated normalization → bought-vs-used report → audit log",
+        width=1860, height=1480,
+    )
+
+    GREEN, AMBER, RED, BLUE, PURPLE = "#047857", "#B45309", "#B91C1C", "#1D4ED8", "#6D28D9"
+    ARROW = "#3B82F6"
+
+    prereq = d.add_group(64, 100, 1756, 180,
+                         "PARTNER-LEVEL PREREQUISITES (one-time, shared by every tenant) — items needed from the director",
+                         fill="#FFFBEB", stroke="#FCD34D", header_fill="#92400E", icon="planview")
+    pw, ph, py = 320, 124, 146
+    d.add_node(84, py, pw, ph, "Planview ID OAuth client",
+               "Public client, PKCE S256, one per environment. Client secret needed? Unknown.",
+               fill="#FFFFFF", stroke="#D97706", badge="ITEM 1 · ASSUMPTION", badge_fill=AMBER)
+    d.add_node(434, py, pw, ph, "Redirect URIs & read-only scopes",
+               "Callback per env. users:read, roles:read, anvi.mcp:read (optional). Scope names are placeholders.",
+               fill="#FFFFFF", stroke="#D97706", badge="ITEMS 2 · 3 · ASSUMPTION", badge_fill=AMBER)
+    d.add_node(784, py, pw, ph, "Environments & API base URLs",
+               "Sandbox vs production endpoints not provided. Portal uses dummy data today.",
+               fill="#FEF2F2", stroke="#DC2626", badge="ITEM 4 · UNKNOWN", badge_fill=RED)
+    d.add_node(1134, py, pw, ph, "Rate limits & API access terms",
+               "Unknown. Assume partner-level quota, so audits run as scheduled per-tenant batches.",
+               fill="#FEF2F2", stroke="#DC2626", badge="ITEM 8 · UNKNOWN", badge_fill=RED)
+    d.add_node(1484, py, pw, ph, "Partner agreement & contract",
+               "Unknown. Needs delegated read access to customer tenants and a partner billing export.",
+               fill="#FEF2F2", stroke="#DC2626", badge="ITEM 9 · UNKNOWN", badge_fill=RED)
+
+    tenants = [
+        ("my-fin-01", "Kuala Lumpur Digital Bank", "kldigitalbank.planview.com", "Microsoft Entra ID",
+         "#EFF6FF", "#3B82F6", "#1E40AF", "#2563EB"),
+        ("my-telco-02", "Selangor Telecom Engineering", "selangortelco.planview.com", "Okta Enterprise SSO",
+         "#F5F3FF", "#8B5CF6", "#5B21B6", "#7C3AED"),
+        ("my-energy-03", "Penang Energy & Industrial PMO", "penangenergy.planview.com", "Microsoft Entra ID",
+         "#F0FDF4", "#22C55E", "#166534", "#16A34A"),
+    ]
+    row_y = [320, 594, 868]
+    gw, gh, nw, nh = 1190, 254, 250, 190
+    node_x = [84, 384, 684, 984]
+    tenant_groups, api_nodes = [], []
+
+    for i, (tid, name, domain, sso, gfill, gstroke, ghead, bus_col) in enumerate(tenants):
+        gy = row_y[i]
+        g = d.add_group(64, gy, gw, gh,
+                        f"TENANT ISOLATION BOUNDARY — {name} ({tid}) · tokens, data and cache never cross this line",
+                        fill=gfill, stroke=gstroke, header_fill=ghead, icon="shield")
+        tenant_groups.append(g)
+        ny = gy + 50
+        n1 = d.add_node(node_x[0], ny, nw, nh, "Onboard & register tenant",
+                        f"Tenant ID: {tid}\nDomain: {domain}\nCustomer admin contact + SSO: {sso}\nTenant ID format and partner-issued customer ID are unknown.",
+                        fill="#FFFFFF", stroke=gstroke, badge="1 ONBOARD · ITEM 5 · ASSUMPTION", badge_fill=AMBER)
+        n2 = d.add_node(node_x[1], ny, nw, nh, "Customer admin SSO consent",
+                        f"Admin signs in via {sso} at Planview ID.\nPKCE S256: code_challenge + state.\nApproves read-only scopes only.\nExtra API enablement on customer side: unknown.",
+                        fill="#FFFFFF", stroke=gstroke, badge="2 CONSENT · ITEM 6 · ASSUMPTION", badge_fill=AMBER)
+        n3 = d.add_node(node_x[2], ny, nw, nh, "Per-tenant token issue & storage",
+                        f"Short-lived token (15 min), bound to {tid} only.\nHeld in memory, never persisted.\nNo refresh token or secret stored.\nDropped on expiry or revoke.",
+                        fill="#FFFFFF", stroke=gstroke, badge="3 TOKEN · ITEM 10 · ASSUMPTION", badge_fill=AMBER)
+        n4 = d.add_node(node_x[3], ny, nw, nh, "Partner agent reads tenant APIs",
+                        "Entitlements: purchased modules / SKUs.\nRoles: Full / Team / Viewer, FLEX (stated).\nActivity: 90-day logins, boards, records.\nExact endpoints and fields: unknown.",
+                        fill="#FFFFFF", stroke=gstroke, badge="4 READ APIS · ITEM 7 · PART STATED", badge_fill=GREEN)
+        d.add_edge(n1, n2, "", color=bus_col)
+        d.add_edge(n2, n3, "", color=bus_col)
+        d.add_edge(n3, n4, "", color=bus_col)
+        api_nodes.append((n4, bus_col, ny + nh / 2, gy))
+
+    cp = d.add_group(1300, 320, 520, 802, "PARTNER CONTROL PLANE — shared, tenant-tagged",
+                     fill="#F8FAFC", stroke="#64748B", header_fill="#0F172A", icon="mcp")
+    norm = d.add_node(1320, 370, 480, 190, "5 · Normalize per tenant",
+                      "Map entitlements, roles and activity into one schema.\nTag every record with its tenant ID.\nNo cross-tenant joins or shared cache.\nPII redaction before reporting (assumption).",
+                      fill="#FFFFFF", stroke="#0F172A", badge="STEP 5 · ITEM 10 · ASSUMPTION", badge_fill=AMBER,
+                      icons=["mcp", "foundry"])
+    comp = d.add_node(1320, 595, 480, 200, "6 · Compare bought vs. used",
+                      "Bought: seats, SKUs, ACV, renewal from partner CRM / billing (export access is an assumption).\nUsed: 90-day tenant activity.\nProduct and tier packaging: stated by director.",
+                      fill="#FFFFFF", stroke="#0F172A", badge="STEP 6 · ITEM 7 · PART STATED", badge_fill=GREEN,
+                      icons=["planview", "azure"])
+    rep = d.add_node(1320, 830, 480, 250, "7 · Report output (one per tenant)",
+                     "Customer License & Product Optimization Report:\n• Unused shelfware modules to reclaim at renewal\n• Over-licensed users to downgrade (Full to Viewer)\n• Upsell signals (Portfolios, Hub, Anvi AAUs)\nDelivered to the partner, not shared across tenants.",
+                     fill="#ECFDF5", stroke="#059669", badge="STEP 7 · OUTPUT", badge_fill=GREEN,
+                     icons=["approval"])
+    d.add_edge(norm, comp, "", color="#0F172A", src_side="bottom", dst_side="top")
+    d.add_edge(comp, rep, "", color="#0F172A", src_side="bottom", dst_side="top")
+
+    bus_x = [1266, 1276, 1286]
+    for idx, (n4, col, midy, gy) in enumerate(api_nodes):
+        d.add_edge(n4, norm, "", color=col,
+                   waypoints=[(bus_x[idx], midy), (bus_x[idx], 465)])
+
+    d.add_edge(prereq, tenant_groups[0], "one-time setup applies to every tenant", color="#D97706",
+               src_side="bottom", dst_side="top", dashed=True)
+
+    audit = d.add_group(64, 1150, 1756, 186,
+                        "AUDIT LOGGING — append-only, tenant-tagged, no tokens or customer PII stored (item 10 · assumption)",
+                        fill="#F1F5F9", stroke="#94A3B8", header_fill="#334155", icon="governance")
+    aw, ah, ay = 300, 124, 1194
+    a1 = d.add_node(84, ay, aw, ah, "Consent events",
+                    "Who approved, when, which scopes, which SSO provider.",
+                    fill="#FFFFFF", stroke="#64748B", badge="STEP 2", badge_fill=BLUE)
+    a2 = d.add_node(414, ay, aw, ah, "Token lifecycle events",
+                    "Issued, expired, revoked. Token value never logged.",
+                    fill="#FFFFFF", stroke="#64748B", badge="STEP 3", badge_fill=BLUE)
+    a3 = d.add_node(744, ay, aw, ah, "Tenant API call events",
+                    "Tenant ID, endpoint, scope, timestamp, result.",
+                    fill="#FFFFFF", stroke="#64748B", badge="STEP 4", badge_fill=BLUE)
+    a4 = d.add_node(1074, ay, aw, ah, "Normalize & compare events",
+                    "Records processed per tenant, findings counted.",
+                    fill="#FFFFFF", stroke="#64748B", badge="STEPS 5 · 6", badge_fill=BLUE)
+    store = d.add_node(1400, ay, 320, ah, "Append-only audit store",
+                       "Retention, residency and logging rules are unknown (ask director).",
+                       fill="#FEF2F2", stroke="#DC2626", badge="ITEM 10 · UNKNOWN", badge_fill=RED)
+    d.add_edge(a1, a2, "", color="#64748B", dashed=True)
+    d.add_edge(a2, a3, "", color="#64748B", dashed=True)
+    d.add_edge(a3, a4, "", color="#64748B", dashed=True)
+    d.add_edge(a4, store, "", color="#64748B", dashed=True)
+    d.add_edge(rep, store, "report generated", color="#64748B", dashed=True,
+               src_side="bottom", dst_side="top")
+
+    for gid, gy in zip(tenant_groups, row_y):
+        d.add_edge(gid, a1, "audit events" if gy == row_y[1] else "", color="#64748B", dashed=True,
+                   src_side="left", dst_side="left",
+                   waypoints=[(44, gy + gh / 2), (44, ay + ah / 2)])
+
+    d.add_node(64, 1352, 1756, 100, "Legend",
+               "Green badge = stated by director (tier packaging, NV MSP, Full / Team / Viewer and FLEX roles). Amber = our assumption, to confirm. "
+               "Red = unknown, ask director. ITEM n = number in the director-requirements list (1 client, 2 redirect URIs, 3 scopes, 4 URLs, "
+               "5 tenant IDs, 6 consent, 7 products and data, 8 rate limits, 9 contract, 10 security).",
+               fill="#FFFFFF", stroke="#CBD5E1", badge="", badge_fill=BLUE)
+
+    d.save_and_render()
+
+
 if __name__ == "__main__":
+    import sys
+    if "--only-07" in sys.argv:
+        build_multi_tenant_connection_flow()
+        sys.exit(0)
     build_hld()
     build_lld()
     build_kb_pipeline()
     build_govern_publish_flow()
     build_partner_license_audit()
     build_partner_oauth_health_check()
-    print("All 6 Draw.io diagrams with service logos and PNG renders completed successfully.")
+    build_multi_tenant_connection_flow()
+    print("All 7 Draw.io diagrams with service logos and PNG renders completed successfully.")
