@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AGONEAdvisor Knowledge Admin</title>
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <div class="admin-wrap">
+    <div class="brand-row">
+      <h1>AGONEAdvisor · Knowledge Admin</h1>
+      <a class="admin-link" href="/">← Back to Advisor</a>
+    </div>
+    <p class="footnote">Update the production knowledge base: import catalogs, upsert products, upload documents, reload RAG index. Requires admin key.</p>
+
+    <div class="panel">
+      <h2>Admin key</h2>
+      <input id="adminKey" type="password" placeholder="X-AGONE-Admin-Key" />
+      <button class="btn primary" id="btnStats" type="button">Load stats</button>
+      <div class="stats" id="stats" style="margin-top:12px"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Import catalog JSON</h2>
+      <p class="footnote">Paste a KnowledgeCatalogDocument (`domain`, `products[]`). Check replace to overwrite that domain.</p>
+      <label><input id="replaceDomain" type="checkbox" /> Replace existing domain products</label>
+      <textarea id="catalogJson" placeholder='{"domain":"planview","products":[...]}'></textarea>
+      <button class="btn primary" id="btnImport" type="button">Import catalog</button>
+    </div>
+
+    <div class="panel">
+      <h2>Upload document for RAG</h2>
+      <select id="docDomain">
+        <option value="planview">planview</option>
+        <option value="salesforce">salesforce</option>
+      </select>
+      <input id="docFile" type="file" accept=".txt,.md,.json,.csv,.html" />
+      <button class="btn primary" id="btnDoc" type="button">Upload &amp; reindex</button>
+    </div>
+
+    <div class="panel">
+      <h2>Upsert single product</h2>
+      <textarea id="productJson" placeholder='{"id":"pv-custom","domain":"planview","name":"...","summary":"..."}'></textarea>
+      <button class="btn primary" id="btnUpsert" type="button">Upsert product</button>
+    </div>
+
+    <div class="panel">
+      <h2>Reload KB</h2>
+      <button class="btn ghost" id="btnReload" type="button">Force reload from disk</button>
+      <pre id="log" style="white-space:pre-wrap;color:var(--muted)"></pre>
+    </div>
+  </div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

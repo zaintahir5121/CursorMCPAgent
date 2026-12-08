@@ -1,0 +1,247 @@
+{
+  "domain": "planview",
+  "version": "1.0",
+  "updatedAt": "2026-03-08T00:00:00Z",
+  "products": [
+    {
+      "id": "pv-portfolios",
+      "domain": "planview",
+      "name": "Planview Portfolios",
+      "category": "Strategic Portfolio Management",
+      "summary": "Enterprise strategy-to-delivery portfolio management for investment prioritization, OKRs, capacity planning, and scenario modeling. Formerly Planview Enterprise One.",
+      "bestFor": ["Enterprise PMO", "Transformation offices", "Strategic investment boards", "Capacity and scenario planning"],
+      "notIdealFor": ["Small team-only collaboration with no portfolio governance"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "Planners and portfolio managers who create and prioritize work", "pricingUnit": "named user" },
+        { "name": "Viewer", "whenToUse": "Executives consuming dashboards and reports", "pricingUnit": "named user" },
+        { "name": "Time-capture User", "whenToUse": "Resources who primarily submit time against work", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Planview Hub", "Planview Viz"],
+      "tips": [
+        "License by role mix — full users cost more than viewers.",
+        "Hub is usually needed when Jira/ADO/ServiceNow feed the portfolio.",
+        "Exact pricing is quote-based; use this as packaging guidance."
+      ],
+      "keywords": ["spm", "portfolio", "okrs", "investment", "capacity", "scenario", "enterprise one", "strategy"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/portfolios/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 10
+    },
+    {
+      "id": "pv-adaptivework",
+      "domain": "planview",
+      "name": "Planview AdaptiveWork",
+      "category": "PPM / Work Management",
+      "summary": "Collaborative project and portfolio management for professional services and PPM-heavy delivery teams. Formerly Clarizen.",
+      "bestFor": ["Professional services", "Client delivery organizations", "Collaborative PPM"],
+      "notIdealFor": ["Pure enterprise SPM without project execution needs"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "Project/portfolio managers", "pricingUnit": "named user" },
+        { "name": "Team Member", "whenToUse": "Contributors updating tasks", "pricingUnit": "named user" },
+        { "name": "Viewer", "whenToUse": "Stakeholders needing visibility", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Planview Hub"],
+      "tips": [
+        "Most customers pick one core PPM product — avoid stacking AdaptiveWork and PPM Pro without a clear split.",
+        "Size seats by role, not headcount alone."
+      ],
+      "keywords": ["adaptivework", "clarizen", "ppm", "professional services", "projects"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/adaptivework/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 20
+    },
+    {
+      "id": "pv-ppm-pro",
+      "domain": "planview",
+      "name": "Planview PPM Pro",
+      "category": "PPM",
+      "summary": "PPM for IT PMOs and resource-centric delivery organizations. Formerly Innotas.",
+      "bestFor": ["IT PMO", "Resource capacity focused PPM", "Mid-market IT delivery"],
+      "notIdealFor": ["Enterprise strategy portfolio offices needing full SPM"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "PMO planners and resource managers", "pricingUnit": "named user" },
+        { "name": "Team Member", "whenToUse": "Delivery contributors", "pricingUnit": "named user" },
+        { "name": "Viewer", "whenToUse": "Leadership visibility", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Planview Hub"],
+      "tips": ["Choose PPM Pro when IT resource management is the primary pain, not enterprise SPM."],
+      "keywords": ["ppm pro", "innotas", "it pmo", "resources"],
+      "sourceUrls": ["https://www.planview.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 25
+    },
+    {
+      "id": "pv-projectadvantage",
+      "domain": "planview",
+      "name": "Planview ProjectAdvantage",
+      "category": "PPM",
+      "summary": "Project-centric PPM for teams needing strong project execution control. Formerly Sciforma.",
+      "bestFor": ["Project-centric PMOs", "Detailed project control and scheduling"],
+      "notIdealFor": ["Lightweight team collaboration only"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "Project managers and schedulers", "pricingUnit": "named user" },
+        { "name": "Contributor", "whenToUse": "Team members updating progress", "pricingUnit": "named user" }
+      ],
+      "addOns": [],
+      "tips": ["Evaluate against AdaptiveWork/PPM Pro based on delivery model, not brand alone."],
+      "keywords": ["projectadvantage", "sciforma", "scheduling", "project control"],
+      "sourceUrls": ["https://www.planview.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 30
+    },
+    {
+      "id": "pv-projectplace",
+      "domain": "planview",
+      "name": "Planview ProjectPlace",
+      "category": "Team Collaboration",
+      "summary": "Team collaboration and lightweight project planning with boards, documents, and conversations.",
+      "bestFor": ["Team collaboration", "Light project planning", "Hybrid PM and team delivery"],
+      "notIdealFor": ["Enterprise investment prioritization alone"],
+      "licensingModel": "named_user",
+      "rolesOrTiers": [
+        { "name": "Named User", "whenToUse": "Anyone who plans or collaborates in workspaces", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Planview Portfolios"],
+      "tips": ["Often paired upward into Portfolios when governance needs grow."],
+      "keywords": ["projectplace", "collaboration", "kanban boards", "team"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/projectplace/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 40
+    },
+    {
+      "id": "pv-agileplace",
+      "domain": "planview",
+      "name": "Planview AgilePlace",
+      "category": "Lean / Agile Delivery",
+      "summary": "Enterprise kanban and scaled agile delivery across teams-of-teams. Formerly LeanKit.",
+      "bestFor": ["Scaled agile", "Enterprise kanban", "Flow visualization across teams"],
+      "notIdealFor": ["Traditional waterfall-only PMO without lean practices"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "Board owners and active contributors", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Planview Viz", "Planview Hub"],
+      "tips": ["Pairs well with Viz for flow metrics across the agile toolchain."],
+      "keywords": ["agileplace", "leankit", "kanban", "scaled agile", "lean"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/agileplace/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 35
+    },
+    {
+      "id": "pv-hub",
+      "domain": "planview",
+      "name": "Planview Hub",
+      "category": "Integration",
+      "summary": "Near real-time integration across Jira, Azure DevOps, ServiceNow and other delivery tools. Formerly Tasktop Hub.",
+      "bestFor": ["Toolchain synchronization", "Jira/ADO/ServiceNow integration", "Value stream connectivity"],
+      "notIdealFor": ["Organizations with a single tool and no sync needs"],
+      "licensingModel": "flow_volume",
+      "rolesOrTiers": [
+        { "name": "Integration flows", "whenToUse": "Size by connected systems and synchronization volume", "pricingUnit": "flow" }
+      ],
+      "addOns": ["Planview Viz"],
+      "tips": [
+        "Licensed by integration flows / sync volume — size flows early with Sales.",
+        "Commonly adopted with Viz as the analytics layer."
+      ],
+      "keywords": ["hub", "tasktop", "jira", "azure devops", "servicenow", "integration", "sync"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/hub/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 15
+    },
+    {
+      "id": "pv-viz",
+      "domain": "planview",
+      "name": "Planview Viz",
+      "category": "Value Stream Analytics",
+      "summary": "Value stream analytics and flow metrics across fragmented software delivery toolchains. Formerly Tasktop Viz.",
+      "bestFor": ["Flow metrics", "Value stream management", "Delivery performance visibility"],
+      "notIdealFor": ["Teams without multi-tool delivery data"],
+      "licensingModel": "mixed",
+      "rolesOrTiers": [
+        { "name": "Users", "whenToUse": "Analysts and leaders consuming flow insights", "pricingUnit": "named user" },
+        { "name": "Data volume", "whenToUse": "Scale with connected toolchain data volume", "pricingUnit": "data volume" }
+      ],
+      "addOns": ["Planview Hub"],
+      "tips": ["Hub is typically the integration layer; Viz is the reporting/analytics layer."],
+      "keywords": ["viz", "tasktop viz", "flow metrics", "value stream", "vsm"],
+      "sourceUrls": ["https://www.planview.com/products-solutions/products/viz/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 18
+    },
+    {
+      "id": "pv-advisor",
+      "domain": "planview",
+      "name": "Planview Advisor",
+      "category": "Product Portfolio",
+      "summary": "Product portfolio investment decisions, uncertainty modeling, and R&D portfolio optimization.",
+      "bestFor": ["R&D portfolio", "Product investment decisions", "Uncertainty modeling"],
+      "notIdealFor": ["IT project execution tracking alone"],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        { "name": "Full User", "whenToUse": "Portfolio analysts and decision makers", "pricingUnit": "named user" }
+      ],
+      "addOns": [],
+      "tips": ["Position for product/R&D investment decisions, not delivery team collaboration."],
+      "keywords": ["advisor", "r&d", "product portfolio", "investment"],
+      "sourceUrls": ["https://www.planview.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 50
+    },
+    {
+      "id": "pv-release",
+      "domain": "planview",
+      "name": "Planview Release",
+      "category": "Release Management",
+      "summary": "Enterprise release management and deployment orchestration across DevOps pipelines. Formerly Plutora Release.",
+      "bestFor": ["Enterprise release orchestration", "Complex multi-team releases"],
+      "notIdealFor": ["Single-team continuous deploy with no release governance"],
+      "licensingModel": "mixed",
+      "rolesOrTiers": [
+        { "name": "Users", "whenToUse": "Release managers and coordinators", "pricingUnit": "named user" },
+        { "name": "Release volume", "whenToUse": "Scale with release/event volume", "pricingUnit": "release volume" }
+      ],
+      "addOns": ["Planview Verify"],
+      "tips": ["Often evaluated with Verify for test environment management."],
+      "keywords": ["release", "plutora", "deployment", "devops release"],
+      "sourceUrls": ["https://www.planview.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 55
+    },
+    {
+      "id": "pv-verify",
+      "domain": "planview",
+      "name": "Planview Verify",
+      "category": "Test Environment Management",
+      "summary": "Centralized test environment management for complex enterprise test footprints. Formerly Plutora Test.",
+      "bestFor": ["Test environment booking", "Complex QA landscapes"],
+      "notIdealFor": ["Simple single-environment teams"],
+      "licensingModel": "mixed",
+      "rolesOrTiers": [
+        { "name": "Users", "whenToUse": "QA and environment managers", "pricingUnit": "named user" },
+        { "name": "Environment volume", "whenToUse": "Scale with managed environments", "pricingUnit": "environment volume" }
+      ],
+      "addOns": ["Planview Release"],
+      "tips": ["Pair with Release when release and environment governance are both pain points."],
+      "keywords": ["verify", "plutora test", "test environments", "qa"],
+      "sourceUrls": ["https://www.planview.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 60
+    }
+  ]
+}

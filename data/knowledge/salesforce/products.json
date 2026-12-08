@@ -1,0 +1,240 @@
+{
+  "domain": "salesforce",
+  "version": "1.0",
+  "updatedAt": "2026-03-08T00:00:00Z",
+  "products": [
+    {
+      "id": "sf-sales-cloud",
+      "domain": "salesforce",
+      "name": "Sales Cloud",
+      "category": "CRM / Sales",
+      "summary": "Core Salesforce CRM for lead-to-cash sales processes, account management, forecasting, and pipeline visibility.",
+      "bestFor": ["Sales teams", "Pipeline management", "Forecasting", "Account and opportunity management"],
+      "notIdealFor": ["Field service-only use cases without sales CRM needs"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Sales Cloud User", "whenToUse": "AEs, AMs, and sales ops using CRM daily", "pricingUnit": "named user" },
+        { "name": "Edition choice", "whenToUse": "Align Starter/Pro/Enterprise/Unlimited-style editions to automation depth", "pricingUnit": "edition" }
+      ],
+      "addOns": ["Revenue Cloud / CPQ", "AppExchange CRM apps"],
+      "tips": [
+        "Edition should follow required automation and sharing features, not brand familiarity.",
+        "Confirm entitlement bundling with Sales."
+      ],
+      "keywords": ["sales cloud", "crm", "pipeline", "forecasting", "opportunities", "leads"],
+      "sourceUrls": ["https://www.salesforce.com/products/sales-cloud/overview/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 10
+    },
+    {
+      "id": "sf-service-cloud",
+      "domain": "salesforce",
+      "name": "Service Cloud",
+      "category": "Customer Service",
+      "summary": "Customer service platform for cases, omnichannel support, knowledge, and agent productivity.",
+      "bestFor": ["Contact centers", "Case management", "Omnichannel support"],
+      "notIdealFor": ["Pure outbound sales-only orgs"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Service Agent", "whenToUse": "Support agents handling cases", "pricingUnit": "named user" },
+        { "name": "Supervisor", "whenToUse": "Team leads monitoring queues and quality", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Field Service", "Knowledge"],
+      "tips": ["Validate channel mix (phone, chat, email) before edition selection."],
+      "keywords": ["service cloud", "cases", "support", "contact center", "omnichannel"],
+      "sourceUrls": ["https://www.salesforce.com/products/service-cloud/overview/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 15
+    },
+    {
+      "id": "sf-field-service",
+      "domain": "salesforce",
+      "name": "Salesforce Field Service",
+      "category": "Field Service",
+      "summary": "Field workforce scheduling, mobile work orders, and onsite service operations.",
+      "bestFor": ["Field technicians", "Work order scheduling", "Onsite service"],
+      "notIdealFor": ["Desk-only support with no field workforce"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Field Service Dispatcher", "whenToUse": "Schedulers optimizing routes and assignments", "pricingUnit": "named user" },
+        { "name": "Field Technician", "whenToUse": "Mobile workers completing work orders", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Service Cloud"],
+      "tips": ["Usually layered on Service Cloud; confirm mobile and scheduling entitlement."],
+      "keywords": ["field service", "work orders", "dispatch", "technicians", "mobile service"],
+      "sourceUrls": ["https://www.salesforce.com/products/field-service/overview/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 20
+    },
+    {
+      "id": "sf-revenue-cpq",
+      "domain": "salesforce",
+      "name": "Revenue Cloud / CPQ",
+      "category": "Configure Price Quote",
+      "summary": "Configure-price-quote and revenue processes for complex products, subscriptions, and guided selling.",
+      "bestFor": ["Complex quoting", "Subscription and bundle pricing", "Guided selling"],
+      "notIdealFor": ["Simple price-list quoting with no configuration rules"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "CPQ User", "whenToUse": "Users building complex quotes", "pricingUnit": "named user" },
+        { "name": "Sales User", "whenToUse": "Sellers who consume approved quotes", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Sales Cloud", "AppExchange CPQ extensions"],
+      "tips": [
+        "Separate CPQ-capable users from light CRM users when quoting is complex.",
+        "Validate AppExchange apps against security review standards."
+      ],
+      "keywords": ["cpq", "revenue cloud", "quoting", "configure price quote", "subscriptions", "bundles"],
+      "sourceUrls": ["https://www.salesforce.com/products/revenue/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 12
+    },
+    {
+      "id": "sf-marketing-cloud",
+      "domain": "salesforce",
+      "name": "Marketing Cloud",
+      "category": "Marketing",
+      "summary": "Cross-channel marketing automation, journeys, and customer engagement.",
+      "bestFor": ["Email and journey orchestration", "Campaign automation", "Customer engagement"],
+      "notIdealFor": ["Sales-only CRM without marketing automation needs"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Marketing User", "whenToUse": "Marketers building journeys and campaigns", "pricingUnit": "named user / edition" }
+      ],
+      "addOns": ["Sales Cloud", "Data Cloud"],
+      "tips": ["Confirm messaging volume and channel packs with Sales."],
+      "keywords": ["marketing cloud", "journeys", "email", "campaigns", "engagement"],
+      "sourceUrls": ["https://www.salesforce.com/products/marketing-cloud/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 30
+    },
+    {
+      "id": "sf-commerce-cloud",
+      "domain": "salesforce",
+      "name": "Commerce Cloud",
+      "category": "Commerce",
+      "summary": "B2C/B2B digital commerce experiences connected to Salesforce CRM data.",
+      "bestFor": ["Digital storefronts", "B2B commerce", "Unified customer commerce"],
+      "notIdealFor": ["Internal CRM-only deployments"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Commerce Merchandiser", "whenToUse": "Catalog and storefront managers", "pricingUnit": "named user / edition" }
+      ],
+      "addOns": ["Order Management", "Marketing Cloud"],
+      "tips": ["Commerce packaging is deal-specific — use Sales for commercial terms."],
+      "keywords": ["commerce cloud", "ecommerce", "b2b", "b2c", "storefront"],
+      "sourceUrls": ["https://www.salesforce.com/products/commerce-cloud/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 35
+    },
+    {
+      "id": "sf-experience-cloud",
+      "domain": "salesforce",
+      "name": "Experience Cloud",
+      "category": "Portals / Communities",
+      "summary": "Customer, partner, and employee portals/experiences on Salesforce.",
+      "bestFor": ["Partner portals", "Customer self-service communities", "External collaboration"],
+      "notIdealFor": ["Internal CRM screens only"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Login / Member based", "whenToUse": "External users accessing experiences", "pricingUnit": "login or member" }
+      ],
+      "addOns": ["Service Cloud", "Sales Cloud"],
+      "tips": ["Choose login-based vs member-based licensing from expected portal traffic patterns."],
+      "keywords": ["experience cloud", "communities", "portal", "partner portal", "self-service"],
+      "sourceUrls": ["https://www.salesforce.com/products/experience-cloud/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 40
+    },
+    {
+      "id": "sf-data-cloud",
+      "domain": "salesforce",
+      "name": "Data Cloud",
+      "category": "Customer Data Platform",
+      "summary": "Unified customer profiles and data activation across Salesforce clouds.",
+      "bestFor": ["Unified profiles", "Cross-cloud data activation", "Personalization data foundation"],
+      "notIdealFor": ["Single-object CRM with no data unification need"],
+      "licensingModel": "data_volume",
+      "rolesOrTiers": [
+        { "name": "Data volume / profiles", "whenToUse": "Size by profiles and data processed", "pricingUnit": "data volume" }
+      ],
+      "addOns": ["Marketing Cloud", "Sales Cloud"],
+      "tips": ["Commercial sizing is volume-sensitive — involve Sales early."],
+      "keywords": ["data cloud", "cdp", "profiles", "unification", "activation"],
+      "sourceUrls": ["https://www.salesforce.com/products/data/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 45
+    },
+    {
+      "id": "sf-tableau",
+      "domain": "salesforce",
+      "name": "Tableau",
+      "category": "Analytics",
+      "summary": "Analytics and visualization for business intelligence across Salesforce and external data.",
+      "bestFor": ["BI dashboards", "Self-service analytics", "Executive reporting"],
+      "notIdealFor": ["Simple list views with no analytical depth"],
+      "licensingModel": "named_user",
+      "rolesOrTiers": [
+        { "name": "Creator / Explorer / Viewer", "whenToUse": "Align role to authoring vs consuming needs", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Data Cloud"],
+      "tips": ["Map Creator vs Viewer seats carefully — over-licensing Creators is a common cost leak."],
+      "keywords": ["tableau", "analytics", "bi", "dashboards", "visualization"],
+      "sourceUrls": ["https://www.salesforce.com/products/tableau/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 50
+    },
+    {
+      "id": "sf-appexchange-catalog",
+      "domain": "salesforce",
+      "name": "AppExchange Complementary Apps",
+      "category": "Marketplace",
+      "summary": "Curated direction to extend Salesforce with AppExchange apps for CPQ, document generation, CTI, and industry needs instead of custom build where fit exists.",
+      "bestFor": ["Extending CRM without custom build", "Industry accelerators", "Document generation / e-sign / CTI"],
+      "notIdealFor": ["Core cloud replacement"],
+      "licensingModel": "sales_quoted",
+      "rolesOrTiers": [
+        { "name": "Per-app licensing", "whenToUse": "Each AppExchange listing has its own commercial model", "pricingUnit": "per app" }
+      ],
+      "addOns": ["Sales Cloud", "Service Cloud", "Revenue Cloud / CPQ"],
+      "tips": [
+        "Validate AppExchange security review and your integration standards.",
+        "Prefer listed apps for common extensions before custom development."
+      ],
+      "keywords": ["appexchange", "marketplace", "apps", "extensions", "isv", "package"],
+      "sourceUrls": ["https://appexchange.salesforce.com/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 25
+    },
+    {
+      "id": "sf-slack",
+      "domain": "salesforce",
+      "name": "Slack + Salesforce",
+      "category": "Collaboration",
+      "summary": "Collaboration layer connecting Salesforce records and workflows into Slack channels.",
+      "bestFor": ["Deal rooms", "Service swarming", "Cross-functional collaboration on CRM records"],
+      "notIdealFor": ["Orgs without collaboration tooling needs"],
+      "licensingModel": "edition",
+      "rolesOrTiers": [
+        { "name": "Slack seats", "whenToUse": "Users collaborating in channels tied to CRM", "pricingUnit": "named user" }
+      ],
+      "addOns": ["Sales Cloud", "Service Cloud"],
+      "tips": ["Clarify which CRM workflows should surface in Slack to avoid noise."],
+      "keywords": ["slack", "collaboration", "deal room", "swarming"],
+      "sourceUrls": ["https://www.salesforce.com/products/slack/"],
+      "lastVerified": "2026-03-08T00:00:00Z",
+      "isActive": true,
+      "priority": 55
+    }
+  ]
+}

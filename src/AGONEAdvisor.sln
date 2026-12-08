@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Advisor.Core", "Advisor.Core\Advisor.Core.csproj", "{4D314A86-FB40-45F8-8728-8A4253686145}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Advisor.Knowledge", "Advisor.Knowledge\Advisor.Knowledge.csproj", "{523AB498-513B-4C4D-9387-C44895D90FEB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Advisor.Web", "Advisor.Web\Advisor.Web.csproj", "{F048B9B0-A59F-4FB5-B58B-5D1D4B58F4C8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4D314A86-FB40-45F8-8728-8A4253686145}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4D314A86-FB40-45F8-8728-8A4253686145}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4D314A86-FB40-45F8-8728-8A4253686145}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4D314A86-FB40-45F8-8728-8A4253686145}.Release|Any CPU.Build.0 = Release|Any CPU
+		{523AB498-513B-4C4D-9387-C44895D90FEB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{523AB498-513B-4C4D-9387-C44895D90FEB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{523AB498-513B-4C4D-9387-C44895D90FEB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{523AB498-513B-4C4D-9387-C44895D90FEB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F048B9B0-A59F-4FB5-B58B-5D1D4B58F4C8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F048B9B0-A59F-4FB5-B58B-5D1D4B58F4C8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F048B9B0-A59F-4FB5-B58B-5D1D4B58F4C8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F048B9B0-A59F-4FB5-B58B-5D1D4B58F4C8}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
