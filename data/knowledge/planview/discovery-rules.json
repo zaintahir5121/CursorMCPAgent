@@ -1,0 +1,236 @@
+{
+  "domain": "planview",
+  "version": "2026-12-08",
+  "sourceGuides": [
+    "AdaptiveWork or Portfolios partner discovery guide",
+    "Aventra Planview Marketplace discovery content (8 Dec 2026)",
+    "Planview partner discovery and value-selling field guide"
+  ],
+  "principles": [
+    "Start with the customer's business challenge. Recommendations are a first-pass hypothesis for a specialist to validate.",
+    "AdaptiveWork is a hypothesis when the core problem is how work is managed and delivered.",
+    "Planview Portfolios is a hypothesis when the core problem is which enterprise investments to prioritise, fund, and align to strategy.",
+    "If both execution workflow and enterprise investment decisions are must-haves, keep both product lines in consideration and validate scope with a Planview solution consultant. Do not assume one product covers the other.",
+    "Do not select a product from a single phrase, user count, or organisation size.",
+    "Match one Aventra service to the confirmed gap. Do not recommend every service.",
+    "GAPPS means Gap, Accountability, Process, Priority, and Solution. RELATE, CLOSE, VALUE, and DROPS are framework names. Do not invent letter-by-letter expansions for those four.",
+    "Do not claim an outcome until process, data, adoption, and solution fit have been validated. Do not invent prices."
+  ],
+  "signalRules": [
+    {
+      "id": "adaptivework",
+      "hypothesis": "AdaptiveWork",
+      "primaryQuestion": "How should teams manage and deliver the work?",
+      "guidance": "The primary need is flexible workflows, intake, approvals, integrations, or coordinating execution and delivery across teams.",
+      "phrases": [
+        "adaptivework",
+        "adaptive work",
+        "clarizen",
+        "workflow",
+        "intake",
+        "approval",
+        "handoff",
+        "hand-off",
+        "delivery coordination",
+        "coordinate delivery",
+        "coordinate execution",
+        "configurable",
+        "how work",
+        "manage and deliver",
+        "work management",
+        "project delivery",
+        "execution workflow"
+      ]
+    },
+    {
+      "id": "portfolios",
+      "hypothesis": "Portfolios",
+      "primaryQuestion": "Which work should the enterprise prioritise and fund?",
+      "guidance": "The primary need is connecting strategy to investments, comparing funding or capacity scenarios, and governing a portfolio of work against outcomes.",
+      "phrases": [
+        "planview portfolios",
+        "enterprise one",
+        "investment",
+        "funding",
+        "prioritise",
+        "prioritize",
+        "prioritisation",
+        "prioritization",
+        "strategy",
+        "capacity scenario",
+        "scenario planning",
+        "trade-off",
+        "tradeoff",
+        "trade off",
+        "rebalanc",
+        "strategy-to-work",
+        "strategy to work",
+        "align to strategy",
+        "strategic alignment",
+        "which work",
+        "enterprise portfolio",
+        "benefits tracking",
+        "portfolio decision",
+        "funds",
+        "too many project",
+        "too many initiative",
+        "unclear priorit",
+        "portfolio governance"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "portfolio-governance",
+      "problem": "Too many projects; priorities keep changing",
+      "capability": "Portfolio governance, intake and prioritisation",
+      "products": ["Planview Portfolios"],
+      "phrases": ["too many project", "too many initiative", "priorities keep", "unclear priorit", "portfolio governance"]
+    },
+    {
+      "id": "resource-capacity",
+      "problem": "No enterprise resource view; teams compete for people",
+      "capability": "Resource management, capacity planning and scenario visibility",
+      "products": ["Planview Portfolios", "Planview AdaptiveWork"],
+      "phrases": ["resource view", "compete for", "capacity", "workload", "skills gap", "resource conflict", "same people"]
+    },
+    {
+      "id": "strategy-link",
+      "problem": "No clear link between strategy and funded work",
+      "capability": "Strategic portfolio management, investment prioritisation and value tracking",
+      "products": ["Planview Portfolios"],
+      "phrases": ["strategy", "funded work", "investment", "strategic alignment", "align to strategy"]
+    },
+    {
+      "id": "executive-reporting",
+      "problem": "Executives rely on manual or inconsistent status reports",
+      "capability": "Executive reporting, portfolio dashboards, KPI definitions and data quality",
+      "products": ["Planview Portfolios", "Planview AdaptiveWork"],
+      "phrases": ["status report", "executive report", "dashboard", "kpi", "spreadsheet"]
+    },
+    {
+      "id": "agile-flow",
+      "problem": "Teams cannot see bottlenecks or work in progress",
+      "capability": "Value stream management, Agile flow and dependency visibility",
+      "products": ["AgilePlace"],
+      "phrases": ["bottleneck", "work in progress", "wip", "agile flow", "kanban", "value stream"]
+    },
+    {
+      "id": "integration",
+      "problem": "Project data is spread across tools",
+      "capability": "Integration and data exchange, with clear data ownership",
+      "products": ["Planview Hub"],
+      "phrases": ["jira", "azure devops", "servicenow", "spread across", "integration", "disconnected tools", "sync"]
+    },
+    {
+      "id": "collaboration",
+      "problem": "Teams need to manage project work and collaboration",
+      "capability": "Team project collaboration",
+      "products": ["ProjectPlace"],
+      "phrases": ["team collaboration", "collaborate across", "projectplace"]
+    },
+    {
+      "id": "ppm-pro",
+      "problem": "Project and portfolio needs for a defined scope",
+      "capability": "Portfolio and project management for a defined scope",
+      "products": ["PPM Pro"],
+      "phrases": ["ppm pro", "innotas"]
+    }
+  ],
+  "services": [
+    {
+      "id": "ai",
+      "name": "AI for Portfolio Management",
+      "when": "The customer has an AI decision-support or automation use case. Define the task, data, and human approval points, and validate Planview capability before committing to automation.",
+      "phrases": ["artificial intelligence", "machine learning", "automation", "automate", "copilot", "ai"]
+    },
+    {
+      "id": "care",
+      "name": "PortfolioNow Care",
+      "when": "The environment is live and needs administration, user support, data quality, releases, or adoption help.",
+      "phrases": ["already live", "after go-live", "user support", "administration", "adoption help", "release coordination", "portfolionow care"]
+    },
+    {
+      "id": "launch",
+      "name": "PortfolioNow Launch",
+      "when": "Planview has been selected and needs implementation, configuration, migration, integration, or training.",
+      "phrases": ["implementation", "configuration", "migration", "training", "go-live", "we selected", "we bought", "rollout", "roll out"]
+    },
+    {
+      "id": "epmo",
+      "name": "PortfolioNow Managed ePMO",
+      "when": "The customer needs a continuing governance cadence, portfolio reviews, benefits tracking, or PMO capacity.",
+      "phrases": ["managed epmo", "ongoing governance", "portfolio review", "benefits tracking", "pmo capacity", "continuing governance", "decision cadence"]
+    },
+    {
+      "id": "analytics",
+      "name": "PortfolioNow Analytics/Intelligence",
+      "when": "Leaders need trusted dashboards, KPI definitions, reporting, or data flows, and that is the confirmed gap.",
+      "phrases": ["dashboard", "kpi", "executive report", "executive reporting", "analytics"]
+    },
+    {
+      "id": "advisory",
+      "name": "PortfolioNow Advisory",
+      "when": "The problem, target operating model, governance, or value case is not yet clear.",
+      "isDefault": true,
+      "phrases": []
+    }
+  ],
+  "followUps": {
+    "adaptivework": [
+      "Is the main pain the way requests are routed and teams deliver work? Which workflow must improve first?",
+      "Are portfolio-level funding, capacity, and scenario comparisons essential requirements, or useful future capabilities?"
+    ],
+    "portfolios": [
+      "Do leaders need to compare funding, timing, and capacity scenarios before committing or reallocating investment?",
+      "Is configurable project workflow and delivery coordination also a must-have, or a later capability?"
+    ],
+    "both": [
+      "Which decision is blocked most often today, and who makes it?",
+      "Is the highest-priority outcome more consistent execution, or better enterprise choices about what to fund and when?"
+    ],
+    "needMoreEvidence": [
+      "What decision are you trying to improve: how work gets delivered, or which work gets prioritised and funded?",
+      "Where does work break down today: team workflows, intake, and handoffs, or visibility and decisions across projects and portfolios?"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "GAPPS",
+      "text": "GAPPS stands for Gap, Accountability, Process, Priority, and Solution. Use it to organise discovery into a testable hypothesis: the client's problem and outcome, evidence and impact, accountable people, current process and tools, priority and timing, and the capabilities required. Do not jump to a product pitch."
+    },
+    {
+      "name": "RELATE",
+      "text": "RELATE is the conversation lens: ask open questions, reflect the client's words, separate facts from assumptions, and invite correction. Do not expand RELATE letter by letter."
+    },
+    {
+      "name": "CLOSE",
+      "text": "CLOSE connects current reality, the business gap, impact, desired outcome, capabilities, proof, and the next decision. Do not expand CLOSE letter by letter. Do not claim Aventra or Planview will produce an outcome before process, data, adoption, and fit are validated."
+    },
+    {
+      "name": "VALUE",
+      "text": "VALUE turns the story into a client-reviewed measure: metric, baseline, target, mechanism, assumptions, owner, and evidence plan. Develop it with the client."
+    },
+    {
+      "name": "DROPS",
+      "text": "DROPS sequences value realisation into staged increments. For each drop capture outcome, capability or change, key result, baseline and target, owner and readiness, and the decision gate. Software deployment alone is not value. Do not expand DROPS letter by letter."
+    }
+  ],
+  "personas": [
+    "CIO / COO / Transformation leader: connect strategy to delivery and see progress, dependencies, and outcomes.",
+    "CFO / Finance / Investment leader: prioritise investment, understand costs and forecasts, and track expected benefits.",
+    "PMO / EPMO / Portfolio leader: improve intake, governance, prioritisation, lifecycle consistency, and reporting.",
+    "Program / Project / Delivery leader: coordinate plans, milestones, risks, dependencies, approvals, and status.",
+    "Resource / Functional leader: balance demand, capacity, workload, skills, and resource conflicts.",
+    "IT / Architecture / Data leader: clarify systems, data ownership, integration, migration, security, and reporting needs."
+  ],
+  "industries": [
+    "Banking and financial services: regulatory change, digital transformation, and technology work compete for funding and specialist capacity.",
+    "Government and GLC: multi-agency programmes need funding approvals, procurement gates, and accountability.",
+    "Logistics, aviation, and transport: operational change and infrastructure depend on suppliers, assets, and cross-team timing. FedEx describes using Planview to unify visibility across business and IT during its One FedEx transformation.",
+    "Manufacturing and product development: strategic initiatives, engineering capacity, and plant or product work must be coordinated. Endress+Hauser describes a connected portfolio from idea to implementation. Dow shares a digital transformation journey using strategic portfolio management.",
+    "Utilities and energy: capital, maintenance, and regulatory work compete for technical capacity and service windows.",
+    "Professional services: client demand must connect to projects, staffing, time, and cost."
+  ],
+  "shortcutPhrase": "Do not select a product from a single phrase, user count, or organisation size. The customer's primary decision problem and required capabilities matter more."
+}

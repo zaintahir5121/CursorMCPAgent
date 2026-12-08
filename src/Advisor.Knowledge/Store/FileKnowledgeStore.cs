@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 using Advisor.Core.Models;
 using Advisor.Core.Options;
@@ -28,6 +31,7 @@ public sealed class FileKnowledgeStore : IKnowledgeStore
 
     private ConcurrentDictionary<string, ProductRecord> _products = new(StringComparer.OrdinalIgnoreCase);
     private List<KnowledgeChunk> _chunks = [];
+    private PlanviewDiscoveryRules? _discovery;
     private DateTimeOffset _loadedAt = DateTimeOffset.MinValue;
 
     public FileKnowledgeStore(
@@ -41,6 +45,8 @@ public sealed class FileKnowledgeStore : IKnowledgeStore
         _embeddings = embeddings;
         _logger = logger;
     }
+
+    public PlanviewDiscoveryRules? GetPlanviewDiscovery() => _discovery;
 
     public KnowledgeStats GetStats() => new()
     {
@@ -82,6 +88,7 @@ public sealed class FileKnowledgeStore : IKnowledgeStore
 
             await LoadDomainFileAsync(Path.Combine(root, "planview", "products.json"), ProductDomain.Planview, products, ct);
             await LoadDomainFileAsync(Path.Combine(root, "salesforce", "products.json"), ProductDomain.Salesforce, products, ct);
+            var discovery = await LoadDiscoveryRulesAsync(Path.Combine(root, "planview", "discovery-rules.json"), ct);
 
             // Extra catalog JSON drops in uploads/
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "uploads"), "*.json"))
@@ -101,15 +108,31 @@ public sealed class FileKnowledgeStore : IKnowledgeStore
                 if (!Directory.Exists(docDir)) continue;
                 foreach (var file in Directory.EnumerateFiles(docDir))
                 {
-                    var content = await File.ReadAllTextAsync(file, ct);
+                    if (Path.GetFileName(file).StartsWith('.')) continue;
+                    var content = await ReadKnowledgeDocumentAsync(file, ct);
+                    if (string.IsNullOrWhiteSpace(content)) continue;
                     chunks.AddRange(_chunker.BuildDocumentChunks(domain, Path.GetFileName(file), content));
                 }
+            }
+
+            if (discovery is not null)
+            {
+                var rendered = RenderDiscoveryRules(discovery);
+                var discoveryChunks = _chunker.BuildDocumentChunks(ProductDomain.Planview, "discovery-rules.json", rendered);
+                foreach (var chunk in discoveryChunks)
+                {
+                    chunk.ProductId = "pv-discovery-method";
+                    chunk.Source = "discovery-rules.json";
+                    chunk.Title = "Aventra Planview discovery method / " + chunk.Title;
+                }
+                chunks.AddRange(discoveryChunks);
             }
 
             await _embeddings.EmbedChunksAsync(chunks, ct);
 
             _products = products;
             _chunks = chunks;
+            _discovery = discovery;
             _loadedAt = DateTimeOffset.UtcNow;
             _logger.LogInformation(
                 "AGONEAdvisor KB loaded: {Pv} Planview, {Sf} Salesforce, {Chunks} chunks from {Root}",
@@ -269,6 +292,84 @@ public sealed class FileKnowledgeStore : IKnowledgeStore
             Products = _products.Values.Where(p => p.Domain == domain).OrderBy(p => p.Priority).ThenBy(p => p.Name).ToList()
         };
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(doc, JsonOptions), ct);
+    }
+
+    private async Task<PlanviewDiscoveryRules?> LoadDiscoveryRulesAsync(string path, CancellationToken ct)
+    {
+        if (!File.Exists(path))
+        {
+            _logger.LogWarning("Planview discovery rules missing: {Path}", path);
+            return null;
+        }
+
+        await using var stream = File.OpenRead(path);
+        var rules = await JsonSerializer.DeserializeAsync<PlanviewDiscoveryRules>(stream, JsonOptions, ct);
+        if (rules is null || rules.SignalRules.Count == 0)
+        {
+            _logger.LogWarning("Planview discovery rules were empty: {Path}", path);
+            return null;
+        }
+
+        return rules;
+    }
+
+    private static async Task<string> ReadKnowledgeDocumentAsync(string path, CancellationToken ct)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".txt" or ".md" or ".json" or ".csv")
+            return await File.ReadAllTextAsync(path, ct);
+        if (ext == ".docx")
+            return ExtractDocxText(path);
+        return string.Empty;
+    }
+
+    private static string ExtractDocxText(string path)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        var entry = zip.GetEntry("word/document.xml");
+        if (entry is null) return string.Empty;
+        using var reader = new StreamReader(entry.Open());
+        var xml = reader.ReadToEnd();
+        var text = Regex.Replace(xml, "</w:p>", "\n");
+        text = Regex.Replace(text, "<[^>]+>", string.Empty);
+        text = System.Net.WebUtility.HtmlDecode(text);
+        return Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
+    }
+
+    private static string RenderDiscoveryRules(PlanviewDiscoveryRules rules)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Aventra Planview discovery method " + rules.Version);
+        sb.AppendLine();
+        sb.AppendLine(string.Join(" ", rules.Principles));
+        sb.AppendLine();
+        foreach (var signal in rules.SignalRules)
+        {
+            sb.AppendLine($"{signal.Hypothesis}. {signal.PrimaryQuestion} {signal.Guidance}");
+            sb.AppendLine("Signals: " + string.Join(", ", signal.Phrases));
+            sb.AppendLine();
+        }
+        foreach (var capability in rules.Capabilities)
+        {
+            sb.AppendLine($"Business problem: {capability.Problem}. Capability: {capability.Capability}. Products to validate: {string.Join(", ", capability.Products)}.");
+        }
+        sb.AppendLine();
+        foreach (var service in rules.Services)
+        {
+            sb.AppendLine($"Aventra service {service.Name}. {service.When}");
+        }
+        sb.AppendLine();
+        foreach (var framework in rules.Frameworks)
+        {
+            sb.AppendLine(framework.Name + ". " + framework.Text);
+            sb.AppendLine();
+        }
+        sb.AppendLine("Buyer personas: " + string.Join(" ", rules.Personas));
+        sb.AppendLine();
+        sb.AppendLine("Industry scenarios: " + string.Join(" ", rules.Industries));
+        sb.AppendLine();
+        sb.AppendLine(rules.ShortcutPhrase);
+        return sb.ToString();
     }
 
     private string ResolveRoot()

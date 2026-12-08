@@ -9,5 +9,7 @@ logs/
 .DS_Store
 data/knowledge/uploads/*
 !data/knowledge/uploads/.gitkeep
-data/knowledge/documents/**/*
+data/knowledge/documents/**
+!data/knowledge/documents/**/
 !data/knowledge/documents/**/.gitkeep
+!data/knowledge/documents/planview/*.docx
