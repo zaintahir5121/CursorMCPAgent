@@ -9,7 +9,8 @@
 
 | Document | Purpose |
 |----------|---------|
-| [01-SOLUTION_DESIGN_DOCUMENT.md](./01-SOLUTION_DESIGN_DOCUMENT.md) | Full solution design: problem, architecture, context routing, RAG, security, roadmap |
+| [SDD-Product-Advisor-Agent-Planview-Salesforce.docx](./SDD-Product-Advisor-Agent-Planview-Salesforce.docx) | **Word SDD** for leadership / architecture review (recommended handout) |
+| [01-SOLUTION_DESIGN_DOCUMENT.md](./01-SOLUTION_DESIGN_DOCUMENT.md) | Full solution design (Markdown source): problem, architecture, context routing, RAG, security, roadmap |
 | [02-BOM-DEV-QA-PROD.md](./02-BOM-DEV-QA-PROD.md) | Bill of Materials for Dev, QA, Prod (Microsoft MVP first) |
 | [03-MANAGEMENT_PRESENTATION_GUIDE.md](./03-MANAGEMENT_PRESENTATION_GUIDE.md) | How to present this to leadership in 15–20 minutes |
 | [04-RECOMMENDATION_RESPONSE_SCHEMA.md](./04-RECOMMENDATION_RESPONSE_SCHEMA.md) | Predefined recommendation card format + tips + sales handoff |
