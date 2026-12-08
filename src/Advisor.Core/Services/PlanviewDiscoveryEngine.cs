@@ -53,14 +53,12 @@ public static class PlanviewDiscoveryEngine
     {
         var lead = discovery.Hypothesis switch
         {
-            HypothesisAdaptiveWork => "AdaptiveWork is the hypothesis because the problem is how work is managed and delivered.",
-            HypothesisPortfolios => "Planview Portfolios is the hypothesis because the problem is which investments to prioritise, fund, and align to strategy.",
-            HypothesisBoth => "Both AdaptiveWork and Portfolios stay in consideration. Workflow execution and enterprise investment decisions both appear essential, and one product does not automatically cover the other.",
-            _ => "There is not enough evidence to choose between how work is delivered and which investments to fund."
+            HypothesisAdaptiveWork => "Hypothesis: AdaptiveWork — the need is how work is delivered.",
+            HypothesisPortfolios => "Hypothesis: Planview Portfolios — the need is which investments to fund and align to strategy.",
+            HypothesisBoth => "Hypothesis: both AdaptiveWork and Portfolios — delivery and investment needs both look essential.",
+            _ => "Need more evidence before naming a product."
         };
-        if (discovery.TriggerPhrases.Count > 0)
-            lead += " Triggered by: " + string.Join(", ", discovery.TriggerPhrases) + ".";
-        return lead + " This is a first-pass hypothesis for a Planview solution consultant to validate.";
+        return lead;
     }
 
     public static (string ProductId, string ProductName) Primary(DiscoveryAssessment discovery) => discovery.Hypothesis switch

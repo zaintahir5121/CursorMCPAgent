@@ -102,22 +102,22 @@ public sealed class AdvisorService : IAdvisorService
             {
                 ProductId = primaryProduct.Id,
                 ProductName = primaryProduct.Name,
-                Why = Truncate(primaryProduct.Summary, 400),
+                Why = Truncate(primaryProduct.Summary, 160),
                 LicenseGuidance = new LicenseGuidance
                 {
                     Model = primaryProduct.LicensingModel,
-                    Recommendation = BuildLicenseRecommendation(primaryProduct),
+                    Recommendation = Truncate(BuildLicenseRecommendation(primaryProduct), 180),
                     RolesOrTiers = primaryProduct.RolesOrTiers.Select(r => new RoleGuidance
                     {
                         Name = r.Name,
                         WhenToUse = r.WhenToUse
-                    }).Take(6).ToList()
+                    }).Take(2).ToList()
                 }
             },
-            Addons = addons,
-            Tips = primaryProduct.Tips.Take(4).ToList(),
-            Citations = BuildCitations(primaryProduct, hits),
-            ClarifyingQuestions = SuggestFollowUps(domain.Value, primaryProduct),
+            Addons = addons.Take(2).ToList(),
+            Tips = primaryProduct.Tips.Take(1).ToList(),
+            Citations = BuildCitations(primaryProduct, hits).Take(3).ToList(),
+            ClarifyingQuestions = SuggestFollowUps(domain.Value, primaryProduct).Take(1).ToList(),
             SalesHandoff = handoff,
             SessionId = sessionId,
             Retrieved = hits.Take(5).Select(h => new RetrievalHitDto
@@ -195,24 +195,29 @@ public sealed class AdvisorService : IAdvisorService
                     Recommendation = "Commercial terms are confirmed by Aventra. This hypothesis is not a price or a seat mix."
                 }
             },
-            Tips = string.IsNullOrWhiteSpace(discovery.Note) ? [] : [discovery.Note],
-            Citations = citations.Take(6).ToList(),
-            ClarifyingQuestions = discovery.OpenQuestions,
+            Tips = string.IsNullOrWhiteSpace(discovery.Note) ? [] : [Truncate(discovery.Note, 160)],
+            Citations = citations.Take(3).ToList(),
+            ClarifyingQuestions = discovery.OpenQuestions.Take(1).ToList(),
             SalesHandoff = handoff,
             SessionId = sessionId,
-            Retrieved = hits.Take(5).Select(h => new RetrievalHitDto
+            Retrieved = hits.Take(3).Select(h => new RetrievalHitDto
             {
                 ProductId = h.Chunk.ProductId,
                 Title = h.Chunk.Title,
                 Score = Math.Round(h.Score, 4),
-                Snippet = Truncate(h.Chunk.Text, 160)
+                Snippet = Truncate(h.Chunk.Text, 120)
             }).ToList(),
             Channel = NormalizeChannel(request.Channel),
             Engine = "deterministic",
             RetrievalBackend = _routing.LastBackend,
             Discovery = discovery,
-            Disclaimer = "First-pass hypothesis for a Planview solution consultant to validate. This is not a product selection, a score, or a price."
+            Disclaimer = "First-pass hypothesis for a consultant. Not a price quote."
         };
+
+        // Keep discovery payload short for the chat card.
+        discovery.OpenQuestions = discovery.OpenQuestions.Take(1).ToList();
+        discovery.TriggerPhrases = discovery.TriggerPhrases.Take(3).ToList();
+        discovery.Capabilities = discovery.Capabilities.Take(2).ToList();
 
         if (product is not null && response.Primary is not null)
             response.Primary.ProductId = product.Id;

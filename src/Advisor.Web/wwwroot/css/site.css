@@ -36,12 +36,19 @@ header p { margin: 0 0 18px; color: var(--muted); max-width: 38rem; line-height:
 .bubble.user { align-self: flex-end; background: rgba(61, 214, 198, 0.16); border: 1px solid rgba(61, 214, 198, 0.35); }
 .bubble.bot { align-self: flex-start; background: rgba(255,255,255,0.05); border: 1px solid var(--line); }
 .card { align-self: stretch; border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: rgba(0,0,0,0.18); }
-.card .domain { display: inline-block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--muted); }
-.card h2 { font-size: 1.25rem; margin: 0 0 6px; }
-.card .why { color: var(--muted); margin: 0 0 12px; }
-.card .note { color: var(--warn); margin: 0 0 12px; }
+.card.tight { padding: 12px 14px; }
+.card .domain { display: inline-block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; color: var(--muted); }
+.card h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.card .why { color: var(--ink); margin: 0 0 8px; line-height: 1.35; }
+.card .line { margin: 0 0 6px; color: var(--muted); font-size: 0.92rem; line-height: 1.35; }
+.card .line strong { color: var(--ink); font-weight: 650; }
+.card .line.ask { color: var(--warn); }
+.card .note { color: var(--warn); margin: 0 0 8px; font-size: 0.88rem; }
+.card .sources { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; line-height: 1.35; }
+.card .sources a { color: var(--accent); }
 .card .disclaimer { color: var(--muted); font-size: 0.85rem; margin: 0 0 8px; }
 .card ul { margin: 0 0 12px; padding-left: 1.1rem; }
+.header-actions { display: flex; gap: 10px; align-items: center; }
 .tips { border-top: 1px solid var(--line); padding-top: 10px; }
 .tips strong { color: var(--warn); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

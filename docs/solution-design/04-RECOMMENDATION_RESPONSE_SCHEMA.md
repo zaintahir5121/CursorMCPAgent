@@ -3,6 +3,10 @@
 
 The backend **must** return this shape. The UI only renders cards — it does not free-form markdown dump.
 
+## Compact UX (v2)
+
+Chat shows a **tight card**: headline, ≤2-sentence why, one tip/service, at most one clarifying question, sources, one CTA. Planview may include a `discovery` object; the UI still keeps the card short.
+
 ---
 
 ## JSON Schema (draft 2020-12)

@@ -11,13 +11,15 @@
     <header>
       <div class="brand-row">
         <h1>AGONEAdvisor</h1>
-        <a class="admin-link" href="/admin/index.html">Knowledge Admin</a>
+        <div class="header-actions">
+          <a class="admin-link" href="/admin/index.html">KB Admin</a>
+        </div>
       </div>
-      <p>Describe the business challenge. For Planview, AGONEAdvisor returns a first-pass hypothesis, one Aventra service, and a consultant handoff.</p>
+      <p>Short product advice for Planview and Salesforce. One hypothesis or product, then a handoff.</p>
     </header>
 
     <div class="chips" role="group" aria-label="Domain">
-      <button class="chip active" data-domain="auto" type="button">Auto-detect</button>
+      <button class="chip active" data-domain="auto" type="button">Auto</button>
       <button class="chip" data-domain="planview" type="button">Planview</button>
       <button class="chip" data-domain="salesforce" type="button">Salesforce</button>
     </div>
@@ -25,10 +27,10 @@
     <div class="chat" id="chat" aria-live="polite"></div>
 
     <form class="composer" id="form">
-      <input id="input" type="text" placeholder="e.g. project intake and approvals, plus investment and capacity against strategy" autocomplete="off" required />
-      <button class="btn primary" type="submit">Advise</button>
+      <input id="input" type="text" placeholder="e.g. intake and approvals, or Sales Cloud + CPQ" autocomplete="off" required />
+      <button class="btn primary" type="submit">Ask</button>
     </form>
-    <p class="footnote">RAG-backed knowledge base · MCP at <code>/mcp</code> · IIS ready</p>
+    <p class="footnote">One AI Search index · domain filter · MCP <code>/mcp</code></p>
   </div>
   <script src="/js/chat.js"></script>
 </body>
