@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.RegularExpressions;
+using Advisor.Core.Agentic;
 using Advisor.Core.Models;
 using Advisor.Core.Options;
 using Advisor.Core.Abstractions;
@@ -14,17 +15,26 @@ public sealed class AdvisorService : IAdvisorService
     private static readonly ConcurrentDictionary<string, string> SessionDomainLocks = new();
     private readonly IKnowledgeStore _store;
     private readonly IRagRetriever _rag;
+    private readonly IRetrievalTelemetry _routing;
+    private readonly IGroundedComposer _composer;
+    private readonly IAgentRuntime _agents;
     private readonly AdvisorOptions _options;
     private readonly ILogger<AdvisorService> _logger;
 
     public AdvisorService(
         IKnowledgeStore store,
         IRagRetriever rag,
+        IRetrievalTelemetry routing,
+        IGroundedComposer composer,
+        IAgentRuntime agents,
         IOptions<AdvisorOptions> options,
         ILogger<AdvisorService> logger)
     {
         _store = store;
         _rag = rag;
+        _routing = routing;
+        _composer = composer;
+        _agents = agents;
         _options = options.Value;
         _logger = logger;
     }
@@ -113,12 +123,34 @@ public sealed class AdvisorService : IAdvisorService
                 Title = h.Chunk.Title,
                 Score = Math.Round(h.Score, 4),
                 Snippet = Truncate(h.Chunk.Text, 160)
-            }).ToList()
+            }).ToList(),
+            Channel = NormalizeChannel(request.Channel),
+            Engine = "deterministic",
+            RetrievalBackend = _routing.LastBackend
         };
 
-        _logger.LogInformation("AGONEAdvisor advised {Domain}/{Product} for session {Session}", domain, primaryProduct.Id, sessionId);
+        if (_composer.IsEnabled)
+        {
+            var grounded = await _composer.TryComposeAsync(message, domain.Value, hits, response, ct);
+            if (grounded is not null) response = grounded;
+        }
+
+        if (_options.Agentic.Enabled && response.Channel == "internal")
+        {
+            response.AgentActions = _agents.ListTools(response.Channel)
+                .Where(t => t.Enabled)
+                .Select(t => t.Name)
+                .ToList();
+        }
+
+        _logger.LogInformation(
+            "AGONEAdvisor advised {Domain}/{Product} via {Engine}/{Retrieval} for session {Session}",
+            domain, response.Primary?.ProductId, response.Engine, response.RetrievalBackend, sessionId);
         return response;
     }
+
+    private static string NormalizeChannel(string? channel)
+        => string.Equals(channel, "internal", StringComparison.OrdinalIgnoreCase) ? "internal" : "customer";
 
     private ProductDomain? ResolveDomain(string message, string? preference, string sessionId)
     {

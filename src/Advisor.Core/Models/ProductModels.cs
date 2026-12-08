@@ -56,6 +56,8 @@ public sealed class ChatRequest
     public string Message { get; set; } = string.Empty;
     public string? SessionId { get; set; }
     public string? DomainPreference { get; set; } // auto | planview | salesforce
+    /// <summary>customer (external) or internal (SE/sales). Customer channel never runs write tools.</summary>
+    public string? Channel { get; set; }
 }
 
 public sealed class RoleGuidance
@@ -121,7 +123,11 @@ public sealed class AdvisorResponse
     public SalesHandoff SalesHandoff { get; set; } = new();
     public string Disclaimer { get; set; } = "Recommendations are advisory. Commercial terms are confirmed by Sales.";
     public string SessionId { get; set; } = string.Empty;
+    public string Channel { get; set; } = "customer";
+    public string Engine { get; set; } = "deterministic";
+    public string RetrievalBackend { get; set; } = "local-hybrid";
     public List<RetrievalHitDto> Retrieved { get; set; } = [];
+    public List<string> AgentActions { get; set; } = [];
 }
 
 public sealed class RetrievalHitDto

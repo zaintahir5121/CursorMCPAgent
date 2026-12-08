@@ -21,13 +21,22 @@ public static class ApiEndpoints
     {
         var api = app.MapGroup("/api");
 
-        api.MapGet("/health", (IKnowledgeStore store, IOptions<AdvisorOptions> opt) =>
+        api.MapGet("/health", (IKnowledgeStore store, IOptions<AdvisorOptions> opt, IGroundedComposer composer, ISearchIndexSync search, Advisor.Core.Agentic.IAgentRuntime agents) =>
             Results.Ok(new
             {
                 app = opt.Value.AppName,
                 status = "healthy",
                 utc = DateTimeOffset.UtcNow,
-                knowledge = store.GetStats()
+                architecture = new
+                {
+                    generation = composer.IsEnabled ? "foundry-openai" : "deterministic",
+                    retrieval = search.IsConfigured ? "azure-ai-search+local-fallback" : "local-hybrid",
+                    mcp = "/mcp",
+                    agentic = opt.Value.Agentic.Enabled,
+                    channels = new[] { "customer", "internal" }
+                },
+                knowledge = store.GetStats(),
+                agentTools = agents.ListTools("internal")
             }));
 
         api.MapPost("/advise", async (ChatRequest request, IAdvisorService advisor, CancellationToken ct) =>
@@ -60,6 +69,12 @@ public static class ApiEndpoints
 
         // ---- Admin KB update surface (header: X-AGONE-Admin-Key) ----
         var admin = api.MapGroup("/admin/kb").AddEndpointFilter(AdminKeyFilter);
+
+        admin.MapPost("/sync-search", async (ISearchIndexSync search, CancellationToken ct) =>
+        {
+            var count = await search.SyncAsync(ct);
+            return Results.Ok(new { syncedChunks = count, configured = search.IsConfigured });
+        });
 
         admin.MapPost("/reload", async (IKnowledgeStore store, CancellationToken ct) =>
         {

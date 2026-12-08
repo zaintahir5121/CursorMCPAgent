@@ -9,6 +9,8 @@ public sealed class AdvisorOptions
     public string AdminApiKey { get; set; } = "change-me-admin-key";
     public SalesContactOptions Sales { get; set; } = new();
     public AzureOpenAiOptions AzureOpenAI { get; set; } = new();
+    public AzureAiSearchOptions AzureAiSearch { get; set; } = new();
+    public AgenticOptions Agentic { get; set; } = new();
     public RagOptions Rag { get; set; } = new();
 }
 
@@ -30,6 +32,23 @@ public sealed class AzureOpenAiOptions
     public string ApiKey { get; set; } = string.Empty;
     public string ChatDeployment { get; set; } = "gpt-4o";
     public string EmbeddingDeployment { get; set; } = "text-embedding-3-large";
+}
+
+public sealed class AzureAiSearchOptions
+{
+    /// <summary>When true and endpoint/key/index are set, hybrid RAG queries Azure AI Search first.</summary>
+    public bool Enabled { get; set; }
+    public string Endpoint { get; set; } = string.Empty;
+    public string ApiKey { get; set; } = string.Empty;
+    public string IndexName { get; set; } = "agone-advisor-kb";
+    public int VectorDimensions { get; set; } = 3072;
+}
+
+public sealed class AgenticOptions
+{
+    /// <summary>Phase 2: allow read tools. Write tools stay off until explicitly enabled.</summary>
+    public bool Enabled { get; set; }
+    public bool AllowWriteTools { get; set; }
 }
 
 public sealed class RagOptions

@@ -3,7 +3,9 @@
 Production-ready **Planview + Salesforce** product/license advisory agent.
 
 - One-page chat UI + sales handoff  
-- Hybrid **RAG** knowledge base (lexical + optional Azure OpenAI embeddings)  
+- Hybrid **RAG**: local index, or **Azure AI Search** (keyword + vector) with local fallback  
+- **Azure OpenAI / Foundry** grounded generation when configured; deterministic cards when it is not  
+- **Customer** and **internal** channels; agentic tools stay off the customer channel  
 - **Updatable KB** via Admin UI / API  
 - **MCP server** at `/mcp` for other AI clients  
 - **IIS** publish package included  
@@ -46,10 +48,13 @@ Endpoint: `POST/GET` Streamable HTTP MCP at `/mcp`
 
 | Tool | Description |
 |------|-------------|
-| `agone_advise` | Structured product/license recommendation |
-| `agone_rag_search` | RAG search over KB |
+| `agone_advise` | Structured product/license recommendation (`channel`: customer or internal) |
+| `agone_rag_search` | Hybrid RAG (Azure AI Search when configured, else local) |
 | `agone_list_products` | List catalog products |
 | `agone_kb_stats` | KB statistics |
+| `agone_sync_ai_search` | Push the KB into Azure AI Search |
+
+Architecture: `docs/architecture/FOUNDRY-HYBRID-RAG.md`
 
 ## Config
 

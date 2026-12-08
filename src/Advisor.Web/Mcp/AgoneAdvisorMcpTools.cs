@@ -19,12 +19,14 @@ public sealed class AgoneAdvisorMcpTools
     private readonly IAdvisorService _advisor;
     private readonly IKnowledgeStore _store;
     private readonly IRagRetriever _rag;
+    private readonly ISearchIndexSync _search;
 
-    public AgoneAdvisorMcpTools(IAdvisorService advisor, IKnowledgeStore store, IRagRetriever rag)
+    public AgoneAdvisorMcpTools(IAdvisorService advisor, IKnowledgeStore store, IRagRetriever rag, ISearchIndexSync search)
     {
         _advisor = advisor;
         _store = store;
         _rag = rag;
+        _search = search;
     }
 
     [McpServerTool(Name = "agone_advise"), Description("AGONEAdvisor: recommend Planview or Salesforce products/licenses from a customer requirement. Returns structured JSON recommendation or clarification.")]
@@ -32,13 +34,15 @@ public sealed class AgoneAdvisorMcpTools
         [Description("Customer requirement in plain language")] string message,
         [Description("Optional domain lock: auto | planview | salesforce")] string domainPreference = "auto",
         [Description("Optional session id for domain lock continuity")] string? sessionId = null,
+        [Description("customer or internal. Customer never runs write tools.")] string channel = "customer",
         CancellationToken cancellationToken = default)
     {
         var response = await _advisor.AdviseAsync(new ChatRequest
         {
             Message = message,
             DomainPreference = domainPreference,
-            SessionId = sessionId
+            SessionId = sessionId,
+            Channel = channel
         }, cancellationToken);
         return JsonSerializer.Serialize(response, JsonOptions);
     }
@@ -92,4 +96,11 @@ public sealed class AgoneAdvisorMcpTools
 
     [McpServerTool(Name = "agone_kb_stats"), Description("Return AGONEAdvisor knowledge base statistics.")]
     public string KbStats() => JsonSerializer.Serialize(_store.GetStats(), JsonOptions);
+
+    [McpServerTool(Name = "agone_sync_ai_search"), Description("Push the local knowledge base into Azure AI Search (hybrid index). Requires AzureAiSearch configuration.")]
+    public async Task<string> SyncSearchAsync(CancellationToken cancellationToken = default)
+    {
+        var count = await _search.SyncAsync(cancellationToken);
+        return JsonSerializer.Serialize(new { syncedChunks = count, configured = _search.IsConfigured }, JsonOptions);
+    }
 }
