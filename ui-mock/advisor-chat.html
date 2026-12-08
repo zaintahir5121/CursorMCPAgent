@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Product Advisor Agent — Demo Mock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #0f1c18;
+      --bg1: #163028;
+      --ink: #f3f7f4;
+      --muted: #a7bdb2;
+      --line: rgba(243, 247, 244, 0.12);
+      --accent: #c8f06c;
+      --accent-ink: #132018;
+      --card: rgba(255, 255, 255, 0.06);
+      --pv: #7dcea0;
+      --sf: #7fb3d5;
+      --warn: #f0c674;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1000px 500px at 10% -10%, #1f4d3c 0%, transparent 55%),
+        radial-gradient(800px 400px at 100% 0%, #243b55 0%, transparent 50%),
+        linear-gradient(160deg, var(--bg0), var(--bg1));
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header h1 {
+      font-family: "Fraunces", serif;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      max-width: 36rem;
+      line-height: 1.45;
+    }
+    .chips { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .chip.active-pv { border-color: var(--pv); color: var(--pv); }
+    .chip.active-sf { border-color: var(--sf); color: var(--sf); }
+    .chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+      min-height: 420px;
+      margin-bottom: 14px;
+      overflow: auto;
+    }
+    .bubble {
+      max-width: 92%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      line-height: 1.4;
+      font-size: 0.95rem;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: rgba(200, 240, 108, 0.16);
+      border: 1px solid rgba(200, 240, 108, 0.35);
+    }
+    .bubble.bot {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--line);
+    }
+    .card {
+      align-self: stretch;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: rgba(0, 0, 0, 0.18);
+    }
+    .card .domain {
+      display: inline-block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+    .card h2 {
+      font-family: "Fraunces", serif;
+      font-size: 1.25rem;
+      margin: 0 0 6px;
+    }
+    .card .why { color: var(--muted); margin: 0 0 12px; }
+    .card ul { margin: 0 0 12px; padding-left: 1.1rem; color: var(--ink); }
+    .card li { margin: 4px 0; }
+    .tips {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      margin-top: 4px;
+    }
+    .tips strong { color: var(--warn); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); }
+    .btn.ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .composer {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .composer input {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--ink);
+      padding: 12px 14px;
+      font: inherit;
+    }
+    .composer input:focus { outline: 2px solid rgba(200, 240, 108, 0.35); }
+    .footnote {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Product Advisor</h1>
+      <p>Describe your need. Get a clear product and license suggestion, a few tips, then talk to sales — nothing more.</p>
+    </header>
+
+    <div class="chips" role="group" aria-label="Domain">
+      <button class="chip" id="chipAuto" type="button">Auto-detect</button>
+      <button class="chip" id="chipPv" type="button">Planview</button>
+      <button class="chip" id="chipSf" type="button">Salesforce</button>
+    </div>
+
+    <div class="chat" id="chat" aria-live="polite"></div>
+
+    <form class="composer" id="form">
+      <input id="input" type="text" placeholder="e.g. 200 planners, exec viewers, Jira sync, flow metrics" autocomplete="off" required />
+      <button class="btn primary" type="submit">Advise</button>
+    </form>
+    <p class="footnote">Demo mock — structured card format only. Backend validation belongs in the .NET / Foundry service.</p>
+  </div>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    let domainPref = "auto";
+
+    const chips = {
+      auto: document.getElementById("chipAuto"),
+      pv: document.getElementById("chipPv"),
+      sf: document.getElementById("chipSf"),
+    };
+
+    function setChip( whi ) {
+      domainPref = whi;
+      chips.auto.className = "chip" + (whi === "auto" ? " active-pv" : "");
+      chips.pv.className = "chip" + (whi === "planview" ? " active-pv" : "");
+      chips.sf.className = "chip" + (whi === "salesforce" ? " active-sf" : "");
+    }
+    chips.auto.onclick = () => setChip("auto");
+    chips.pv.onclick = () => setChip("planview");
+    chips.sf.onclick = () => setChip("salesforce");
+    setChip("auto");
+
+    function addBubble(text, who) {
+      const el = document.createElement("div");
+      el.className = "bubble " + who;
+      el.textContent = text;
+      chat.appendChild(el);
+      chat.scrollTop = chat.scrollHeight;
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function detectDomain(text) {
+      if (domainPref !== "auto") return domainPref;
+      const t = text.toLowerCase();
+      if (/salesforce|appexchange|sales cloud|service cloud|crm|cpq/.test(t)) return "salesforce";
+      if (/planview|portfolio|adaptivework|projectplace|agileplace|viz|hub|ppm/.test(t)) return "planview";
+      if (/jira|okrs|capacity|planner|kanban/.test(t)) return "planview";
+      return "unclear";
+    }
+
+    function planviewCard(need) {
+      const subject = encodeURIComponent("Advisor Lead — Planview Portfolios");
+      const body = encodeURIComponent(
+        "Need: " + need + "\nRecommendation: Planview Portfolios (Full + Viewer) + Hub + Viz\nConfidence: high"
+      );
+      return {
+        domain: "Planview",
+        title: "Planview Portfolios",
+        why: "Best fit for strategy-to-delivery planning with executive visibility.",
+        license: [
+          "Full User — planners / portfolio managers (est. from your headcount)",
+          "Viewer — executives consuming dashboards",
+          "Add Hub if you sync Jira / Azure DevOps / ServiceNow (flow-based)",
+          "Add Viz for value-stream / flow metrics",
+        ],
+        tips: [
+          "Choose one core PPM/SPM product first — don’t stack AdaptiveWork and PPM Pro without a clear split.",
+          "Exact pricing is quote-based; this card is packaging guidance.",
+          "Size Hub by integration flows early with Sales.",
+        ],
+        mailto: "mailto:planview.sales@example.com?subject=" + subject + "&body=" + body,
+        phone: "tel:+15550100",
+      };
+    }
+
+    function salesforceCard(need) {
+      const subject = encodeURIComponent("Advisor Lead — Salesforce");
+      const body = encodeURIComponent(
+        "Need: " + need + "\nRecommendation: Sales Cloud + Revenue/CPQ path + AppExchange matches\nConfidence: medium"
+      );
+      return {
+        domain: "Salesforce",
+        title: "Sales Cloud + CPQ / Revenue path",
+        why: "Matches CRM + quoting needs; AppExchange apps extend without custom build where fit exists.",
+        license: [
+          "Align edition to required automation depth",
+          "Separate CPQ-capable users if quoting is complex",
+          "Shortlist AppExchange apps from catalog match (security-reviewed)",
+        ],
+        tips: [
+          "Edition follows features, not brand familiarity alone.",
+          "Validate marketplace apps against your integration standards.",
+        ],
+        mailto: "mailto:salesforce.sales@example.com?subject=" + subject + "&body=" + body,
+        phone: "tel:+15550101",
+      };
+    }
+
+    function renderCard(card) {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML =
+        '<div class="domain">' + card.domain + " · Advisory</div>" +
+        "<h2>" + card.title + "</h2>" +
+        '<p class="why">' + card.why + "</p>" +
+        "<strong>License guidance</strong>" +
+        "<ul>" + card.license.map((x) => "<li>" + x + "</li>").join("") + "</ul>" +
+        '<div class="tips"><strong>Tips</strong><ul>' +
+        card.tips.map((x) => "<li>" + x + "</li>").join("") +
+        "</ul></div>" +
+        '<div class="actions">' +
+        '<a class="btn primary" href="' + card.mailto + '">Email Sales</a>' +
+        '<a class="btn ghost" href="' + card.phone + '">Call Sales</a>' +
+        "</div>";
+      chat.appendChild(el);
+      chat.scrollTop = chat.scrollHeight;
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    addBubble("Tell me what you need. I will stay in Planview or Salesforce context — not both at once.", "bot");
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      addBubble(text, "user");
+      input.value = "";
+
+      const domain = detectDomain(text);
+      if (domain === "unclear") {
+        addBubble("Is this about Planview or Salesforce? Pick a chip or say the product family.", "bot");
+        return;
+      }
+      addBubble("Using " + (domain === "planview" ? "Planview" : "Salesforce") + " knowledge only…", "bot");
+      const card = domain === "planview" ? planviewCard(text) : salesforceCard(text);
+      renderCard(card);
+    });
+  </script>
+</body>
+</html>

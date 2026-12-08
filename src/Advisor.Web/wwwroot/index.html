@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AGONEAdvisor</title>
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand-row">
+        <h1>AGONEAdvisor</h1>
+        <a class="admin-link" href="/admin/index.html">Knowledge Admin</a>
+      </div>
+      <p>Describe your need. Get Planview or Salesforce product and license guidance, tips, then talk to sales.</p>
+    </header>
+
+    <div class="chips" role="group" aria-label="Domain">
+      <button class="chip active" data-domain="auto" type="button">Auto-detect</button>
+      <button class="chip" data-domain="planview" type="button">Planview</button>
+      <button class="chip" data-domain="salesforce" type="button">Salesforce</button>
+    </div>
+
+    <div class="chat" id="chat" aria-live="polite"></div>
+
+    <form class="composer" id="form">
+      <input id="input" type="text" placeholder="e.g. 200 planners, exec viewers, Jira sync, flow metrics" autocomplete="off" required />
+      <button class="btn primary" type="submit">Advise</button>
+    </form>
+    <p class="footnote">RAG-backed knowledge base · MCP at <code>/mcp</code> · IIS ready</p>
+  </div>
+  <script src="/js/chat.js"></script>
+</body>
+</html>
