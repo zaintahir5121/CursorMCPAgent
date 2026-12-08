@@ -134,7 +134,7 @@ public sealed class FoundryGroundedComposer : IGroundedComposer
                 composed.Discovery.OpenQuestions = composed.Discovery.OpenQuestions.Take(2).ToList();
                 if (composed.Discovery.OpenQuestions.Count == 0)
                     composed.Discovery.OpenQuestions = deterministic.Discovery.OpenQuestions;
-                if (deterministic.Discovery.Hypothesis is "Both" or "NeedMoreEvidence" && deterministic.Primary is not null)
+                if (deterministic.Primary is not null)
                     composed.Primary = deterministic.Primary;
             }
 

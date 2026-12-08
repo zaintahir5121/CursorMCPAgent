@@ -21,13 +21,13 @@ public static class PlanviewDiscoveryEngine
         var adaptive = Match(haystack, rules.SignalRules.FirstOrDefault(r => r.Id == "adaptivework")?.Phrases);
         var portfolios = Match(haystack, rules.SignalRules.FirstOrDefault(r => r.Id == "portfolios")?.Phrases);
 
-        var hypothesis = ResolveHypothesis(adaptive, portfolios);
+        var hypothesis = ResolveHypothesis(haystack, adaptive, portfolios);
         var capabilities = rules.Capabilities
             .Where(c => Match(haystack, c.Phrases).Count > 0)
             .ToList();
         var service = ResolveService(haystack, rules, capabilities);
         var products = ProductsToValidate(hypothesis, capabilities);
-        var triggers = adaptive.Concat(portfolios).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+        var triggers = TriggersFor(hypothesis, adaptive, portfolios);
         var questions = FollowUps(rules, hypothesis).Take(2).ToList();
 
         string? note = null;
@@ -74,14 +74,60 @@ public static class PlanviewDiscoveryEngine
     public static string Confidence(DiscoveryAssessment discovery)
         => discovery.Hypothesis == HypothesisNeedMore ? "low" : "medium";
 
-    private static string ResolveHypothesis(List<string> adaptive, List<string> portfolios)
+    private static string ResolveHypothesis(string haystack, List<string> adaptive, List<string> portfolios)
     {
-        var hasAdaptive = adaptive.Count > 0;
-        var hasPortfolios = portfolios.Count > 0;
-        if (hasAdaptive && hasPortfolios) return HypothesisBoth;
-        if (hasAdaptive) return HypothesisAdaptiveWork;
-        if (hasPortfolios) return HypothesisPortfolios;
+        var adaptiveEssential = IsEssentialNeed(haystack, adaptive);
+        var portfoliosEssential = IsEssentialNeed(haystack, portfolios);
+        if (adaptiveEssential && portfoliosEssential) return HypothesisBoth;
+        if (adaptiveEssential) return HypothesisAdaptiveWork;
+        if (portfoliosEssential) return HypothesisPortfolios;
         return HypothesisNeedMore;
+    }
+
+    /// <summary>
+    /// A mentioned product line counts only when the clause states it as a need.
+    /// "We already have an approval workflow, but we need funding decisions" is Portfolios.
+    /// </summary>
+    private static bool IsEssentialNeed(string haystack, List<string> phrases)
+    {
+        if (phrases.Count == 0) return false;
+        var clauses = Regex.Split(haystack, @"(?:,|;|\.|\bbut\b|\bhowever\b|\balthough\b|\bwhile\b|\bwhereas\b)")
+            .Select(c => c.Trim())
+            .Where(c => c.Length > 0)
+            .ToList();
+        if (clauses.Count == 0) clauses.Add(haystack);
+
+        foreach (var phrase in phrases)
+        {
+            var clause = clauses.FirstOrDefault(c => ContainsPhrase(c, phrase)) ?? haystack;
+            if (!IsCurrentStateOnly(clause)) return true;
+        }
+        return false;
+    }
+
+    private static bool IsCurrentStateOnly(string clause)
+    {
+        var current = Regex.IsMatch(
+            clause,
+            @"\b(already (have|has|had|use|using)|currently (have|has|use|using)|existing|in place|today we (have|use)|we (already|currently) (have|use))\b",
+            RegexOptions.IgnoreCase);
+        var requirement = Regex.IsMatch(
+            clause,
+            @"\b(need|needs|needed|require|required|must|essential|want|looking)\b",
+            RegexOptions.IgnoreCase);
+        return current && !requirement;
+    }
+
+    private static List<string> TriggersFor(string hypothesis, List<string> adaptive, List<string> portfolios)
+    {
+        IEnumerable<string> selected = hypothesis switch
+        {
+            HypothesisBoth => adaptive.Concat(portfolios),
+            HypothesisAdaptiveWork => adaptive,
+            HypothesisPortfolios => portfolios,
+            _ => []
+        };
+        return selected.Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
     }
 
     private static DiscoveryServiceRule? ResolveService(
