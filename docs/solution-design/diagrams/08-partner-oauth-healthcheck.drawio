@@ -1,0 +1,66 @@
+<mxfile host="app.diagrams.net" modified="2026-12-08T08:00:00.000Z" agent="AGONEAdvisor" version="22.1.0" type="device">
+  <diagram id="oauth" name="Partner OAuth Health Check">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Partner Planview Tenant Health Check — OAuth 2.0 + PKCE (Phase 2)" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="900" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s1" value="Step 1 — Partner portal / agent UI" style="swimlane;horizontal=1;startSize=26;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="1280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s1a" value="Customer admin clicks&#10;Connect Planview Tenant &amp; Run Health Check" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="s1">
+          <mxGeometry x="40" y="40" width="360" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="s1b" value="1. OAuth 2.0 + PKCE redirect →" style="text;html=1;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="s1">
+          <mxGeometry x="430" y="48" width="260" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s2" value="Step 2 — Planview ID (corporate SSO)" style="swimlane;horizontal=1;startSize=26;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="190" width="1280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="s2a" value="Entra ID / Okta via Planview ID&#10;Admin signs in · approves read-only scopes&#10;Returns short-lived token" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#9673a6;" vertex="1" parent="s2">
+          <mxGeometry x="40" y="40" width="400" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="s2b" value="2. Scoped access token (auto-expires) →" style="text;html=1;fontStyle=1;" vertex="1" parent="s2">
+          <mxGeometry x="470" y="50" width="320" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3" value="Step 3 — Partner Audit Agent (MCP orchestrator) — parallel evidence" style="swimlane;horizontal=1;startSize=26;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="1280" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="s3a" value="3a User &amp; role metadata&#10;Planview Admin REST&#10;90-day activity · roles · modules" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#d6b656;" vertex="1" parent="s3">
+          <mxGeometry x="40" y="50" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s3b" value="3b Usage maturity (optional)&#10;Planview Anvi MCP&#10;Strategic vs basic use" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#d6b656;" vertex="1" parent="s3">
+          <mxGeometry x="360" y="50" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s3c" value="3c Purchased SKUs&#10;Partner CRM / Salesforce billing&#10;Seats · ACV · renewal window" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#d6b656;" vertex="1" parent="s3">
+          <mxGeometry x="680" y="50" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s3d" value="4. Compare&#10;bought vs used →" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="s3">
+          <mxGeometry x="1000" y="65" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s4" value="Step 4 — Optimization report" style="swimlane;horizontal=1;startSize=26;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="540" width="1280" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="s4a" value="Unused shelfware modules&#10;(near-zero 90-day activity)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#82b366;" vertex="1" parent="s4">
+          <mxGeometry x="40" y="45" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s4b" value="Over-licensed users&#10;(Full / FLEX using Viewer work)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#82b366;" vertex="1" parent="s4">
+          <mxGeometry x="420" y="45" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s4c" value="Upsell signals&#10;(Kanban → Portfolios + Hub)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#82b366;" vertex="1" parent="s4">
+          <mxGeometry x="800" y="45" width="340" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="foot" value="Zero-trust: customer admin authenticates via Planview ID; read-only scopes; tokens expire; tenant isolation. Not in MVP chatbot — same AGONEAdvisor / MCP shell later." style="text;html=1;align=left;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="1200" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

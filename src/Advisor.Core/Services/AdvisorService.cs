@@ -61,6 +61,9 @@ public sealed class AdvisorService : IAdvisorService
 
         SessionDomainLocks[sessionId] = domain.Value.ToString().ToLowerInvariant();
 
+        if (domain == ProductDomain.Planview && _store.GetPlanviewDiscovery() is { } rules)
+            return await AdvisePlanviewAsync(sessionId, message, request, rules, ct);
+
         var hits = await _rag.RetrieveAsync(message, domain, _options.Rag.TopK, ct);
         var productHits = hits.Where(h => h.Product is not null).ToList();
         if (productHits.Count == 0)
@@ -99,22 +102,22 @@ public sealed class AdvisorService : IAdvisorService
             {
                 ProductId = primaryProduct.Id,
                 ProductName = primaryProduct.Name,
-                Why = Truncate(primaryProduct.Summary, 400),
+                Why = Truncate(primaryProduct.Summary, 160),
                 LicenseGuidance = new LicenseGuidance
                 {
                     Model = primaryProduct.LicensingModel,
-                    Recommendation = BuildLicenseRecommendation(primaryProduct),
+                    Recommendation = Truncate(BuildLicenseRecommendation(primaryProduct), 180),
                     RolesOrTiers = primaryProduct.RolesOrTiers.Select(r => new RoleGuidance
                     {
                         Name = r.Name,
                         WhenToUse = r.WhenToUse
-                    }).Take(6).ToList()
+                    }).Take(2).ToList()
                 }
             },
-            Addons = addons,
-            Tips = primaryProduct.Tips.Take(4).ToList(),
-            Citations = BuildCitations(primaryProduct, hits),
-            ClarifyingQuestions = SuggestFollowUps(domain.Value, primaryProduct),
+            Addons = addons.Take(2).ToList(),
+            Tips = primaryProduct.Tips.Take(1).ToList(),
+            Citations = BuildCitations(primaryProduct, hits).Take(3).ToList(),
+            ClarifyingQuestions = SuggestFollowUps(domain.Value, primaryProduct).Take(1).ToList(),
             SalesHandoff = handoff,
             SessionId = sessionId,
             Retrieved = hits.Take(5).Select(h => new RetrievalHitDto
@@ -147,6 +150,131 @@ public sealed class AdvisorService : IAdvisorService
             "AGONEAdvisor advised {Domain}/{Product} via {Engine}/{Retrieval} for session {Session}",
             domain, response.Primary?.ProductId, response.Engine, response.RetrievalBackend, sessionId);
         return response;
+    }
+
+    private async Task<AdvisorResponse> AdvisePlanviewAsync(
+        string sessionId,
+        string message,
+        ChatRequest request,
+        PlanviewDiscoveryRules rules,
+        CancellationToken ct)
+    {
+        var hits = await _rag.RetrieveAsync(message, ProductDomain.Planview, _options.Rag.TopK, ct);
+        var discovery = PlanviewDiscoveryEngine.Assess(message, rules);
+        var (productId, productName) = PlanviewDiscoveryEngine.Primary(discovery);
+        var product = _store.GetProduct(productId);
+        var handoff = BuildPlanviewHandoff(message, discovery);
+
+        var citations = rules.SourceGuides
+            .Select(title => new Citation { Title = title })
+            .ToList();
+        foreach (var hit in hits.Take(4))
+        {
+            if (citations.Any(c => c.Title == hit.Chunk.Title)) continue;
+            citations.Add(new Citation
+            {
+                Title = hit.Chunk.Title,
+                Url = hit.Chunk.Source.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? hit.Chunk.Source : null
+            });
+        }
+
+        var response = new AdvisorResponse
+        {
+            Type = "recommendation",
+            Domain = "planview",
+            Confidence = PlanviewDiscoveryEngine.Confidence(discovery),
+            Summary = Truncate(discovery.ProblemRestatement, 280),
+            Primary = new PrimaryRecommendation
+            {
+                ProductId = productId,
+                ProductName = productName,
+                Why = PlanviewDiscoveryEngine.Why(discovery),
+                LicenseGuidance = new LicenseGuidance
+                {
+                    Model = "hypothesis",
+                    Recommendation = "Commercial terms are confirmed by Aventra. This hypothesis is not a price or a seat mix."
+                }
+            },
+            Tips = string.IsNullOrWhiteSpace(discovery.Note) ? [] : [Truncate(discovery.Note, 160)],
+            Citations = citations.Take(3).ToList(),
+            ClarifyingQuestions = discovery.OpenQuestions.Take(1).ToList(),
+            SalesHandoff = handoff,
+            SessionId = sessionId,
+            Retrieved = hits.Take(3).Select(h => new RetrievalHitDto
+            {
+                ProductId = h.Chunk.ProductId,
+                Title = h.Chunk.Title,
+                Score = Math.Round(h.Score, 4),
+                Snippet = Truncate(h.Chunk.Text, 120)
+            }).ToList(),
+            Channel = NormalizeChannel(request.Channel),
+            Engine = "deterministic",
+            RetrievalBackend = _routing.LastBackend,
+            Discovery = discovery,
+            Disclaimer = "First-pass hypothesis for a consultant. Not a price quote."
+        };
+
+        // Keep discovery payload short for the chat card.
+        discovery.OpenQuestions = discovery.OpenQuestions.Take(1).ToList();
+        discovery.TriggerPhrases = discovery.TriggerPhrases.Take(3).ToList();
+        discovery.Capabilities = discovery.Capabilities.Take(2).ToList();
+
+        if (product is not null && response.Primary is not null)
+            response.Primary.ProductId = product.Id;
+
+        if (_composer.IsEnabled)
+        {
+            var grounded = await _composer.TryComposeAsync(message, ProductDomain.Planview, hits, response, ct);
+            if (grounded is not null) response = grounded;
+        }
+
+        if (_options.Agentic.Enabled && response.Channel == "internal")
+        {
+            response.AgentActions = _agents.ListTools(response.Channel)
+                .Where(t => t.Enabled)
+                .Select(t => t.Name)
+                .ToList();
+        }
+
+        _logger.LogInformation(
+            "AGONEAdvisor Planview hypothesis {Hypothesis}/{Service} via {Engine} for session {Session}",
+            discovery.Hypothesis, discovery.ServiceName, response.Engine, sessionId);
+        return response;
+    }
+
+    private SalesHandoff BuildPlanviewHandoff(string need, DiscoveryAssessment discovery)
+    {
+        var email = _options.Sales.PlanviewEmail;
+        var phone = _options.Sales.PlanviewPhone;
+        var name = string.IsNullOrWhiteSpace(_options.Sales.PlanviewContactName)
+            ? "Aventra"
+            : _options.Sales.PlanviewContactName;
+        var subject = $"Aventra discovery handoff — {discovery.Hypothesis}";
+        var body = new StringBuilder()
+            .AppendLine($"Problem: {need}")
+            .AppendLine($"Hypothesis: {discovery.Hypothesis}")
+            .AppendLine("Triggered by: " + (discovery.TriggerPhrases.Count == 0 ? "(none yet)" : string.Join(", ", discovery.TriggerPhrases)))
+            .AppendLine("Capabilities: " + (discovery.Capabilities.Count == 0 ? "(none yet)" : string.Join("; ", discovery.Capabilities)))
+            .AppendLine("Products to validate: " + (discovery.ProductsToValidate.Count == 0 ? "(none yet)" : string.Join(", ", discovery.ProductsToValidate)))
+            .AppendLine($"Aventra service: {discovery.ServiceName}")
+            .AppendLine(discovery.ServiceWhy)
+            .AppendLine("Open questions:")
+            .AppendLine(string.Join(Environment.NewLine, discovery.OpenQuestions.Select(q => "- " + q)))
+            .AppendLine($"Requested next step: {discovery.HandoffIntent}")
+            .AppendLine("Source: AGONEAdvisor")
+            .ToString();
+
+        return new SalesHandoff
+        {
+            Enabled = true,
+            ContactName = name,
+            Email = email,
+            Phone = phone,
+            Subject = subject,
+            Body = body,
+            MailtoUrl = $"mailto:{email}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}",
+            TelUrl = string.IsNullOrWhiteSpace(phone) ? string.Empty : $"tel:{Regex.Replace(phone, "[^0-9+]", string.Empty)}"
+        };
     }
 
     private static string NormalizeChannel(string? channel)

@@ -122,6 +122,7 @@ public sealed class AdvisorResponse
     public List<string> ClarifyingQuestions { get; set; } = [];
     public SalesHandoff SalesHandoff { get; set; } = new();
     public string Disclaimer { get; set; } = "Recommendations are advisory. Commercial terms are confirmed by Sales.";
+    public DiscoveryAssessment? Discovery { get; set; }
     public string SessionId { get; set; } = string.Empty;
     public string Channel { get; set; } = "customer";
     public string Engine { get; set; } = "deterministic";

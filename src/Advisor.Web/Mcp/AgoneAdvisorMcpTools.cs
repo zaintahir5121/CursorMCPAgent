@@ -29,7 +29,7 @@ public sealed class AgoneAdvisorMcpTools
         _search = search;
     }
 
-    [McpServerTool(Name = "agone_advise"), Description("AGONEAdvisor: recommend Planview or Salesforce products/licenses from a customer requirement. Returns structured JSON recommendation or clarification.")]
+    [McpServerTool(Name = "agone_advise"), Description("AGONEAdvisor: for Planview, return a first-pass discovery hypothesis, one Aventra service, and open questions. For Salesforce, recommend a product and license shape. Returns structured JSON.")]
     public async Task<string> AdviseAsync(
         [Description("Customer requirement in plain language")] string message,
         [Description("Optional domain lock: auto | planview | salesforce")] string domainPreference = "auto",

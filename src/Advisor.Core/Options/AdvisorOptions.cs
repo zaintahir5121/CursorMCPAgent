@@ -18,7 +18,7 @@ public sealed class SalesContactOptions
 {
     public string PlanviewEmail { get; set; } = "planview.sales@example.com";
     public string PlanviewPhone { get; set; } = "+1-555-0100";
-    public string PlanviewContactName { get; set; } = "Planview Sales Desk";
+    public string PlanviewContactName { get; set; } = "Aventra";
     public string SalesforceEmail { get; set; } = "salesforce.sales@example.com";
     public string SalesforcePhone { get; set; } = "+1-555-0101";
     public string SalesforceContactName { get; set; } = "Salesforce Sales Desk";

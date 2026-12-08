@@ -5,6 +5,7 @@ namespace Advisor.Core.Abstractions;
 public interface IKnowledgeStore
 {
     KnowledgeStats GetStats();
+    PlanviewDiscoveryRules? GetPlanviewDiscovery();
     IReadOnlyList<ProductRecord> GetProducts(ProductDomain? domain = null);
     ProductRecord? GetProduct(string productId);
     IReadOnlyList<KnowledgeChunk> GetChunks(ProductDomain? domain = null);

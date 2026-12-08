@@ -1,162 +1,209 @@
 {
   "domain": "planview",
-  "version": "1.0",
-  "updatedAt": "2026-03-08T00:00:00Z",
+  "version": "2026-12-08",
+  "updatedAt": "2026-12-08T00:00:00Z",
   "products": [
+    {
+      "id": "pv-discovery-method",
+      "domain": "planview",
+      "name": "Aventra Planview discovery method",
+      "category": "Discovery method",
+      "summary": "Conversation aid for Aventra marketplace discovery. Start from the business challenge, form a hypothesis, separate facts from assumptions, and hand off to a consultant. Not a scorecard or automatic product selector.",
+      "bestFor": [
+        "First-pass discovery",
+        "Qualified lead summaries",
+        "Consultant handoff"
+      ],
+      "notIdealFor": [
+        "Automatic product selection",
+        "Price quotes"
+      ],
+      "licensingModel": "not_a_sku",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Ask open questions from the discovery checklist.",
+        "Restate the problem in the customer's words.",
+        "Send pricing, a discovery session, or a workshop only with consent."
+      ],
+      "keywords": [
+        "discovery",
+        "hypothesis",
+        "gapps",
+        "relate",
+        "close",
+        "value",
+        "drops"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 1
+    },
+    {
+      "id": "pv-mixed-hypothesis",
+      "domain": "planview",
+      "name": "AdaptiveWork and Portfolios",
+      "category": "Discovery hypothesis",
+      "summary": "Both product lines stay in consideration when workflow execution and enterprise investment decisions are both essential. A Planview solution consultant validates scope, architecture, and ownership. One product does not automatically cover the other use case.",
+      "bestFor": [
+        "Mixed signals",
+        "Intake plus strategy",
+        "Delivery workflows plus funding scenarios"
+      ],
+      "notIdealFor": [
+        "Choosing one product because of user count or organisation size"
+      ],
+      "licensingModel": "not_a_sku",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Ask which decision is blocked most often, and who makes it.",
+        "Agree the next validation step with the customer and the Planview account team or solution consultant."
+      ],
+      "keywords": [
+        "mixed signals",
+        "both products",
+        "validate together"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 2
+    },
+    {
+      "id": "pv-need-evidence",
+      "domain": "planview",
+      "name": "Need more evidence",
+      "category": "Discovery hypothesis",
+      "summary": "There is not enough evidence to prefer AdaptiveWork or Portfolios. Capture the decision problem, where work breaks down, and the must-have capabilities before naming a product.",
+      "bestFor": [
+        "Early discovery",
+        "User-count-only requests",
+        "Single-phrase requests"
+      ],
+      "notIdealFor": [
+        "Guessing a product from headcount or a single phrase"
+      ],
+      "licensingModel": "not_a_sku",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Do not select a product from a single phrase, user count, or organisation size."
+      ],
+      "keywords": [
+        "need more evidence",
+        "do not decide",
+        "user count"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 3
+    },
     {
       "id": "pv-portfolios",
       "domain": "planview",
       "name": "Planview Portfolios",
       "category": "Strategic Portfolio Management",
-      "summary": "Enterprise strategy-to-delivery portfolio management for investment prioritization, OKRs, capacity planning, and scenario modeling. Formerly Planview Enterprise One.",
-      "bestFor": ["Enterprise PMO", "Transformation offices", "Strategic investment boards", "Capacity and scenario planning"],
-      "notIdealFor": ["Small team-only collaboration with no portfolio governance"],
+      "summary": "First-pass hypothesis when the core problem is which enterprise investments to prioritise, fund, and align to strategy. Planview describes Portfolios in terms of strategic alignment, investment prioritisation, funding, and capacity planning. Validate with a Planview solution consultant. Do not assume Portfolios covers configurable delivery workflows.",
+      "bestFor": [
+        "Strategy-to-work traceability",
+        "Investment trade-offs",
+        "Funding and capacity scenarios",
+        "Enterprise portfolio outcomes"
+      ],
+      "notIdealFor": [
+        "Selecting a product from user count or organisation size",
+        "Assuming Portfolios covers AdaptiveWork delivery workflows"
+      ],
       "licensingModel": "named_user_role",
       "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "Planners and portfolio managers who create and prioritize work", "pricingUnit": "named user" },
-        { "name": "Viewer", "whenToUse": "Executives consuming dashboards and reports", "pricingUnit": "named user" },
-        { "name": "Time-capture User", "whenToUse": "Resources who primarily submit time against work", "pricingUnit": "named user" }
+        {
+          "name": "Full User",
+          "whenToUse": "Planners and portfolio managers who create and prioritize work",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Viewer",
+          "whenToUse": "Executives consuming dashboards and reports",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Time-capture User",
+          "whenToUse": "Resources who primarily submit time against work",
+          "pricingUnit": "named user"
+        }
       ],
-      "addOns": ["Planview Hub", "Planview Viz"],
+      "addOns": [
+        "Planview Hub",
+        "Planview Viz"
+      ],
       "tips": [
-        "License by role mix — full users cost more than viewers.",
-        "Hub is usually needed when Jira/ADO/ServiceNow feed the portfolio.",
-        "Exact pricing is quote-based; use this as packaging guidance."
+        "Use Portfolios as a hypothesis, not a scorecard result.",
+        "If configurable workflow and enterprise investment trade-offs are both essential, validate AdaptiveWork and Portfolios together.",
+        "Exact commercial terms are confirmed by Aventra. Do not invent a price."
       ],
-      "keywords": ["spm", "portfolio", "okrs", "investment", "capacity", "scenario", "enterprise one", "strategy"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/portfolios/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "keywords": [
+        "spm",
+        "portfolio",
+        "investment",
+        "funding",
+        "capacity scenario",
+        "strategy",
+        "prioritise",
+        "enterprise one",
+        "strategy-to-work"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/portfolios/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 10
-    },
-    {
-      "id": "pv-adaptivework",
-      "domain": "planview",
-      "name": "Planview AdaptiveWork",
-      "category": "PPM / Work Management",
-      "summary": "Collaborative project and portfolio management for professional services and PPM-heavy delivery teams. Formerly Clarizen.",
-      "bestFor": ["Professional services", "Client delivery organizations", "Collaborative PPM"],
-      "notIdealFor": ["Pure enterprise SPM without project execution needs"],
-      "licensingModel": "named_user_role",
-      "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "Project/portfolio managers", "pricingUnit": "named user" },
-        { "name": "Team Member", "whenToUse": "Contributors updating tasks", "pricingUnit": "named user" },
-        { "name": "Viewer", "whenToUse": "Stakeholders needing visibility", "pricingUnit": "named user" }
-      ],
-      "addOns": ["Planview Hub"],
-      "tips": [
-        "Most customers pick one core PPM product — avoid stacking AdaptiveWork and PPM Pro without a clear split.",
-        "Size seats by role, not headcount alone."
-      ],
-      "keywords": ["adaptivework", "clarizen", "ppm", "professional services", "projects"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/adaptivework/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
-      "isActive": true,
-      "priority": 20
-    },
-    {
-      "id": "pv-ppm-pro",
-      "domain": "planview",
-      "name": "Planview PPM Pro",
-      "category": "PPM",
-      "summary": "PPM for IT PMOs and resource-centric delivery organizations. Formerly Innotas.",
-      "bestFor": ["IT PMO", "Resource capacity focused PPM", "Mid-market IT delivery"],
-      "notIdealFor": ["Enterprise strategy portfolio offices needing full SPM"],
-      "licensingModel": "named_user_role",
-      "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "PMO planners and resource managers", "pricingUnit": "named user" },
-        { "name": "Team Member", "whenToUse": "Delivery contributors", "pricingUnit": "named user" },
-        { "name": "Viewer", "whenToUse": "Leadership visibility", "pricingUnit": "named user" }
-      ],
-      "addOns": ["Planview Hub"],
-      "tips": ["Choose PPM Pro when IT resource management is the primary pain, not enterprise SPM."],
-      "keywords": ["ppm pro", "innotas", "it pmo", "resources"],
-      "sourceUrls": ["https://www.planview.com/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
-      "isActive": true,
-      "priority": 25
-    },
-    {
-      "id": "pv-projectadvantage",
-      "domain": "planview",
-      "name": "Planview ProjectAdvantage",
-      "category": "PPM",
-      "summary": "Project-centric PPM for teams needing strong project execution control. Formerly Sciforma.",
-      "bestFor": ["Project-centric PMOs", "Detailed project control and scheduling"],
-      "notIdealFor": ["Lightweight team collaboration only"],
-      "licensingModel": "named_user_role",
-      "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "Project managers and schedulers", "pricingUnit": "named user" },
-        { "name": "Contributor", "whenToUse": "Team members updating progress", "pricingUnit": "named user" }
-      ],
-      "addOns": [],
-      "tips": ["Evaluate against AdaptiveWork/PPM Pro based on delivery model, not brand alone."],
-      "keywords": ["projectadvantage", "sciforma", "scheduling", "project control"],
-      "sourceUrls": ["https://www.planview.com/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
-      "isActive": true,
-      "priority": 30
-    },
-    {
-      "id": "pv-projectplace",
-      "domain": "planview",
-      "name": "Planview ProjectPlace",
-      "category": "Team Collaboration",
-      "summary": "Team collaboration and lightweight project planning with boards, documents, and conversations.",
-      "bestFor": ["Team collaboration", "Light project planning", "Hybrid PM and team delivery"],
-      "notIdealFor": ["Enterprise investment prioritization alone"],
-      "licensingModel": "named_user",
-      "rolesOrTiers": [
-        { "name": "Named User", "whenToUse": "Anyone who plans or collaborates in workspaces", "pricingUnit": "named user" }
-      ],
-      "addOns": ["Planview Portfolios"],
-      "tips": ["Often paired upward into Portfolios when governance needs grow."],
-      "keywords": ["projectplace", "collaboration", "kanban boards", "team"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/projectplace/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
-      "isActive": true,
-      "priority": 40
-    },
-    {
-      "id": "pv-agileplace",
-      "domain": "planview",
-      "name": "Planview AgilePlace",
-      "category": "Lean / Agile Delivery",
-      "summary": "Enterprise kanban and scaled agile delivery across teams-of-teams. Formerly LeanKit.",
-      "bestFor": ["Scaled agile", "Enterprise kanban", "Flow visualization across teams"],
-      "notIdealFor": ["Traditional waterfall-only PMO without lean practices"],
-      "licensingModel": "named_user_role",
-      "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "Board owners and active contributors", "pricingUnit": "named user" }
-      ],
-      "addOns": ["Planview Viz", "Planview Hub"],
-      "tips": ["Pairs well with Viz for flow metrics across the agile toolchain."],
-      "keywords": ["agileplace", "leankit", "kanban", "scaled agile", "lean"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/agileplace/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
-      "isActive": true,
-      "priority": 35
     },
     {
       "id": "pv-hub",
       "domain": "planview",
       "name": "Planview Hub",
       "category": "Integration",
-      "summary": "Near real-time integration across Jira, Azure DevOps, ServiceNow and other delivery tools. Formerly Tasktop Hub.",
-      "bestFor": ["Toolchain synchronization", "Jira/ADO/ServiceNow integration", "Value stream connectivity"],
-      "notIdealFor": ["Organizations with a single tool and no sync needs"],
+      "summary": "Use when the need is to exchange data between Planview and other systems. Position Planview Hub, or another supported integration, only after technical validation.",
+      "bestFor": [
+        "Toolchain synchronization",
+        "Jira/ADO/ServiceNow integration",
+        "Value stream connectivity"
+      ],
+      "notIdealFor": [
+        "Organizations with a single tool and no sync needs"
+      ],
       "licensingModel": "flow_volume",
       "rolesOrTiers": [
-        { "name": "Integration flows", "whenToUse": "Size by connected systems and synchronization volume", "pricingUnit": "flow" }
+        {
+          "name": "Integration flows",
+          "whenToUse": "Size by connected systems and synchronization volume",
+          "pricingUnit": "flow"
+        }
       ],
-      "addOns": ["Planview Viz"],
+      "addOns": [
+        "Planview Viz"
+      ],
       "tips": [
-        "Licensed by integration flows / sync volume — size flows early with Sales.",
-        "Commonly adopted with Viz as the analytics layer."
+        "Name Hub as an integration hypothesis. Technical validation comes before a commitment.",
+        "Do not invent integration prices or connector coverage."
       ],
-      "keywords": ["hub", "tasktop", "jira", "azure devops", "servicenow", "integration", "sync"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/hub/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "keywords": [
+        "hub",
+        "tasktop",
+        "jira",
+        "azure devops",
+        "servicenow",
+        "integration",
+        "sync"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/hub/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 15
     },
@@ -166,20 +213,286 @@
       "name": "Planview Viz",
       "category": "Value Stream Analytics",
       "summary": "Value stream analytics and flow metrics across fragmented software delivery toolchains. Formerly Tasktop Viz.",
-      "bestFor": ["Flow metrics", "Value stream management", "Delivery performance visibility"],
-      "notIdealFor": ["Teams without multi-tool delivery data"],
+      "bestFor": [
+        "Flow metrics",
+        "Value stream management",
+        "Delivery performance visibility"
+      ],
+      "notIdealFor": [
+        "Teams without multi-tool delivery data"
+      ],
       "licensingModel": "mixed",
       "rolesOrTiers": [
-        { "name": "Users", "whenToUse": "Analysts and leaders consuming flow insights", "pricingUnit": "named user" },
-        { "name": "Data volume", "whenToUse": "Scale with connected toolchain data volume", "pricingUnit": "data volume" }
+        {
+          "name": "Users",
+          "whenToUse": "Analysts and leaders consuming flow insights",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Data volume",
+          "whenToUse": "Scale with connected toolchain data volume",
+          "pricingUnit": "data volume"
+        }
       ],
-      "addOns": ["Planview Hub"],
-      "tips": ["Hub is typically the integration layer; Viz is the reporting/analytics layer."],
-      "keywords": ["viz", "tasktop viz", "flow metrics", "value stream", "vsm"],
-      "sourceUrls": ["https://www.planview.com/products-solutions/products/viz/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "addOns": [
+        "Planview Hub"
+      ],
+      "tips": [
+        "Supporting catalog record. The Aventra first-pass map validates Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, and Hub. Confirm any other product with a Planview solution consultant.",
+        "Hub is typically the integration layer; Viz is the reporting/analytics layer."
+      ],
+      "keywords": [
+        "viz",
+        "tasktop viz",
+        "flow metrics",
+        "value stream",
+        "vsm"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/viz/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 18
+    },
+    {
+      "id": "pv-adaptivework",
+      "domain": "planview",
+      "name": "Planview AdaptiveWork",
+      "category": "PPM / Work Management",
+      "summary": "First-pass hypothesis when the core problem is how work is managed and delivered. Planview describes AdaptiveWork in terms of configurable workflows and work management, including intake, approvals, delivery coordination, and integrations. Validate with a Planview solution consultant. Do not assume AdaptiveWork covers enterprise investment scenarios.",
+      "bestFor": [
+        "Configurable workflows",
+        "Intake and approvals",
+        "Project and work coordination",
+        "Delivery visibility",
+        "Integrations"
+      ],
+      "notIdealFor": [
+        "Selecting a product from user count or organisation size",
+        "Assuming AdaptiveWork covers Portfolios investment and funding scenarios"
+      ],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        {
+          "name": "Full User",
+          "whenToUse": "Project/portfolio managers",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Team Member",
+          "whenToUse": "Contributors updating tasks",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Viewer",
+          "whenToUse": "Stakeholders needing visibility",
+          "pricingUnit": "named user"
+        }
+      ],
+      "addOns": [
+        "Planview Hub"
+      ],
+      "tips": [
+        "Use AdaptiveWork as a hypothesis, not a scorecard result.",
+        "If workflow execution and enterprise investment trade-offs are both essential, validate both products with a Planview solution consultant.",
+        "Exact commercial terms are confirmed by Aventra. Do not invent a price."
+      ],
+      "keywords": [
+        "adaptivework",
+        "clarizen",
+        "workflow",
+        "intake",
+        "approval",
+        "delivery",
+        "execution",
+        "handoff",
+        "work management"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/adaptivework/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 20
+    },
+    {
+      "id": "pv-ppm-pro",
+      "domain": "planview",
+      "name": "Planview PPM Pro",
+      "category": "PPM",
+      "summary": "PPM Pro may be considered for project and portfolio needs where it is validated against the customer's scope and requirements. It is not the default first-pass hypothesis.",
+      "bestFor": [
+        "IT PMO",
+        "Resource capacity focused PPM",
+        "Mid-market IT delivery"
+      ],
+      "notIdealFor": [
+        "Enterprise strategy portfolio offices needing full SPM"
+      ],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        {
+          "name": "Full User",
+          "whenToUse": "PMO planners and resource managers",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Team Member",
+          "whenToUse": "Delivery contributors",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Viewer",
+          "whenToUse": "Leadership visibility",
+          "pricingUnit": "named user"
+        }
+      ],
+      "addOns": [
+        "Planview Hub"
+      ],
+      "tips": [
+        "Confirm PPM Pro against scope with a Planview solution consultant. The default discovery split is AdaptiveWork for delivery workflows and Portfolios for enterprise investment decisions."
+      ],
+      "keywords": [
+        "ppm pro",
+        "innotas",
+        "it pmo",
+        "resources"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 25
+    },
+    {
+      "id": "pv-projectadvantage",
+      "domain": "planview",
+      "name": "Planview ProjectAdvantage",
+      "category": "PPM",
+      "summary": "Project-centric PPM for teams needing strong project execution control. Formerly Sciforma.",
+      "bestFor": [
+        "Project-centric PMOs",
+        "Detailed project control and scheduling"
+      ],
+      "notIdealFor": [
+        "Lightweight team collaboration only"
+      ],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        {
+          "name": "Full User",
+          "whenToUse": "Project managers and schedulers",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Contributor",
+          "whenToUse": "Team members updating progress",
+          "pricingUnit": "named user"
+        }
+      ],
+      "addOns": [],
+      "tips": [
+        "Supporting catalog record. The Aventra first-pass map validates Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, and Hub. Confirm any other product with a Planview solution consultant.",
+        "Evaluate against AdaptiveWork/PPM Pro based on delivery model, not brand alone."
+      ],
+      "keywords": [
+        "projectadvantage",
+        "sciforma",
+        "scheduling",
+        "project control"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 30
+    },
+    {
+      "id": "pv-agileplace",
+      "domain": "planview",
+      "name": "Planview AgilePlace",
+      "category": "Lean / Agile Delivery",
+      "summary": "Use when teams need to visualise Agile flow, blockers, and work in progress. Validate supporting integration needs.",
+      "bestFor": [
+        "Agile flow",
+        "Blockers and work in progress",
+        "Value stream visibility"
+      ],
+      "notIdealFor": [
+        "Traditional waterfall-only PMO without lean practices"
+      ],
+      "licensingModel": "named_user_role",
+      "rolesOrTiers": [
+        {
+          "name": "Full User",
+          "whenToUse": "Board owners and active contributors",
+          "pricingUnit": "named user"
+        }
+      ],
+      "addOns": [
+        "Planview Viz",
+        "Planview Hub"
+      ],
+      "tips": [
+        "AgilePlace is the flow hypothesis. Confirm integration needs before committing to a toolchain design."
+      ],
+      "keywords": [
+        "agileplace",
+        "leankit",
+        "kanban",
+        "scaled agile",
+        "lean"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/agileplace/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 35
+    },
+    {
+      "id": "pv-projectplace",
+      "domain": "planview",
+      "name": "Planview ProjectPlace",
+      "category": "Team Collaboration",
+      "summary": "Use when the need is to manage project work and collaboration across teams. Confirm fit against the required planning and collaboration depth.",
+      "bestFor": [
+        "Team project collaboration",
+        "Light project planning"
+      ],
+      "notIdealFor": [
+        "Enterprise investment prioritization alone"
+      ],
+      "licensingModel": "named_user",
+      "rolesOrTiers": [
+        {
+          "name": "Named User",
+          "whenToUse": "Anyone who plans or collaborates in workspaces",
+          "pricingUnit": "named user"
+        }
+      ],
+      "addOns": [
+        "Planview Portfolios"
+      ],
+      "tips": [
+        "ProjectPlace is a collaboration hypothesis. Confirm the planning depth before treating it as the portfolio system of record."
+      ],
+      "keywords": [
+        "projectplace",
+        "collaboration",
+        "kanban boards",
+        "team"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/products-solutions/products/projectplace/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 40
     },
     {
       "id": "pv-advisor",
@@ -187,17 +500,37 @@
       "name": "Planview Advisor",
       "category": "Product Portfolio",
       "summary": "Product portfolio investment decisions, uncertainty modeling, and R&D portfolio optimization.",
-      "bestFor": ["R&D portfolio", "Product investment decisions", "Uncertainty modeling"],
-      "notIdealFor": ["IT project execution tracking alone"],
+      "bestFor": [
+        "R&D portfolio",
+        "Product investment decisions",
+        "Uncertainty modeling"
+      ],
+      "notIdealFor": [
+        "IT project execution tracking alone"
+      ],
       "licensingModel": "named_user_role",
       "rolesOrTiers": [
-        { "name": "Full User", "whenToUse": "Portfolio analysts and decision makers", "pricingUnit": "named user" }
+        {
+          "name": "Full User",
+          "whenToUse": "Portfolio analysts and decision makers",
+          "pricingUnit": "named user"
+        }
       ],
       "addOns": [],
-      "tips": ["Position for product/R&D investment decisions, not delivery team collaboration."],
-      "keywords": ["advisor", "r&d", "product portfolio", "investment"],
-      "sourceUrls": ["https://www.planview.com/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "tips": [
+        "Supporting catalog record. The Aventra first-pass map validates Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, and Hub. Confirm any other product with a Planview solution consultant.",
+        "Position for product/R&D investment decisions, not delivery team collaboration."
+      ],
+      "keywords": [
+        "advisor",
+        "r&d",
+        "product portfolio",
+        "investment"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 50
     },
@@ -207,18 +540,43 @@
       "name": "Planview Release",
       "category": "Release Management",
       "summary": "Enterprise release management and deployment orchestration across DevOps pipelines. Formerly Plutora Release.",
-      "bestFor": ["Enterprise release orchestration", "Complex multi-team releases"],
-      "notIdealFor": ["Single-team continuous deploy with no release governance"],
+      "bestFor": [
+        "Enterprise release orchestration",
+        "Complex multi-team releases"
+      ],
+      "notIdealFor": [
+        "Single-team continuous deploy with no release governance"
+      ],
       "licensingModel": "mixed",
       "rolesOrTiers": [
-        { "name": "Users", "whenToUse": "Release managers and coordinators", "pricingUnit": "named user" },
-        { "name": "Release volume", "whenToUse": "Scale with release/event volume", "pricingUnit": "release volume" }
+        {
+          "name": "Users",
+          "whenToUse": "Release managers and coordinators",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Release volume",
+          "whenToUse": "Scale with release/event volume",
+          "pricingUnit": "release volume"
+        }
       ],
-      "addOns": ["Planview Verify"],
-      "tips": ["Often evaluated with Verify for test environment management."],
-      "keywords": ["release", "plutora", "deployment", "devops release"],
-      "sourceUrls": ["https://www.planview.com/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "addOns": [
+        "Planview Verify"
+      ],
+      "tips": [
+        "Supporting catalog record. The Aventra first-pass map validates Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, and Hub. Confirm any other product with a Planview solution consultant.",
+        "Often evaluated with Verify for test environment management."
+      ],
+      "keywords": [
+        "release",
+        "plutora",
+        "deployment",
+        "devops release"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 55
     },
@@ -228,20 +586,236 @@
       "name": "Planview Verify",
       "category": "Test Environment Management",
       "summary": "Centralized test environment management for complex enterprise test footprints. Formerly Plutora Test.",
-      "bestFor": ["Test environment booking", "Complex QA landscapes"],
-      "notIdealFor": ["Simple single-environment teams"],
+      "bestFor": [
+        "Test environment booking",
+        "Complex QA landscapes"
+      ],
+      "notIdealFor": [
+        "Simple single-environment teams"
+      ],
       "licensingModel": "mixed",
       "rolesOrTiers": [
-        { "name": "Users", "whenToUse": "QA and environment managers", "pricingUnit": "named user" },
-        { "name": "Environment volume", "whenToUse": "Scale with managed environments", "pricingUnit": "environment volume" }
+        {
+          "name": "Users",
+          "whenToUse": "QA and environment managers",
+          "pricingUnit": "named user"
+        },
+        {
+          "name": "Environment volume",
+          "whenToUse": "Scale with managed environments",
+          "pricingUnit": "environment volume"
+        }
       ],
-      "addOns": ["Planview Release"],
-      "tips": ["Pair with Release when release and environment governance are both pain points."],
-      "keywords": ["verify", "plutora test", "test environments", "qa"],
-      "sourceUrls": ["https://www.planview.com/"],
-      "lastVerified": "2026-03-08T00:00:00Z",
+      "addOns": [
+        "Planview Release"
+      ],
+      "tips": [
+        "Supporting catalog record. The Aventra first-pass map validates Portfolios, AdaptiveWork, PPM Pro, ProjectPlace, AgilePlace, and Hub. Confirm any other product with a Planview solution consultant.",
+        "Pair with Release when release and environment governance are both pain points."
+      ],
+      "keywords": [
+        "verify",
+        "plutora test",
+        "test environments",
+        "qa"
+      ],
+      "sourceUrls": [
+        "https://www.planview.com/"
+      ],
+      "lastVerified": "2026-12-08T00:00:00Z",
       "isActive": true,
       "priority": 60
+    },
+    {
+      "id": "pv-svc-advisory",
+      "domain": "planview",
+      "name": "PortfolioNow Advisory",
+      "category": "Aventra service",
+      "summary": "Discovery, maturity assessment, operating model, prioritisation, business case, and value roadmap when the problem, governance, or value case is not yet clear.",
+      "bestFor": [
+        "Unclear problem",
+        "Operating model",
+        "Business case",
+        "Value roadmap"
+      ],
+      "notIdealFor": [
+        "Recommending every Aventra service by default"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Default service when the gap is not yet specific enough for Launch, Managed ePMO, Analytics, Care, or AI."
+      ],
+      "keywords": [
+        "portfolionow advisory",
+        "maturity",
+        "operating model",
+        "business case"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 80
+    },
+    {
+      "id": "pv-svc-launch",
+      "domain": "planview",
+      "name": "PortfolioNow Launch",
+      "category": "Aventra service",
+      "summary": "Implementation, configuration, migration, integration, and training after a Planview product has been selected. Also described as Planview Transformation Services.",
+      "bestFor": [
+        "Implementation",
+        "Configuration",
+        "Migration",
+        "Training",
+        "Go-live"
+      ],
+      "notIdealFor": [
+        "Positioning Launch before a product fit is validated"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Recommend Launch when Planview has been selected and needs to be put into operation."
+      ],
+      "keywords": [
+        "portfolionow launch",
+        "implementation",
+        "migration",
+        "training",
+        "transformation services"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 81
+    },
+    {
+      "id": "pv-svc-epmo",
+      "domain": "planview",
+      "name": "PortfolioNow Managed ePMO",
+      "category": "Aventra service",
+      "summary": "Continuing governance cadence, portfolio reviews, benefits tracking, and PMO capacity after the operating rhythm is the confirmed need.",
+      "bestFor": [
+        "Portfolio reviews",
+        "Benefits tracking",
+        "PMO capacity",
+        "Decision cadence"
+      ],
+      "notIdealFor": [
+        "Using Managed ePMO as a substitute for product-fit discovery"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Recommend Managed ePMO for an ongoing governance cadence, not for every discovery conversation."
+      ],
+      "keywords": [
+        "managed epmo",
+        "portfolio review",
+        "benefits tracking",
+        "pmo capacity"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 82
+    },
+    {
+      "id": "pv-svc-analytics",
+      "domain": "planview",
+      "name": "PortfolioNow Analytics/Intelligence",
+      "category": "Aventra service",
+      "summary": "Dashboard, KPI, reporting, and data-flow design when leaders need trusted decision information and that is the confirmed gap.",
+      "bestFor": [
+        "Dashboards",
+        "KPI definitions",
+        "Executive reporting",
+        "Data flows"
+      ],
+      "notIdealFor": [
+        "Treating a reporting request as proof that the underlying decision problem is solved"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Confirm whether the gap is reporting itself or the investment and delivery decisions underneath it."
+      ],
+      "keywords": [
+        "analytics",
+        "dashboard",
+        "kpi",
+        "executive reporting"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 83
+    },
+    {
+      "id": "pv-svc-care",
+      "domain": "planview",
+      "name": "PortfolioNow Care",
+      "category": "Aventra service",
+      "summary": "Administration, user support, data quality, release coordination, and adoption help after go-live.",
+      "bestFor": [
+        "Live environment administration",
+        "User support",
+        "Adoption help",
+        "Release coordination"
+      ],
+      "notIdealFor": [
+        "Positioning Care before a solution is live"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Care is the post go-live service. It is not the default discovery recommendation."
+      ],
+      "keywords": [
+        "portfolionow care",
+        "user support",
+        "administration",
+        "after go-live"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 84
+    },
+    {
+      "id": "pv-svc-ai",
+      "domain": "planview",
+      "name": "AI for Portfolio Management",
+      "category": "Aventra service",
+      "summary": "Explore an AI-supported decision or automation task. Define the task, the data, and the human approval points. Validate Planview capability and integration before committing to automation.",
+      "bestFor": [
+        "AI decision support",
+        "Automation with human approval"
+      ],
+      "notIdealFor": [
+        "Committing to automation before the task, data, and approval points are defined"
+      ],
+      "licensingModel": "services_quoted",
+      "rolesOrTiers": [],
+      "addOns": [],
+      "tips": [
+        "Treat AI as a scoped use case, not as a reason to skip product-fit validation."
+      ],
+      "keywords": [
+        "ai for portfolio",
+        "automation",
+        "copilot"
+      ],
+      "sourceUrls": [],
+      "lastVerified": "2026-12-08T00:00:00Z",
+      "isActive": true,
+      "priority": 85
     }
   ]
 }

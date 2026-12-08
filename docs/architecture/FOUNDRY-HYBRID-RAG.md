@@ -29,7 +29,7 @@ AGONEAdvisor (.NET 8 on IIS)
 | Local hybrid RAG | default | Works on IIS with no cloud keys |
 | Azure OpenAI embeddings | `AzureOpenAI:Enabled` + embedding deployment | Vector scores in local RAG and AI Search |
 | Foundry chat | same section + `ChatDeployment` | Grounded JSON recommendation |
-| Azure AI Search | `AzureAiSearch:Enabled` + endpoint, key, index | Hybrid search; `POST /api/admin/kb/sync-search` |
+| Azure AI Search | `AzureAiSearch:Enabled` + endpoint, key, index | One index for Planview + Salesforce with `domain` filter; `POST /api/admin/kb/sync-search` |
 | Agentic reads | `Agentic:Enabled=true` | Internal channel lists Planview/Salesforce read tools |
 | Agentic writes | `Agentic:AllowWriteTools=true` and channel `internal` | Draft opportunity / quote packet only |
 
