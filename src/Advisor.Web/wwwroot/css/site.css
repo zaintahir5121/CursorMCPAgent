@@ -39,6 +39,8 @@ header p { margin: 0 0 18px; color: var(--muted); max-width: 38rem; line-height:
 .card .domain { display: inline-block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--muted); }
 .card h2 { font-size: 1.25rem; margin: 0 0 6px; }
 .card .why { color: var(--muted); margin: 0 0 12px; }
+.card .note { color: var(--warn); margin: 0 0 12px; }
+.card .disclaimer { color: var(--muted); font-size: 0.85rem; margin: 0 0 8px; }
 .card ul { margin: 0 0 12px; padding-left: 1.1rem; }
 .tips { border-top: 1px solid var(--line); padding-top: 10px; }
 .tips strong { color: var(--warn); }

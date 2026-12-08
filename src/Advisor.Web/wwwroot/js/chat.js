@@ -30,7 +30,58 @@
     (data.clarifyingQuestions || []).forEach((q) => addBubble(q, "bot"));
   }
 
+  function handoffLabel(intent) {
+    if (intent === "pricing") return "Request pricing";
+    if (intent === "workshop") return "Request a workshop";
+    return "Book a discovery session";
+  }
+
+  function renderDiscovery(data) {
+    const d = data.discovery;
+    const el = document.createElement("div");
+    el.className = "card";
+    const triggers = (d.triggerPhrases || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    const caps = (d.capabilities || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    const products = (d.productsToValidate || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    const questions = (d.openQuestions || []).slice(0, 2).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    const citations = (data.citations || []).map((c) => `<li>${escapeHtml(c.title)}${c.url ? ` — <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">source</a>` : ""}</li>`).join("");
+    const mail = data.salesHandoff?.mailtoUrl || "#";
+    const tel = data.salesHandoff?.telUrl || "#";
+    const title = d.hypothesis === "Both"
+      ? "AdaptiveWork and Portfolios"
+      : d.hypothesis === "NeedMoreEvidence"
+        ? "Need more evidence"
+        : d.hypothesis === "Portfolios"
+          ? "Planview Portfolios"
+          : "AdaptiveWork";
+    el.innerHTML = `
+      <div class="domain">Planview · first-pass hypothesis · ${escapeHtml(data.confidence || "medium")}</div>
+      <h2>${escapeHtml(title)}</h2>
+      <p class="why">${escapeHtml(d.problemRestatement || data.summary || "")}</p>
+      <p>${escapeHtml(data.primary?.why || "")}</p>
+      ${d.note ? `<p class="note">${escapeHtml(d.note)}</p>` : ""}
+      <strong>What you said</strong>
+      ${triggers ? `<ul>${triggers}</ul>` : "<p>No delivery or investment signal yet.</p>"}
+      ${caps ? `<strong>Capabilities</strong><ul>${caps}</ul>` : ""}
+      ${products ? `<strong>Products to validate</strong><ul>${products}</ul>` : ""}
+      <strong>Aventra service</strong>
+      <p><strong>${escapeHtml(d.serviceName || "")}</strong> — ${escapeHtml(d.serviceWhy || "")}</p>
+      ${questions ? `<strong>Open questions</strong><ul>${questions}</ul>` : ""}
+      <p class="disclaimer">${escapeHtml(data.disclaimer || "")}</p>
+      ${citations ? `<details><summary>Sources</summary><ul>${citations}</ul></details>` : ""}
+      <div class="actions">
+        ${data.salesHandoff?.enabled ? `<a class="btn primary" href="${mail}">${escapeHtml(handoffLabel(d.handoffIntent))}</a>` : ""}
+        ${data.salesHandoff?.telUrl ? `<a class="btn ghost" href="${tel}">Call Aventra</a>` : ""}
+      </div>`;
+    chat.appendChild(el);
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   function renderCard(data) {
+    if (data.discovery) {
+      renderDiscovery(data);
+      return;
+    }
     const el = document.createElement("div");
     el.className = "card";
     const roles = (data.primary?.licenseGuidance?.rolesOrTiers || [])
@@ -67,7 +118,7 @@
       .replaceAll('"', "&quot;");
   }
 
-  addBubble("Tell me what you need. I stay in Planview or Salesforce context — not both at once.", "bot");
+  addBubble("Tell me the business challenge. On Planview I return a first-pass hypothesis for a consultant to validate, not an automatic product selection.", "bot");
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
