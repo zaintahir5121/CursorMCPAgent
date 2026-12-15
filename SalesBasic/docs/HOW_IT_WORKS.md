@@ -96,7 +96,7 @@ Full screenshots-level steps: **connect-guide.html → Salesforce (Gmail trial)*
 ### Salesforce (per customer)
 
 ```text
-SalesBasic → authorize URL (prompt=consent + login_hint)
+SalesBasic → authorize URL (PKCE S256 + prompt=consent + login_hint)
     → Customer admin logs into Salesforce
     → Org grants Connected App scopes
     → callback /api/connections/salesforce/callback
