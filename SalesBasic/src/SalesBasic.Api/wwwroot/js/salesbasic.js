@@ -1,43 +1,106 @@
 (() => {
-  const launcher = document.getElementById("chatLauncher");
-  const heroOpen = document.getElementById("openChatHero");
-  const widget = document.getElementById("chatWidget");
-  const closeBtn = document.getElementById("closeChat");
   const form = document.getElementById("chatForm");
   const input = document.getElementById("chatInput");
   const messages = document.getElementById("messages");
   const quickReplies = document.getElementById("quickReplies");
   const typing = document.getElementById("typing");
   const statusPill = document.getElementById("sdrStatus");
+  const integrationStatus = document.getElementById("integrationStatus");
+  const tenantList = document.getElementById("tenantList");
+  const connectDialog = document.getElementById("connectDialog");
+  const connectForm = document.getElementById("connectForm");
+  const tenantStatus = document.getElementById("tenantStatus");
 
   let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
   let started = false;
   const params = new URLSearchParams(window.location.search);
 
-  function openWidget() {
-    widget.hidden = false;
-    input.focus();
-    if (!started) {
-      started = true;
-      startConversation();
-    }
+  async function boot() {
+    if (started) return;
+    started = true;
+    await startConversation();
   }
 
-  function closeWidget() {
-    widget.hidden = true;
-  }
-
-  launcher.addEventListener("click", openWidget);
-  heroOpen?.addEventListener("click", openWidget);
-  closeBtn.addEventListener("click", closeWidget);
-
-  form.addEventListener("submit", async (e) => {
+  form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
     await sendMessage(text);
   });
+
+  document.getElementById("newChat")?.addEventListener("click", async () => {
+    localStorage.removeItem("salesbasic.sessionId");
+    sessionId = null;
+    started = false;
+    messages.innerHTML = "";
+    renderQuickReplies([]);
+    await boot();
+  });
+
+  document.getElementById("btnConnectSf")?.addEventListener("click", () => openConnectDialog("Salesforce"));
+  document.getElementById("btnConnectPv")?.addEventListener("click", () => openConnectDialog("Planview"));
+  document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
+
+  function openConnectDialog(provider, defaults = {}) {
+    document.getElementById("tenantProvider").value = provider || "Salesforce";
+    document.getElementById("tenantCustomerKey").value = defaults.customerKey || (provider === "Salesforce" ? "gmail.com" : "my-org");
+    document.getElementById("tenantCustomerName").value = defaults.customerName || "";
+    document.getElementById("tenantLoginHint").value = defaults.loginHint || "";
+    document.getElementById("connectDialogTitle").textContent =
+      provider === "Planview" ? "Connect Planview tenant" : "Connect Salesforce org";
+    tenantStatus.textContent = "";
+    connectDialog?.showModal();
+  }
+
+  connectForm?.addEventListener("submit", async (e) => {
+    const submitter = e.submitter;
+    if (submitter?.value === "cancel") {
+      return;
+    }
+    e.preventDefault();
+    const provider = document.getElementById("tenantProvider")?.value || "Salesforce";
+    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim();
+    const customerName = document.getElementById("tenantCustomerName")?.value?.trim();
+    const loginHint = document.getElementById("tenantLoginHint")?.value?.trim();
+    if (!customerKey) return;
+    tenantStatus.textContent = "Starting admin-consent…";
+    try {
+      await startOAuth({ provider, customerKey, customerName, loginHint });
+      tenantStatus.textContent = "Consent window opened — finish sign-in there.";
+      setTimeout(() => connectDialog?.close(), 900);
+      appendMessage(
+        "assistant",
+        `Started **${provider}** admin consent for \`${customerKey}\`. After you allow access, ask me anything about that org.`,
+        "tenant"
+      );
+    } catch (err) {
+      console.error(err);
+      tenantStatus.textContent = "Could not start OAuth.";
+    }
+  });
+
+  async function startOAuth({ provider, customerKey, customerName, loginHint }) {
+    const path = provider === "Planview" ? "/api/connections/planview/start"
+      : provider === "Entra" ? "/api/connections/entra/start"
+      : "/api/connections/salesforce/start";
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerKey,
+        customerName: customerName || customerKey,
+        loginHint,
+        returnUrl: "/"
+      })
+    });
+    const data = await res.json();
+    if (data.authorizeUrl) {
+      window.open(data.authorizeUrl, "_blank", "noopener,width=720,height=780");
+    }
+    setTimeout(refreshTenantList, 1600);
+    return data;
+  }
 
   async function startConversation() {
     setTyping(true);
@@ -47,10 +110,9 @@
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
       updateStatus(data);
-      appendMessage("assistant", data.reply, data.agent);
+      appendMessage("assistant", data.reply, data.agent, data);
       renderQuickReplies(data.quickReplies || []);
 
-      // Auto form-follow-up / campaign plays from URL (?form=1&campaign=linkedin&domain=helixops.example)
       if (params.get("form") === "1") {
         await sendMessage("I submitted a demo form", {
           formSubmitted: true,
@@ -67,6 +129,21 @@
   }
 
   async function sendMessage(text, extras = {}) {
+    if (!started) await boot();
+    if (text.toLowerCase() === "open connect guide") {
+      window.open("/connect-guide.html", "_blank", "noopener");
+      appendMessage("user", text);
+      appendMessage("assistant", "Opened the **connect guide** in a new tab. Use it for Salesforce Gmail trial + Planview steps, then come back here to connect.", "tenant", {
+        GuideUrl: "/connect-guide.html",
+        connectActions: [
+          { provider: "Salesforce", label: "Connect Salesforce (admin consent)", customerKey: "gmail.com", startPath: "/api/connections/salesforce/start" },
+          { provider: "Planview", label: "Connect Planview (admin consent)", customerKey: "my-org", startPath: "/api/connections/planview/start" }
+        ]
+      });
+      renderQuickReplies(["Connect Salesforce", "Connect Planview", "What is Agentforce?"]);
+      return;
+    }
+
     appendMessage("user", text);
     renderQuickReplies([]);
     setTyping(true);
@@ -115,7 +192,6 @@
     const qual = enumLabel(rawQual, ["Unknown","Gathering","Qualified","Nurture","Disqualified"]);
     const vip = data.vipAlert ? " · VIP" : "";
     statusPill.textContent = `${goal} · ${qual}${vip}`;
-    statusPill.dataset.goal = goal;
   }
 
   function enumLabel(value, names) {
@@ -151,6 +227,34 @@
       el.appendChild(slotWrap);
     }
 
+    const actions = data?.connectActions || data?.ConnectActions;
+    if (actions?.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "connect-cards";
+      actions.forEach((action) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "connect-card";
+        btn.innerHTML = `<strong>${escapeHtml(action.label || `Connect ${action.provider}`)}</strong><span>${escapeHtml(action.provider)} · key ${escapeHtml(action.customerKey || "")}</span>`;
+        btn.addEventListener("click", () => {
+          openConnectDialog(action.provider || "Salesforce", {
+            customerKey: action.customerKey,
+            customerName: action.customerName,
+            loginHint: action.loginHint
+          });
+        });
+        wrap.appendChild(btn);
+      });
+      el.appendChild(wrap);
+    }
+
+    if (data?.guideUrl || data?.GuideUrl) {
+      const link = document.createElement("p");
+      link.style.margin = "10px 0 0";
+      link.innerHTML = `<a href="${escapeHtml(data.guideUrl || data.GuideUrl)}" target="_blank" rel="noopener">Open full connect guide →</a>`;
+      el.appendChild(link);
+    }
+
     messages.appendChild(el);
     scrollMessagesToEnd();
   }
@@ -161,7 +265,17 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = label;
-      btn.addEventListener("click", () => sendMessage(label));
+      btn.addEventListener("click", () => {
+        if (label.toLowerCase() === "connect salesforce") {
+          openConnectDialog("Salesforce");
+          return;
+        }
+        if (label.toLowerCase() === "connect planview") {
+          openConnectDialog("Planview");
+          return;
+        }
+        sendMessage(label);
+      });
       quickReplies.appendChild(btn);
     });
     scrollMessagesToEnd();
@@ -178,7 +292,8 @@
   }
 
   function formatMarkdown(text) {
-    return escapeHtml(text)
+    return escapeHtml(text || "")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/_(.+?)_/g, "<em>$1</em>")
       .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -186,63 +301,26 @@
   }
 
   function escapeHtml(text) {
-    return text
+    return String(text)
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
   }
 
-  const uploadForm = document.getElementById("uploadForm");
-  const uploadStatus = document.getElementById("uploadStatus");
-  const integrationStatus = document.getElementById("integrationStatus");
-
   async function refreshIntegrationStatus() {
     if (!integrationStatus) return;
     try {
-      const res = await fetch("/api/documents/status");
+      const res = await fetch("/api/health");
       const data = await res.json();
+      const i = data.integrations || {};
       integrationStatus.textContent =
-        `Integrations — OpenAI: ${data.azureOpenAi ? "on" : "local fallback"} · Search: ${data.azureSearch ? "on" : "local vectors"} · Salesforce: ${data.salesforce ? "on" : "sample CRM"} · Graph calendar: ${data.graphCalendar ? "on" : "local slots"} · model ${data.chatDeployment} / ${data.embeddingDeployment}`;
+        `Live — OpenAI ${yn(i.azureOpenAi)} · Search ${yn(i.azureSearch)} · SF app ${yn(i.salesforceOAuthApp)} · Planview app ${yn(i.planviewOAuthApp)} · Graph ${yn(i.graphCalendar)}. Sample data fills gaps.`;
     } catch {
       integrationStatus.textContent = "Integration status unavailable.";
     }
   }
 
-  uploadForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fileInput = document.getElementById("uploadFile");
-    const file = fileInput?.files?.[0];
-    if (!file) return;
-    const body = new FormData();
-    body.append("file", file);
-    body.append("vendor", document.getElementById("uploadVendor")?.value || "handbook");
-    const title = document.getElementById("uploadTitle")?.value?.trim();
-    if (title) body.append("title", title);
-    const headers = {};
-    const adminKey = document.getElementById("uploadAdminKey")?.value?.trim();
-    if (adminKey) headers["X-Admin-Key"] = adminKey;
-    uploadStatus.textContent = "Indexing…";
-    try {
-      const res = await fetch("/api/documents/upload", { method: "POST", body, headers });
-      const data = await res.json();
-      if (!res.ok) {
-        uploadStatus.textContent = data.message || "Upload failed.";
-        return;
-      }
-      uploadStatus.textContent = data.message || `Indexed ${data.chunkCount} chunks (${data.indexMode}).`;
-      fileInput.value = "";
-    } catch (err) {
-      console.error(err);
-      uploadStatus.textContent = "Upload failed — check the API is running.";
-    }
-  });
-
-  refreshIntegrationStatus();
-
-  const tenantForm = document.getElementById("tenantForm");
-  const tenantStatus = document.getElementById("tenantStatus");
-  const tenantOutput = document.getElementById("tenantOutput");
-  const tenantList = document.getElementById("tenantList");
+  function yn(v) { return v ? "on" : "sample"; }
 
   async function refreshTenantList() {
     if (!tenantList) return;
@@ -252,64 +330,30 @@
       tenantList.innerHTML = "";
       (data || []).forEach((c) => {
         const li = document.createElement("li");
-        li.textContent = `${c.provider} · ${c.customerName} (${c.customerKey}) · ${c.status} · consent=${c.adminConsentGranted}`;
+        li.textContent = `${c.provider} · ${c.customerName || c.customerKey} · ${c.status}`;
         tenantList.appendChild(li);
       });
       if (!data?.length) {
-        tenantList.innerHTML = "<li>No customer tenants connected yet.</li>";
+        tenantList.innerHTML = "<li>None yet — connect from chat.</li>";
       }
     } catch {
       tenantList.innerHTML = "<li>Could not load connections.</li>";
     }
   }
 
-  tenantForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const provider = document.getElementById("tenantProvider")?.value || "Salesforce";
-    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim();
-    const customerName = document.getElementById("tenantCustomerName")?.value?.trim();
-    const loginHint = document.getElementById("tenantLoginHint")?.value?.trim();
-    if (!customerKey) return;
-    tenantStatus.textContent = "Starting admin-consent OAuth…";
-    try {
-      const path = provider === "Planview" ? "/api/connections/planview/start"
-        : provider === "Entra" ? "/api/connections/entra/start"
-        : "/api/connections/salesforce/start";
-      const res = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerKey, customerName, loginHint, returnUrl: "/#tenants" })
-      });
-      const data = await res.json();
-      tenantStatus.textContent = data.message || "Redirecting…";
-      if (data.authorizeUrl) {
-        window.open(data.authorizeUrl, "_blank", "noopener,width=720,height=780");
-      }
-      setTimeout(refreshTenantList, 1500);
-    } catch (err) {
-      console.error(err);
-      tenantStatus.textContent = "Could not start OAuth.";
-    }
-  });
-
-  async function showTenantJson(path) {
-    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim() || "helixops.example";
-    tenantOutput.hidden = false;
-    tenantOutput.textContent = "Loading…";
-    try {
-      const res = await fetch(`/api/connections/${encodeURIComponent(customerKey)}/planview/${path}`);
-      const data = await res.json();
-      tenantOutput.textContent = JSON.stringify(data, null, 2);
-    } catch (err) {
-      tenantOutput.textContent = String(err);
-    }
-  }
-
-  document.getElementById("tenantHealthBtn")?.addEventListener("click", () => showTenantJson("health"));
-  document.getElementById("tenantSnapshotBtn")?.addEventListener("click", () => showTenantJson("snapshot"));
-  document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
   window.addEventListener("message", (ev) => {
-    if (ev.data?.type === "salesbasic-connected") refreshTenantList();
+    if (ev.data?.type === "salesbasic-connected") {
+      refreshTenantList();
+      appendMessage(
+        "assistant",
+        `**${ev.data.provider || "Tenant"}** connected for \`${ev.data.customerKey || "org"}\`. Ask me about accounts, licenses, health, or products — I'll use the linked tenant when relevant.`,
+        "tenant"
+      );
+      renderQuickReplies(["What licenses do we have?", "What is Agentforce?", "Book a meeting"]);
+    }
   });
+
+  refreshIntegrationStatus();
   refreshTenantList();
+  boot();
 })();

@@ -40,26 +40,48 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **{_options.ProductName}**, your AI SDR for {_options.CompanyName}.\n\n" +
-                      "I engage inbound buyers 24/7: qualify against our ICP, recommend Salesforce & Planview packages, book meetings, or hand off to sales.\n\n" +
+            Content = $"Hi — I'm **{_options.ProductName}**, your AI assistant for {_options.CompanyName}.\n\n" +
+                      "Ask me anything about **Salesforce** or **Planview** — products, licensing, packages, meetings.\n\n" +
+                      "I can also **connect your customer tenant with admin consent** (no passwords). Example: Salesforce trial signed up with Gmail → I guide you, then use that org for CRM answers.\n\n" +
                       (afterHours
-                          ? "_Human SDRs are offline right now — I can still qualify and book for the next open slots._\n\n"
+                          ? "_Human SDRs are offline right now — I can still answer and book the next open slots._\n\n"
                           : string.Empty) +
-                      "_I'm an AI assistant. Product answers use approved public sources; commercial quotes are confirmed by sales._",
+                      "Step-by-step connect guide: [/connect-guide.html](/connect-guide.html)",
             QuickReplies =
             [
-                "Salesforce",
-                "Planview",
-                "Both Salesforce & Planview",
+                "Connect Salesforce",
+                "Connect Planview",
+                "What is Agentforce?",
                 "Book a meeting",
-                "I submitted a demo form",
-                "Show interactive pitch"
+                "Open connect guide"
             ]
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
         await sessions.SaveAsync(session, ct);
-        return ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
+        var start = ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
+        start.GuideUrl = "/connect-guide.html";
+        start.ConnectActions =
+        [
+            new TenantConnectAction
+            {
+                Provider = "Salesforce",
+                Label = "Connect Salesforce (admin consent)",
+                CustomerKey = "gmail.com",
+                CustomerName = "My Salesforce trial",
+                LoginHint = null,
+                StartPath = "/api/connections/salesforce/start"
+            },
+            new TenantConnectAction
+            {
+                Provider = "Planview",
+                Label = "Connect Planview (admin consent)",
+                CustomerKey = "my-org",
+                CustomerName = "My Planview tenant",
+                StartPath = "/api/connections/planview/start"
+            }
+        ];
+        return start;
     }
 
     public async Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default)
@@ -305,12 +327,21 @@ public sealed class SalesCoordinator(
         await sessions.SaveAsync(session, ct);
 
         var governance = costMonitor.Record(result.Agent, EstimateTokens(result.Reply) / 2, EstimateTokens(result.Reply));
-        return ToResponse(session, result.Reply, result.Agent, result.QuickReplies, governance, ready: session.Meeting is not null || session.CrmLeadId is not null);
+        var response = ToResponse(session, result.Reply, result.Agent, result.QuickReplies, governance, ready: session.Meeting is not null || session.CrmLeadId is not null);
+        response.ConnectActions = result.ConnectActions;
+        response.GuideUrl = result.GuideUrl;
+        return response;
     }
 
     private IAgent SelectAgent(ConversationSession session, string message)
     {
         var lower = message.ToLowerInvariant();
+
+        if (lower.Contains("open connect guide") || lower.Contains("connect guide"))
+        {
+            var tenant = agents.First(a => a.Name == "tenant");
+            return tenant;
+        }
 
         if (lower.Contains("pitch") || lower.Contains("presentation") || lower.Contains("slides") || lower.Contains("demo deck"))
         {
@@ -324,8 +355,10 @@ public sealed class SalesCoordinator(
         }
 
         if (lower.Contains("nurture") || lower.Contains("whitepaper") || lower.Contains("webinar") ||
-            lower.Contains("trial") || lower.Contains("plg") || lower.Contains("upsell") ||
-            lower.Contains("closed-lost") || lower.Contains("maybe later") || session.Stage == ConversationStage.Nurture)
+            lower.Contains("plg") || lower.Contains("upsell") ||
+            lower.Contains("closed-lost") || lower.Contains("maybe later") ||
+            (lower.Contains("free trial") && !lower.Contains("salesforce") && !lower.Contains("connect")) ||
+            session.Stage == ConversationStage.Nurture)
         {
             return agents.First(a => a.Name == "nurture");
         }
@@ -335,8 +368,13 @@ public sealed class SalesCoordinator(
             return agents.First(a => a.Name == "recommendation");
         }
 
-        // Knowledge / RAG before licensing so handbook & "what does X say" questions retrieve indexed content
-        if (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual"))
+        // Knowledge / RAG: product questions (not bare vendor chips used by discovery)
+        var bareVendorChip = lower is "salesforce" or "planview" or "both salesforce & planview" or "both";
+        if (!bareVendorChip &&
+            (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual") ||
+             lower.Contains("agentforce") || lower.Contains("adaptivework") || lower.Contains("sales cloud") ||
+             (lower.Contains("salesforce") && lower.Length > 12) ||
+             (lower.Contains("planview") && lower.Length > 10)))
         {
             return agents.First(a => a.Name == "knowledge");
         }
@@ -365,6 +403,7 @@ public sealed class SalesCoordinator(
         || lower.StartsWith("how ")
         || lower.Contains("what does")
         || lower.Contains("tell me about")
+        || lower.Contains("explain ")
         || lower.Contains("ask about");
 
     private void ApplyRequestContext(ConversationSession session, ChatRequest request)
@@ -588,9 +627,21 @@ public sealed class SalesCoordinator(
     private static bool IsHandoffIntent(string message)
     {
         var lower = message.ToLowerInvariant();
+        // Tenant/org connect is not a sales handoff
+        if (lower.Contains("connect salesforce") || lower.Contains("connect planview") ||
+            lower.Contains("connect my org") || lower.Contains("connect my tenant") ||
+            lower.Contains("connect tenant") || lower.Contains("admin consent") ||
+            lower.Contains("link salesforce") || lower.Contains("link planview") ||
+            (lower.Contains("connect") && (lower.Contains("tenant") || lower.Contains("org") || lower.Contains("gmail"))))
+        {
+            return false;
+        }
+
         return lower.Contains("talk to sales")
-               || lower.Contains("connect me")
-               || lower.Contains("speak to")
+               || lower.Contains("connect me with sales")
+               || lower.Contains("connect me to sales")
+               || lower.Contains("speak to a human")
+               || lower.Contains("speak to sales")
                || lower.Contains("contact sales")
                || lower.Contains("handoff")
                || lower.Contains("account manager")

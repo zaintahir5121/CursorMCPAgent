@@ -51,18 +51,30 @@ Discovery Knowledge Tenant   Meeting  Recommend  Handoff
 
 ### B. Connect a customer tenant (admin consent — no passwords)
 
-1. Open landing **Tenants** (`/#tenants`)
-2. Enter customer key (domain), name, admin email hint
-3. Choose provider → **Connect with admin consent**
-4. Customer admin signs in at Salesforce / Planview / Entra and consents once
-5. Callback stores a **per-customer** refresh token under `App_Data/connections/`
-6. Agent automatically uses that customer’s APIs for health / bought / usage / CRM
+**In-product guide:** open [`/connect-guide.html`](/connect-guide.html) (linked from the chat home).
+
+1. On the chat home, click **Connect Salesforce** or **Connect Planview** (or ask the bot “Connect Salesforce”)
+2. Enter customer key (Salesforce **My Domain** prefix, or `gmail.com` for a Gmail trial demo), display name, admin login hint (e.g. `you@gmail.com`)
+3. **Start admin consent** → customer admin signs in at Salesforce / Planview and consents once
+4. Callback stores a **per-customer** refresh token under `App_Data/connections/`
+5. Ask normally afterward — you do **not** need to say “use Salesforce tenant”; the bot routes CRM / health / purchased / usage automatically
 
 **Demo without OAuth apps:** the start endpoint falls back to `/api/connections/demo` (admin consent simulated, no password collected).
 
+#### Example: Salesforce trial created with Gmail
+
+1. Sign in at [login.salesforce.com](https://login.salesforce.com) with your Gmail trial user  
+2. Setup → **My Domain** → note the prefix (customer key), or use `gmail.com` for demo  
+3. Setup → App Manager → **New Connected App** → enable OAuth  
+4. Callback: `{SALESBASIC_PUBLIC_BASE_URL}/api/connections/salesforce/callback`  
+5. Put Consumer Key/Secret in App Secrets (`SALESFORCE_CLIENT_ID` / `SALESFORCE_CLIENT_SECRET`)  
+6. In chat: Connect Salesforce → login hint = your `@gmail.com` → Allow  
+
+Full screenshots-level steps: **connect-guide.html → Salesforce (Gmail trial)**.
+
 ### C. Handbook / PDF into RAG
 
-1. Landing **Knowledge** section → upload PDF/DOCX/TXT  
+1. `POST /api/documents/upload` (or wire an admin upload later) with PDF/DOCX/TXT  
 2. Chunks → embeddings → local vectors (and Azure AI Search when configured)  
 3. Chat: “What does the handbook say about …?”
 
@@ -149,7 +161,7 @@ Without these: chunks stay in `App_Data/vectors/chunks.json`.
 | `SALESFORCE_CLIENT_SECRET` | Same Connected App → Consumer Secret |
 | `SALESFORCE_LOGIN_URL` | `https://login.salesforce.com` (prod) or `https://test.salesforce.com` (sandbox) |
 | `SALESFORCE_INSTANCE_URL` | Optional; returned by token response (e.g. `https://yourorg.my.salesforce.com`) |
-| `SALESFORCE_REFRESH_TOKEN` | Optional **global** fallback only; prefer per-customer consent via Tenants panel |
+| `SALESFORCE_REFRESH_TOKEN` | Optional **global** fallback only; prefer per-customer consent from the chat **Connect Salesforce** flow |
 
 **Connected App settings to enable:**
 - Enable OAuth Settings  

@@ -128,4 +128,39 @@ public class TenantConnectionTests
         Assert.Contains("Usage", reply.Reply, StringComparison.OrdinalIgnoreCase);
         Assert.True(reply.Prospect.PlanviewTenantHealthy);
     }
+
+    [Fact]
+    public async Task Chat_connect_salesforce_offers_admin_consent_without_saying_tenant()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        Assert.NotEmpty(start.ConnectActions);
+
+        var reply = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Connect Salesforce with my gmail.com trial you@gmail.com"
+        });
+        Assert.Equal("tenant", reply.Agent);
+        Assert.NotEmpty(reply.ConnectActions);
+        Assert.Contains(reply.ConnectActions, a => a.Provider == "Salesforce");
+        Assert.Contains("admin consent", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("/connect-guide.html", reply.GuideUrl);
+    }
+
+    [Fact]
+    public async Task Chat_product_question_routes_to_knowledge_without_vendor_chip()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        var reply = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "What is Agentforce?"
+        });
+        Assert.Equal("knowledge", reply.Agent);
+        Assert.False(string.IsNullOrWhiteSpace(reply.Reply));
+    }
 }

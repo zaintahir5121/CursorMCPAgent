@@ -126,6 +126,20 @@ public sealed class ChatResponse
     public bool ReadyForHandoff { get; set; }
     public bool VipAlert { get; set; }
     public GovernanceSnapshot Governance { get; set; } = new();
+    /// <summary>In-chat admin-consent connect buttons (Salesforce / Planview).</summary>
+    public IReadOnlyList<TenantConnectAction> ConnectActions { get; set; } = [];
+    public string? GuideUrl { get; set; }
+}
+
+/// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>
+public sealed class TenantConnectAction
+{
+    public string Provider { get; set; } = "Salesforce";
+    public string Label { get; set; } = "Connect";
+    public string CustomerKey { get; set; } = string.Empty;
+    public string? CustomerName { get; set; }
+    public string? LoginHint { get; set; }
+    public string StartPath { get; set; } = "/api/connections/salesforce/start";
 }
 
 public sealed class GovernanceSnapshot

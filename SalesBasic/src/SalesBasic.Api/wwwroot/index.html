@@ -3,195 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SalesBasic AI SDR — Piper-style inbound for Salesforce & Planview</title>
+  <title>SalesBasic — AI assistant for Salesforce &amp; Planview</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body>
-  <div class="page">
-    <header class="topbar">
-      <div class="brand">
+<body class="chat-app">
+  <div class="app-shell">
+    <aside class="rail">
+      <div class="rail-brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
-          <strong>Avantra Partners</strong>
-          <span>Salesforce &amp; Planview licensing · services · advisory</span>
+          <strong>SalesBasic</strong>
+          <span>Salesforce · Planview</span>
         </div>
       </div>
-      <nav>
-        <a href="#solutions">Solutions</a>
-        <a href="#how">How it works</a>
+      <p class="rail-copy">Ask anything. Connect your customer tenant with admin consent — no passwords.</p>
+      <div class="rail-actions">
+        <button type="button" class="btn-primary" id="btnConnectSf">Connect Salesforce</button>
+        <button type="button" class="btn-ghost" id="btnConnectPv">Connect Planview</button>
+        <a class="btn-ghost" href="/connect-guide.html">Step-by-step guide</a>
+      </div>
+      <div class="rail-status" id="integrationStatus">Checking integrations…</div>
+      <div class="rail-connections">
+        <h3>Connected tenants</h3>
+        <ul id="tenantList"><li>Loading…</li></ul>
+        <button type="button" class="linkish" id="tenantRefreshListBtn">Refresh</button>
+      </div>
+      <footer class="rail-foot">
         <a href="/swagger" target="_blank" rel="noopener">API</a>
-      </nav>
-    </header>
+        ·
+        <a href="/connect-guide.html#salesforce">Gmail trial setup</a>
+      </footer>
+    </aside>
 
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">SalesBasic AI SDR · Piper-style</p>
-          <h1>Qualify inbound. Book meetings. Sync Salesforce.</h1>
-          <p class="lede">
-            A chatbot replica of Piper’s inbound AI SDR plays: ICP qualification, VIP ABM greetings, meeting booking, deflection, nurture, and CRM handoff — for Salesforce &amp; Planview partners.
-          </p>
-          <div class="hero-actions">
-            <button type="button" class="btn-primary" id="openChatHero">Chat with the AI SDR</button>
-            <a class="btn-ghost" href="#plays">See Piper plays</a>
+    <main class="chat-main" aria-label="SalesBasic chat">
+      <header class="chat-header">
+        <div class="agent-identity">
+          <div class="avatar" aria-hidden="true">SB</div>
+          <div>
+            <strong>SalesBasic</strong>
+            <span><i class="pulse"></i> <span id="sdrStatus">Ready</span></span>
           </div>
         </div>
-        <div class="hero-panel" aria-hidden="true">
-          <div class="hero-card">
-            <div class="hero-card-header">
-              <span class="online-dot"></span>
-              SalesBasic AI SDR · 24/7
-            </div>
-            <div class="hero-card-body">
-              <div class="fake-bubble bot">You're on our VIP list — I can book a priority slot and alert your AE.</div>
-              <div class="fake-bubble user">Book a meeting</div>
-              <div class="fake-bubble bot">Tue 10:00 AM · Jordan Lee (AE) — locked. Salesforce lead created.</div>
-            </div>
-          </div>
+        <div class="chat-header-actions">
+          <button type="button" class="icon-btn" id="newChat" title="New chat" aria-label="New chat">↻</button>
         </div>
-      </section>
+      </header>
 
-      <section id="plays" class="section">
-        <h2>Piper-style plays in this chatbot</h2>
-        <div class="feature-row">
-          <article>
-            <h3>Inbound conversion</h3>
-            <p>Form follow-up, after-hours coverage, meeting booking, abandoned-slot recovery, interactive pitch, non-ICP deflection.</p>
-          </article>
-          <article>
-            <h3>ABM &amp; outbound sync</h3>
-            <p>VIP target-account greeting, campaign personalization via URL, outbound email handoff into live chat.</p>
-          </article>
-          <article>
-            <h3>Nurture &amp; expansion</h3>
-            <p>Content follow-ups, webinar lifecycle, PLG trial onboarding, closed-lost revival, customer upsell to AM.</p>
-          </article>
-        </div>
-      </section>
+      <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+      <div class="typing" id="typing" hidden>
+        <span></span><span></span><span></span>
+      </div>
 
-      <section id="how" class="section muted">
-        <h2>Architecture in this build</h2>
-        <ol class="arch-list">
-          <li><strong>Channels</strong> — Web chat widget, REST, MCP <code>/mcp</code> for Copilot Studio / Nexa</li>
-          <li><strong>RAG</strong> — Azure AI Search + embeddings (<code>text-embedding-3-large</code>) + GPT-4.2 answers, with local hybrid fallback</li>
-          <li><strong>Calendar</strong> — Microsoft Graph mailbox booking (Entra app) with local slot fallback</li>
-          <li><strong>CRM</strong> — multi-customer Salesforce admin-consent OAuth (no passwords) + account sync</li>
-          <li><strong>Planview tenants</strong> — admin-consent connect, health check, purchased SKUs, usage APIs</li>
-          <li><strong>MCP tools</strong> — <code>discovery_*</code>, <code>knowledge_*</code>, <code>advisory_*</code>, <code>ask_advisor</code></li>
-        </ol>
-      </section>
-
-      <section id="tenants" class="section muted">
-        <h2>Connect customer tenants (admin consent — no passwords)</h2>
-        <p class="lede" style="max-width:42rem">
-          Each customer admin signs in once with Salesforce / Planview / Entra admin consent.
-          Tokens are stored per customer so many users and many customers work without shared username/password.
-        </p>
-        <form class="upload-panel" id="tenantForm">
-          <label class="upload-field">
-            <span>Customer key (domain)</span>
-            <input type="text" id="tenantCustomerKey" placeholder="helixops.example" required />
-          </label>
-          <label class="upload-field">
-            <span>Customer display name</span>
-            <input type="text" id="tenantCustomerName" placeholder="HelixOps" />
-          </label>
-          <label class="upload-field">
-            <span>Admin login hint (email)</span>
-            <input type="email" id="tenantLoginHint" placeholder="admin@helixops.example" />
-          </label>
-          <label class="upload-field">
-            <span>Provider</span>
-            <select id="tenantProvider">
-              <option value="Salesforce">Salesforce (login + org consent)</option>
-              <option value="Planview">Planview tenant</option>
-              <option value="Entra">Entra admin consent</option>
-            </select>
-          </label>
-          <button type="submit" class="btn-primary" id="tenantConnectBtn">Connect with admin consent</button>
-          <p class="upload-status" id="tenantStatus" aria-live="polite"></p>
-        </form>
-        <div class="tenant-actions">
-          <button type="button" class="btn-ghost" id="tenantHealthBtn">Run Planview health check</button>
-          <button type="button" class="btn-ghost" id="tenantSnapshotBtn">Show purchased + usage</button>
-          <button type="button" class="btn-ghost" id="tenantRefreshListBtn">Refresh connections</button>
-        </div>
-        <pre class="tenant-output" id="tenantOutput" hidden></pre>
-        <ul class="tenant-list" id="tenantList"></ul>
-      </section>
-
-      <section id="knowledge" class="section">
-        <h2>Upload handbook / PDF manuals into the RAG index</h2>
-        <p class="lede" style="max-width:40rem">Drop partner handbooks, PDF manuals, or DOCX playbooks. Chunks are embedded and indexed locally (and into Azure AI Search when secrets are bound).</p>
-        <form class="upload-panel" id="uploadForm">
-          <label class="upload-field">
-            <span>File (PDF, DOCX, TXT, MD)</span>
-            <input type="file" id="uploadFile" accept=".pdf,.docx,.txt,.md,.markdown,.csv" required />
-          </label>
-          <label class="upload-field">
-            <span>Vendor tag</span>
-            <select id="uploadVendor">
-              <option value="handbook">Handbook / general</option>
-              <option value="salesforce">Salesforce</option>
-              <option value="planview">Planview</option>
-            </select>
-          </label>
-          <label class="upload-field">
-            <span>Title (optional)</span>
-            <input type="text" id="uploadTitle" placeholder="Q1 partner handbook" />
-          </label>
-          <label class="upload-field">
-            <span>Admin key (if configured)</span>
-            <input type="password" id="uploadAdminKey" placeholder="X-Admin-Key" autocomplete="off" />
-          </label>
-          <button type="submit" class="btn-primary">Index into RAG</button>
-          <p class="upload-status" id="uploadStatus" aria-live="polite"></p>
-        </form>
-        <p class="integration-status" id="integrationStatus">Checking integrations…</p>
-      </section>
+      <form class="composer" id="chatForm">
+        <input id="chatInput" type="text" autocomplete="off" placeholder="Ask about Salesforce, Planview, licenses… or connect your org" required />
+        <button type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
+      <p class="widget-footnote">Admin consent OAuth · RAG knowledge · sample data when live APIs are unset</p>
     </main>
-
-    <footer class="footer">
-      <span>SalesBasic demo · AI disclosure enabled · catalogue prices are indicative</span>
-    </footer>
   </div>
 
-  <!-- Reply.io-style floating widget -->
-  <button type="button" class="launcher" id="chatLauncher" aria-label="Open SalesBasic chat">
-    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true">
-      <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7A2.5 2.5 0 0 1 16.5 16H11l-4.2 3.2c-.7.5-1.8 0-1.8-.8V6.5Z" fill="currentColor"/>
-    </svg>
-  </button>
-
-  <section class="widget" id="chatWidget" hidden aria-label="SalesBasic chat">
-    <header class="widget-header">
-      <div class="agent-identity">
-        <div class="avatar" aria-hidden="true">SB</div>
-        <div>
-          <strong>SalesBasic AI SDR</strong>
-          <span><i class="pulse"></i> <span id="sdrStatus">Engage · Unknown</span></span>
-        </div>
+  <dialog class="connect-dialog" id="connectDialog">
+    <form method="dialog" id="connectForm" class="connect-panel">
+      <h2 id="connectDialogTitle">Connect tenant</h2>
+      <p class="lede-sm">Admin consents once in Salesforce or Planview. We store a refresh token per customer — never a password.</p>
+      <label class="upload-field">
+        <span>Provider</span>
+        <select id="tenantProvider">
+          <option value="Salesforce">Salesforce</option>
+          <option value="Planview">Planview</option>
+        </select>
+      </label>
+      <label class="upload-field">
+        <span>Customer key (My Domain or org domain)</span>
+        <input type="text" id="tenantCustomerKey" placeholder="gmail.com or my-company-dev-ed" required />
+      </label>
+      <label class="upload-field">
+        <span>Display name</span>
+        <input type="text" id="tenantCustomerName" placeholder="My Salesforce trial" />
+      </label>
+      <label class="upload-field">
+        <span>Admin login hint (email)</span>
+        <input type="email" id="tenantLoginHint" placeholder="you@gmail.com" />
+      </label>
+      <p class="upload-status" id="tenantStatus" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn-primary" value="connect" id="tenantConnectBtn">Start admin consent</button>
+        <button type="submit" class="btn-ghost" value="cancel">Cancel</button>
       </div>
-      <button type="button" class="icon-btn" id="closeChat" aria-label="Close chat">×</button>
-    </header>
-
-    <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
-    <div class="quick-replies" id="quickReplies"></div>
-    <div class="typing" id="typing" hidden>
-      <span></span><span></span><span></span>
-    </div>
-
-    <form class="composer" id="chatForm">
-      <input id="chatInput" type="text" autocomplete="off" placeholder="Ask about Salesforce, Planview, or licensing…" required />
-      <button type="submit" aria-label="Send">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
+      <p class="dialog-hint"><a href="/connect-guide.html" target="_blank" rel="noopener">Need the full guide?</a></p>
     </form>
-    <p class="widget-footnote">AI SDR · RAG handbooks · Graph calendar · Salesforce account sync</p>
-  </section>
+  </dialog>
 
   <script src="/js/salesbasic.js"></script>
 </body>

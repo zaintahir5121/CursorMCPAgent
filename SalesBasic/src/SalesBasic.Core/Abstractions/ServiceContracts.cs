@@ -140,6 +140,8 @@ public sealed class AgentResult
     public BookedMeeting? Meeting { get; set; }
     public bool TriggerHandoff { get; set; }
     public bool TriggerCrmUpsert { get; set; }
+    public IReadOnlyList<TenantConnectAction> ConnectActions { get; set; } = [];
+    public string? GuideUrl { get; set; }
 }
 
 public interface ICoordinator

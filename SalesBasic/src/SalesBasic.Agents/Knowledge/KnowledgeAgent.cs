@@ -11,8 +11,11 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
     public bool CanHandle(ConversationSession session, string userMessage)
     {
         var lower = userMessage.ToLowerInvariant();
-        if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me")
-            || lower.Contains("book a meeting") || lower.Contains("my name is") || lower.Contains("@"))
+        if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me with sales")
+            || lower.Contains("book a meeting") || lower.Contains("my name is")
+            || lower.Contains("connect salesforce") || lower.Contains("connect planview")
+            || lower.Contains("connect my org") || lower.Contains("admin consent")
+            || lower.Contains("health check") || lower.Contains("what we bought") || lower.Contains("purchased"))
         {
             return false;
         }
@@ -25,9 +28,14 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
                || lower.Contains("license")
                || lower.Contains("agentforce")
                || lower.Contains("adaptivework")
+               || lower.Contains("salesforce")
+               || lower.Contains("planview")
+               || lower.Contains("sales cloud")
                || lower.Contains("handbook")
                || lower.Contains("manual")
-               || lower.Contains("ask about");
+               || lower.Contains("ask about")
+               || lower.Contains("tell me about")
+               || lower.Contains("explain");
     }
 
     public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)

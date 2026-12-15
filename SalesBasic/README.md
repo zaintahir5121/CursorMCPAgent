@@ -36,16 +36,18 @@ dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 
-Open `http://localhost:5088` and use the chat launcher.
+Open `http://localhost:5088` — the home page **is** the chatbot. Connect Salesforce/Planview from the sidebar or in-chat buttons. Full OAuth walkthrough (including **Gmail Salesforce trial**): [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md).
 
 ### Useful endpoints
 
 - `POST /api/chat/start`
 - `POST /api/chat/message`
 - `POST /api/chat/{sessionId}/handoff`
+- `POST /api/connections/salesforce/start` · `POST /api/connections/planview/start`
 - `GET /api/catalogue`
 - `GET /api/knowledge/search?q=Agentforce`
 - `GET /api/health`
+- Connect guide: `http://localhost:5088/connect-guide.html`
 - MCP: `http://localhost:5088/mcp`
 - Swagger: `http://localhost:5088/swagger`
 

@@ -165,9 +165,9 @@ public sealed class ConnectionsController(
                + "<h1>" + safeProvider + " connected</h1>"
                + "<p>Customer <strong>" + safeName + "</strong> (" + safeKey + ") granted admin consent.</p>"
                + "<p>Mode: " + safeMode + ". SalesBasic will use this customer's APIs automatically — no password stored.</p>"
-               + "<p><a href=\"/#tenants\">Back to tenant connections</a></p></div>"
+               + "<p><a href=\"/\">Back to SalesBasic chat</a></p></div>"
                + "<script>try{window.opener&&window.opener.postMessage({type:'salesbasic-connected',provider:"
                + jsProvider + ",customerKey:" + jsKey + "},'*');}catch(e){}"
-               + "setTimeout(function(){location.href='/#tenants';},1200);</script></body></html>";
+               + "setTimeout(function(){location.href='/';},1200);</script></body></html>";
     }
 }

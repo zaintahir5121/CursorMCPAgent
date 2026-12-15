@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect guide — Salesforce &amp; Planview admin consent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="rail-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <strong>SalesBasic connect guide</strong>
+        <span>Admin consent · no passwords</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="guide-main">
+    <section class="guide-hero">
+      <h1>Connect a customer tenant — step by step</h1>
+      <p class="lede">
+        Use this page when you have a <strong>Salesforce trial signed up with Gmail</strong>, or a Planview tenant.
+        SalesBasic never asks for or stores your password. The customer admin signs in once and grants consent.
+      </p>
+      <div class="guide-jump">
+        <a class="btn-primary" href="#salesforce">Salesforce (Gmail trial)</a>
+        <a class="btn-ghost" href="#planview">Planview</a>
+        <a class="btn-ghost" href="#chat">Use in the chatbot</a>
+      </div>
+    </section>
+
+    <section id="salesforce" class="guide-card">
+      <h2>Salesforce — Gmail trial → admin consent</h2>
+      <p>Example: you created a Salesforce trial / Developer Edition with <code>you@gmail.com</code>.</p>
+
+      <h3>Step 1 — Sign in to your trial org</h3>
+      <ol>
+        <li>Open <a href="https://login.salesforce.com" target="_blank" rel="noopener">login.salesforce.com</a></li>
+        <li>Sign in with the <strong>same Gmail</strong> you used for the trial (or the username Salesforce emailed you)</li>
+        <li>Confirm you land in Setup / Lightning for <em>your</em> org (not a partner’s)</li>
+      </ol>
+
+      <h3>Step 2 — Note your My Domain (customer key)</h3>
+      <ol>
+        <li>Gear → <strong>Setup</strong></li>
+        <li>Quick Find → <strong>My Domain</strong></li>
+        <li>Copy the domain prefix, e.g. <code>curious-fox-1234</code> from <code>curious-fox-1234.my.salesforce.com</code></li>
+        <li>Use that as the <strong>Customer key</strong> in SalesBasic (or use <code>gmail.com</code> for a quick demo connect)</li>
+      </ol>
+
+      <h3>Step 3 — Create a Connected App (one-time, in your trial)</h3>
+      <ol>
+        <li>Setup → Quick Find → <strong>App Manager</strong> → <strong>New Connected App</strong></li>
+        <li>Name: <code>SalesBasic</code> · API name: <code>SalesBasic</code> · Contact email: your Gmail</li>
+        <li>Enable <strong>OAuth Settings</strong></li>
+        <li><strong>Callback URL</strong> (must match your running app):
+          <pre><code>http://localhost:5088/api/connections/salesforce/callback</code></pre>
+          For a deployed host use <code>{SALESBASIC_PUBLIC_BASE_URL}/api/connections/salesforce/callback</code>
+        </li>
+        <li>Selected OAuth scopes: <strong>Manage user data via APIs (api)</strong>, <strong>Perform requests at any time (refresh_token, offline_access)</strong></li>
+        <li>Save → <strong>Continue</strong> → Manage Consumer Details → copy <strong>Consumer Key</strong> and <strong>Consumer Secret</strong></li>
+      </ol>
+
+      <h3>Step 4 — Put credentials in App Secrets (live OAuth)</h3>
+      <p>In Cursor: <a href="https://cursor.com/dashboard/apps/security/secrets" target="_blank" rel="noopener">Apps → App Secrets</a></p>
+      <table>
+        <thead><tr><th>Secret</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td><code>SALESFORCE_CLIENT_ID</code></td><td>Consumer Key</td></tr>
+          <tr><td><code>SALESFORCE_CLIENT_SECRET</code></td><td>Consumer Secret</td></tr>
+          <tr><td><code>SALESFORCE_LOGIN_URL</code></td><td><code>https://login.salesforce.com</code> (trial/prod)</td></tr>
+          <tr><td><code>SALESBASIC_PUBLIC_BASE_URL</code></td><td><code>http://localhost:5088</code> (or your public HTTPS URL)</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Until secrets are bound, SalesBasic still offers <strong>demo admin consent</strong> (simulated connect + sample CRM) so the bot keeps working.</p>
+
+      <h3>Step 5 — Connect from the chatbot</h3>
+      <ol>
+        <li>Open the chat home → <strong>Connect Salesforce</strong></li>
+        <li>Customer key = My Domain prefix (or <code>gmail.com</code>)</li>
+        <li>Login hint = <code>you@gmail.com</code></li>
+        <li>Click <strong>Start admin consent</strong> → Salesforce login → Allow</li>
+        <li>Popup confirms connected → ask the bot anything about your accounts / products</li>
+      </ol>
+
+      <div class="callout">
+        <strong>What “admin consent” means here</strong>
+        <p>You approve the Connected App once while logged into the org. SalesBasic keeps a refresh token keyed by customer — it never stores your Gmail password.</p>
+      </div>
+    </section>
+
+    <section id="planview" class="guide-card">
+      <h2>Planview — tenant health, purchased, usage</h2>
+
+      <h3>Step 1 — Get OAuth app credentials</h3>
+      <ol>
+        <li>Ask your Planview partner / AE for an <strong>OAuth / API application</strong> (AdaptiveWork or your product)</li>
+        <li>Register redirect:
+          <pre><code>{SALESBASIC_PUBLIC_BASE_URL}/api/connections/planview/callback</code></pre>
+        </li>
+        <li>Collect Client ID, Client Secret, Auth URL, Token URL, API base URL</li>
+      </ol>
+
+      <h3>Step 2 — App Secrets</h3>
+      <table>
+        <thead><tr><th>Secret</th><th>Where from</th></tr></thead>
+        <tbody>
+          <tr><td><code>PLANVIEW_CLIENT_ID</code></td><td>Planview OAuth app</td></tr>
+          <tr><td><code>PLANVIEW_CLIENT_SECRET</code></td><td>Same app</td></tr>
+          <tr><td><code>PLANVIEW_AUTH_URL</code></td><td>Authorize endpoint for your region</td></tr>
+          <tr><td><code>PLANVIEW_TOKEN_URL</code></td><td>Token endpoint</td></tr>
+          <tr><td><code>PLANVIEW_API_BASE_URL</code></td><td>REST base for health / entitlements / usage</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Without secrets: use <strong>Connect Planview</strong> in demo mode — sample SKUs/usage load from <code>data/samples/planview-tenants.json</code>.</p>
+
+      <h3>Step 3 — Connect in chat</h3>
+      <ol>
+        <li>Chat → <strong>Connect Planview</strong></li>
+        <li>Customer key = tenant domain / id your admin uses</li>
+        <li>Admin consents → then ask: “what did we buy?” or “run a health check”</li>
+      </ol>
+    </section>
+
+    <section id="chat" class="guide-card">
+      <h2>Using the chatbot after connect</h2>
+      <ul>
+        <li>You do <strong>not</strong> need to say “use Salesforce tenant” — ask normally</li>
+        <li>Examples: <em>What is Agentforce?</em> · <em>What licenses do we have?</em> · <em>Show health and usage</em> · <em>Book a meeting</em></li>
+        <li>Product Q&amp;A uses RAG (sample knowledge + uploads); org data uses the connected tenant when available</li>
+      </ul>
+      <p><a class="btn-primary" href="/">Open SalesBasic chat</a></p>
+    </section>
+  </main>
+</body>
+</html>
