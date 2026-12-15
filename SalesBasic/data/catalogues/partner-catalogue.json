@@ -1,0 +1,68 @@
+[
+  {
+    "id": "sf-ent-license-bundle",
+    "vendor": "Salesforce",
+    "name": "Salesforce Enterprise License + Onboarding",
+    "edition": "Enterprise",
+    "description": "Sales Cloud Enterprise licenses with partner-led onboarding, lead/opportunity process design, and admin enablement for mid-market teams.",
+    "listPriceMonthly": 165,
+    "currency": "USD",
+    "tags": ["license", "implementation", "sales cloud", "enterprise"],
+    "idealFor": ["growing sales teams", "crm modernization", "license expansion"]
+  },
+  {
+    "id": "sf-agentforce-starter",
+    "vendor": "Salesforce",
+    "name": "Agentforce Sales Starter Pack",
+    "edition": "Agentforce for Sales",
+    "description": "Partner package to stand up Agentforce engagement + lead nurturing patterns, grounded knowledge, and meeting handoff to AEs.",
+    "listPriceMonthly": 150,
+    "currency": "USD",
+    "tags": ["agentforce", "ai", "engagement", "license"],
+    "idealFor": ["inbound website conversion", "ai sdr", "lead nurturing"]
+  },
+  {
+    "id": "pv-adaptivework-pro",
+    "vendor": "Planview",
+    "name": "Planview AdaptiveWork Professional",
+    "edition": "Professional",
+    "description": "AdaptiveWork licenses with PMO process workshop and project template setup for services/delivery organizations.",
+    "listPriceMonthly": 55,
+    "currency": "USD",
+    "tags": ["license", "adaptivework", "ppm", "implementation"],
+    "idealFor": ["pmo", "professional services", "project delivery"]
+  },
+  {
+    "id": "pv-hub-sf-integration",
+    "vendor": "Planview",
+    "name": "Planview Hub ↔ Salesforce Integration",
+    "edition": "Hub",
+    "description": "Integration advisory and Hub configuration to sync Salesforce opportunities into Planview delivery projects with status feedback loops.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["integration", "hub", "salesforce", "bundle", "services"],
+    "idealFor": ["dual-stack", "crm to delivery", "integration"]
+  },
+  {
+    "id": "dual-stack-growth",
+    "vendor": "Partner Bundle",
+    "name": "Salesforce + Planview Growth Bundle",
+    "edition": "Partner",
+    "description": "Combined Salesforce CRM licenses/services and Planview AdaptiveWork with Hub integration and a joint success plan — ideal when buyers need CRM and delivery alignment.",
+    "listPriceMonthly": 210,
+    "currency": "USD",
+    "tags": ["bundle", "integration", "license", "implementation", "salesforce", "planview"],
+    "idealFor": ["both platforms", "partner advisory", "end-to-end lead to delivery"]
+  },
+  {
+    "id": "advisory-retainer",
+    "vendor": "Partner Bundle",
+    "name": "Partner Advisory Retainer",
+    "edition": "Services",
+    "description": "Monthly advisory hours for licensing guidance, roadmap workshops, and co-selling support across Salesforce and Planview.",
+    "listPriceMonthly": 4800,
+    "currency": "USD",
+    "tags": ["advisory", "services", "retainer"],
+    "idealFor": ["ongoing partner support", "complex licensing", "executive advisory"]
+  }
+]

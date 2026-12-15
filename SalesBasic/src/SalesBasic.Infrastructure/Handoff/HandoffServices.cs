@@ -1,0 +1,85 @@
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using SalesBasic.Core.Abstractions;
+using SalesBasic.Core.Models;
+using SalesBasic.Core.Options;
+
+namespace SalesBasic.Infrastructure.Handoff;
+
+public sealed class TeamsSalesNotifier(
+    IHttpClientFactory httpClientFactory,
+    IOptions<SalesBasicOptions> options,
+    ILogger<TeamsSalesNotifier> logger) : ISalesNotifier
+{
+    public async Task NotifyAsync(HandoffPacket packet, CancellationToken ct = default)
+    {
+        var webhook = options.Value.TeamsWebhookUrl;
+        var payload = new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    content = new
+                    {
+                        schema = "http://adaptivecards.io/schemas/adaptive-card.json",
+                        type = "AdaptiveCard",
+                        version = "1.4",
+                        body = new object[]
+                        {
+                            new { type = "TextBlock", weight = "Bolder", size = "Medium", text = "SalesBasic handoff" },
+                            new { type = "TextBlock", text = packet.Summary, wrap = true },
+                            new { type = "TextBlock", text = $"Lead: {packet.Crm?.LeadId} | Opportunity: {packet.Crm?.OpportunityId}", wrap = true }
+                        }
+                    }
+                }
+            }
+        };
+
+        var archive = Path.Combine(Path.GetFullPath(options.Value.AnalyticsPath), "teams-notifications");
+        Directory.CreateDirectory(archive);
+        await File.WriteAllTextAsync(
+            Path.Combine(archive, $"{packet.SessionId}.json"),
+            JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }),
+            ct);
+
+        if (string.IsNullOrWhiteSpace(webhook))
+        {
+            logger.LogInformation("Teams webhook not configured; archived notification for {SessionId}", packet.SessionId);
+            return;
+        }
+
+        var client = httpClientFactory.CreateClient(nameof(TeamsSalesNotifier));
+        var response = await client.PostAsJsonAsync(webhook, payload, ct);
+        logger.LogInformation("Teams notify status={Status} session={SessionId}", response.StatusCode, packet.SessionId);
+    }
+}
+
+public sealed class FileAnalyticsSink(IOptions<SalesBasicOptions> options, ILogger<FileAnalyticsSink> logger) : IAnalyticsSink
+{
+    public async Task PublishHandoffAsync(HandoffPacket packet, CancellationToken ct = default)
+    {
+        var root = Path.GetFullPath(Path.Combine(options.Value.AnalyticsPath, "powerbi"));
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "handoffs.jsonl");
+        var line = JsonSerializer.Serialize(new
+        {
+            packet.SessionId,
+            packet.Prospect.Company,
+            packet.Prospect.Email,
+            Interest = packet.Prospect.Interest.ToString(),
+            packet.Prospect.FitScore,
+            PackageId = packet.Recommendation?.PackageId,
+            LeadId = packet.Crm?.LeadId,
+            OpportunityId = packet.Crm?.OpportunityId,
+            packet.CreatedAt
+        });
+        await File.AppendAllTextAsync(path, line + Environment.NewLine, ct);
+        logger.LogInformation("Analytics handoff appended for {SessionId}", packet.SessionId);
+    }
+}

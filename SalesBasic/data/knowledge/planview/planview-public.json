@@ -1,0 +1,34 @@
+[
+  {
+    "id": "pv-overview",
+    "vendor": "planview",
+    "title": "Planview portfolio and work management",
+    "summary": "Planview helps organizations connect strategy to delivery with portfolio management, Agile planning, project delivery, and resource management. Typical buyer personas include PMO, product ops, and IT leaders who need visibility across initiatives.",
+    "source": "https://www.planview.com/",
+    "tags": ["ppm", "portfolio", "pmo", "planning", "license"]
+  },
+  {
+    "id": "pv-adaptivework",
+    "vendor": "planview",
+    "title": "Planview AdaptiveWork",
+    "summary": "AdaptiveWork (formerly Clarizen) is Planview's collaborative work management / PPM solution used for project execution, demand intake, and professional services delivery. It is frequently integrated with CRM systems such as Salesforce.",
+    "source": "https://www.planview.com/products-solutions/products/adaptivework/",
+    "tags": ["adaptivework", "ppm", "psa", "delivery", "implementation"]
+  },
+  {
+    "id": "pv-hub-salesforce",
+    "vendor": "planview",
+    "title": "Planview Hub + Salesforce integration",
+    "summary": "Planview Hub provides near real-time, no-code integration between Salesforce and Planview tools. Common flows create projects from opportunities and sync status, custom fields, comments, and attachments between CRM and delivery teams.",
+    "source": "https://www.planview.com/products-solutions/products/hub/integrations/salesforce/",
+    "tags": ["hub", "integration", "salesforce", "sync", "opportunity"]
+  },
+  {
+    "id": "pv-anvi",
+    "vendor": "planview",
+    "title": "Planview Anvi AI",
+    "summary": "Planview Anvi is AI for connected work—insights, recommendations, and agents across portfolio and delivery data. It complements CRM sales agents rather than replacing inbound lead-generation chat on a partner website.",
+    "source": "https://www.planview.com/ai/",
+    "tags": ["anvi", "ai", "portfolio", "agents"]
+  }
+]
