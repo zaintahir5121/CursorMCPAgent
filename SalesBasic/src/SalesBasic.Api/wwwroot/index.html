@@ -95,7 +95,11 @@
   <dialog class="connect-dialog" id="connectDialog">
     <form method="dialog" id="connectForm" class="connect-panel">
       <h2 id="connectDialogTitle">Connect tenant</h2>
-      <p class="lede-sm">Real admin consent only. Configure OAuth in Settings first if Connect returns “not configured”.</p>
+      <p class="lede-sm">
+        Bridge pattern: you sign in with your admin <strong>email/password (or SSO) on Salesforce or Planview</strong>, then click Allow.
+        SalesBasic never sees or stores that password — only the OAuth refresh token for this customer.
+        Configure the Connected App in Settings first if Connect says “not configured”.
+      </p>
       <label class="upload-field"><span>Provider</span>
         <select id="tenantProvider">
           <option value="Salesforce">Salesforce</option>
@@ -108,12 +112,12 @@
       <label class="upload-field"><span>Display name</span>
         <input type="text" id="tenantCustomerName" placeholder="Acme Corp" />
       </label>
-      <label class="upload-field"><span>Admin login hint (email)</span>
+      <label class="upload-field"><span>Admin email (login hint only — password is entered on Salesforce/Planview)</span>
         <input type="email" id="tenantLoginHint" placeholder="admin@customer.com" />
       </label>
       <p class="upload-status" id="tenantStatus" aria-live="polite"></p>
       <div class="dialog-actions">
-        <button type="submit" class="btn-primary" value="connect">Start real admin consent</button>
+        <button type="submit" class="btn-primary" value="connect">Open vendor login → Allow</button>
         <button type="submit" class="btn-ghost" value="cancel" formnovalidate>Cancel</button>
       </div>
     </form>

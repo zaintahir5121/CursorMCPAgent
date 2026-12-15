@@ -180,8 +180,10 @@ public sealed class SalesCoordinator(
             return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
         }
 
-        // VIP proactive greeting reinforcement when company first captured
-        if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted"))
+        // VIP proactive greeting when company first captured — skip if this turn is a tenant-bridge ask
+        var tenantAgentEarly = agents.FirstOrDefault(a => a.Name == "tenant");
+        var tenantBridgeTurn = tenantAgentEarly is not null && tenantAgentEarly.CanHandle(session, request.Message);
+        if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && !tenantBridgeTurn)
         {
             session.Metadata["vip-greeted"] = "1";
             var guide = guides.GetById(session.Prospect.AccountGuideId ?? "target-account-vip");
@@ -353,6 +355,18 @@ public sealed class SalesCoordinator(
             return tenantAgent;
         }
 
+        // Bound live tenant: CRM-ish questions stay on the tenant bridge, not product RAG
+        var bound = !string.IsNullOrWhiteSpace(session.Prospect.BoundCustomerKey)
+                    || !string.IsNullOrWhiteSpace(session.Metadata.GetValueOrDefault("boundCustomerKey"));
+        if (bound && tenantAgent is not null &&
+            (lower.Contains("account") || lower.Contains("contact") || lower.Contains("lead")
+             || lower.Contains("opportunit") || lower.Contains("pipeline") || lower.Contains("crm")
+             || lower.Contains("health") || lower.Contains("usage") || lower.Contains("purchased")
+             || lower.Contains("show me") || lower.Contains("list ") || lower.Contains("how many")))
+        {
+            return tenantAgent;
+        }
+
         if (lower.Contains("nurture") || lower.Contains("whitepaper") || lower.Contains("webinar") ||
             lower.Contains("plg") || lower.Contains("upsell") ||
             lower.Contains("closed-lost") || lower.Contains("maybe later") ||
@@ -368,6 +382,7 @@ public sealed class SalesCoordinator(
         }
 
         // Knowledge / RAG: product questions (not bare vendor chips used by discovery)
+        // Skip when the ask is clearly live CRM for a bound org (tenant CanHandle should have caught it)
         var bareVendorChip = lower is "salesforce" or "planview" or "both salesforce & planview" or "both";
         if (!bareVendorChip &&
             (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual") ||
@@ -417,6 +432,20 @@ public sealed class SalesCoordinator(
         if (!string.IsNullOrWhiteSpace(request.CompanyDomainHint))
         {
             session.Metadata["domainHint"] = request.CompanyDomainHint;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.BoundCustomerKey))
+        {
+            var key = request.BoundCustomerKey.Trim().ToLowerInvariant();
+            session.Prospect.BoundCustomerKey = key;
+            session.Prospect.PlanviewCustomerKey = key;
+            session.Metadata["domainHint"] = key;
+            session.Metadata["boundCustomerKey"] = key;
+            if (!string.IsNullOrWhiteSpace(request.BoundProvider))
+            {
+                session.Prospect.BoundProvider = request.BoundProvider;
+                session.Metadata["boundProvider"] = request.BoundProvider;
+            }
         }
 
         if (request.IsTrialUser)

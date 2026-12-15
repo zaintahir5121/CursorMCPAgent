@@ -15,8 +15,22 @@
   const settingsStatus = document.getElementById("settingsStatus");
 
   let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
+  let boundCustomerKey = localStorage.getItem("salesbasic.boundCustomerKey") || null;
+  let boundProvider = localStorage.getItem("salesbasic.boundProvider") || null;
   let started = false;
   const params = new URLSearchParams(window.location.search);
+
+  function persistBoundTenant(customerKey, provider) {
+    if (!customerKey) return;
+    boundCustomerKey = customerKey;
+    boundProvider = provider || boundProvider || "Salesforce";
+    localStorage.setItem("salesbasic.boundCustomerKey", boundCustomerKey);
+    localStorage.setItem("salesbasic.boundProvider", boundProvider);
+    const select = document.getElementById("sfProbeCustomer");
+    if (select && [...select.options].some((o) => o.value === boundCustomerKey)) {
+      select.value = boundCustomerKey;
+    }
+  }
 
   document.getElementById("btnConnectSf")?.addEventListener("click", () => openConnectDialog("Salesforce"));
   document.getElementById("btnConnectPv")?.addEventListener("click", () => openConnectDialog("Planview"));
@@ -229,7 +243,9 @@
         message: text,
         channel: "web",
         campaignSource: extras.campaignSource || params.get("campaign") || undefined,
-        companyDomainHint: extras.companyDomainHint || params.get("domain") || undefined,
+        companyDomainHint: extras.companyDomainHint || params.get("domain") || boundCustomerKey || undefined,
+        boundCustomerKey: extras.boundCustomerKey || boundCustomerKey || undefined,
+        boundProvider: extras.boundProvider || boundProvider || undefined,
         formSubmitted: !!extras.formSubmitted || params.get("form") === "1",
         isTrialUser: params.get("trial") === "1",
         isExistingCustomer: params.get("customer") === "1"
@@ -501,14 +517,19 @@
 
   window.addEventListener("message", (ev) => {
     if (ev.data?.type === "salesbasic-connected") {
+      const key = ev.data.customerKey || boundCustomerKey;
+      const provider = ev.data.provider || "Salesforce";
+      persistBoundTenant(key, provider);
       refreshTenantList();
       appendMessage(
         "assistant",
-        `**${ev.data.provider || "Tenant"}** connected for \`${ev.data.customerKey || "org"}\` with real admin consent. Ask about accounts, licenses, health, or products — live tenant data is used when available; otherwise advisory RAG.`,
+        `**${provider}** connected for \`${key || "org"}\`. You signed in on ${provider}'s page (password never stored here). Binding this tenant to chat — ask “show my accounts”, “list opportunities”, or “run SF health check”.`,
         "tenant"
       );
-      renderQuickReplies(["Run SF health check", "Fetch Accounts", "Fetch Opportunities", "What is Agentforce?"]);
-      refreshTenantList();
+      renderQuickReplies(["Show my Accounts", "Show Opportunities", "Run SF health check", "What is Agentforce?"]);
+      if (key) {
+        sendMessage(`Use connected tenant ${key}`, { boundCustomerKey: key, boundProvider: provider });
+      }
     }
   });
 

@@ -12,7 +12,8 @@ Production-shaped **inbound AI SDR chatbot** for Salesforce + Planview partners 
 
 Prospects chat on the website → qualify → recommend → **book a meeting** or live handoff.
 
-**Full guide (flows + where to get every credential):** [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md)
+**Full guide (flows + where to get every credential):** [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md)  
+**Production bridge (multi-customer OAuth, chat Q&A, checklist):** [`docs/PRODUCTION_READY.md`](docs/PRODUCTION_READY.md)
 
 ## Architecture (as designed)
 

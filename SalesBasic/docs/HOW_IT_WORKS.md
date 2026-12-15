@@ -49,17 +49,17 @@ Discovery Knowledge Tenant   Meeting  Recommend  Handoff
 **Try without cloud:**  
 `dotnet run --project src/SalesBasic.Api` → open chat → `Both` → `HelixOps` → book a meeting.
 
-### B. Connect a customer tenant (admin consent — no passwords)
+### B. Connect a customer tenant (admin consent — no passwords in SalesBasic)
 
-**In-product guide:** open [`/connect-guide.html`](/connect-guide.html) (linked from the chat home).
+**In-product guide:** open [`/connect-guide.html`](/connect-guide.html). **Production checklist:** [`PRODUCTION_READY.md`](PRODUCTION_READY.md).
 
 1. On the chat home, click **Connect Salesforce** or **Connect Planview** (or ask the bot “Connect Salesforce”)
-2. Enter customer key (Salesforce **My Domain** prefix, or `gmail.com` for a Gmail trial demo), display name, admin login hint (e.g. `you@gmail.com`)
-3. **Start admin consent** → customer admin signs in at Salesforce / Planview and consents once
-4. Callback stores a **per-customer** refresh token under `App_Data/connections/`
-5. Ask normally afterward — you do **not** need to say “use Salesforce tenant”; the bot routes CRM / health / purchased / usage automatically
+2. Enter customer key (Salesforce **My Domain** prefix), display name, admin email as **login hint only**
+3. **Open vendor login → Allow** → admin enters email/password (or SSO) **on Salesforce/Planview**, then consents
+4. Callback stores a **per-customer** refresh token under `App_Data/connections/`; chat binds `boundCustomerKey`
+5. Ask normally afterward (“show my accounts”, “run SF health check”) — live REST for that org; RAG for product Q&A
 
-**Demo without OAuth apps:** the start endpoint falls back to `/api/connections/demo` (admin consent simulated, no password collected).
+SalesBasic **never** stores Salesforce/Planview passwords. Production keeps `AllowDemoIntegrations=false`.
 
 #### Example: Salesforce trial created with Gmail
 

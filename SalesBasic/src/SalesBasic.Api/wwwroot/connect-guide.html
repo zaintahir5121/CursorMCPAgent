@@ -25,13 +25,16 @@
     <section class="guide-hero">
       <h1>Connect Salesforce &amp; Planview for production</h1>
       <p class="lede">
-        SalesBasic stays in <strong>advisory mode</strong> (RAG) until a customer tenant is connected with real OAuth.
-        Demo access/refresh tokens are disabled. Configure the Connected App / Planview app once in <strong>Settings</strong>, then connect each customer with admin consent.
+        SalesBasic is a <strong>multi-customer bridge</strong>: any org admin signs in with email/password (or SSO)
+        <strong>on Salesforce or Planview</strong>, clicks Allow, then chat can read that tenant’s live data.
+        SalesBasic never sees or stores that password — only the OAuth refresh token.
+        Until connected, the bot stays in <strong>advisory mode</strong> (RAG). Configure the Connected App once in <strong>Settings</strong>.
       </p>
       <div class="guide-jump">
         <a class="btn-primary" href="#salesforce">Salesforce</a>
         <a class="btn-ghost" href="#planview">Planview</a>
         <a class="btn-ghost" href="#urls">Where to get URLs</a>
+        <a class="btn-ghost" href="#bridge">Bridge &amp; chat</a>
         <a class="btn-ghost" href="#capabilities">What you can do</a>
       </div>
     </section>
@@ -102,13 +105,25 @@
       <h3>5. Connect the customer tenant</h3>
       <ol>
         <li>Open chat → <strong>Connect Salesforce</strong></li>
-        <li>Customer key + login hint (Gmail) → Start real admin consent → Allow</li>
-        <li>Ask CRM questions — live org data is used; product questions still use RAG</li>
+        <li>Customer key + admin email (login hint only) → <strong>Open vendor login → Allow</strong></li>
+        <li>Enter email/password on <strong>Salesforce’s page</strong> (not in SalesBasic) → Allow</li>
+        <li>Chat auto-binds that customer — ask CRM questions; product questions still use RAG</li>
       </ol>
       <div class="callout">
         <strong>If not connected</strong>
         <p>SalesBasic says <em>not connected</em> and stays in advisory (RAG) mode. It will not use dummy CRM rows or demo tokens.</p>
       </div>
+    </section>
+
+    <section id="bridge" class="guide-card">
+      <h2>Bridge pattern — any customer via chat</h2>
+      <ol>
+        <li>Your team configures <strong>one</strong> Connected App (Client ID/Secret) in Settings</li>
+        <li>Each customer admin Connects once → their org’s refresh token is stored under their <code>CustomerKey</code></li>
+        <li>After Allow, the browser keeps <code>boundCustomerKey</code> and every chat message includes it</li>
+        <li>Ask: <em>Show my Accounts</em>, <em>Show Opportunities</em>, <em>Run SF health check</em>, Planview <em>what we bought</em></li>
+      </ol>
+      <p class="note">Full production checklist: see <code>docs/PRODUCTION_READY.md</code> in the repo.</p>
     </section>
 
     <section id="planview" class="guide-card">

@@ -61,6 +61,8 @@ public sealed class ProspectProfile
     public string? SalesforceContactId { get; set; }
     public string? SalesforceContextSummary { get; set; }
     public string? PlanviewCustomerKey { get; set; }
+    public string? BoundCustomerKey { get; set; }
+    public string? BoundProvider { get; set; }
     public string? PlanviewContextSummary { get; set; }
     public bool PlanviewTenantHealthy { get; set; }
 }
@@ -104,6 +106,9 @@ public sealed class ChatRequest
     public string Channel { get; set; } = "web";
     public string? CampaignSource { get; set; }
     public string? CompanyDomainHint { get; set; }
+    /// <summary>Active connected tenant key (My Domain / customer id) for live SF/PV chat.</summary>
+    public string? BoundCustomerKey { get; set; }
+    public string? BoundProvider { get; set; }
     public bool FormSubmitted { get; set; }
     public bool IsTrialUser { get; set; }
     public bool IsExistingCustomer { get; set; }

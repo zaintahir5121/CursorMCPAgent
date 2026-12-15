@@ -245,4 +245,50 @@ public class TenantConnectionTests
         Assert.Equal("knowledge", reply.Agent);
         Assert.False(string.IsNullOrWhiteSpace(reply.Reply));
     }
+
+    [Fact]
+    public async Task BoundCustomerKey_binds_session_and_routes_crm_to_tenant()
+    {
+        await using var sp = BuildProvider();
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Salesforce,
+            CustomerKey = "northwind.example",
+            CustomerName = "Northwind",
+            LoginHint = "it@northwind.example"
+        });
+
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        var reply = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Show my Accounts",
+            BoundCustomerKey = "northwind.example",
+            BoundProvider = "Salesforce"
+        });
+
+        Assert.Equal("tenant", reply.Agent);
+        Assert.Equal("northwind.example", reply.Prospect.BoundCustomerKey);
+        Assert.Contains("northwind.example", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Salesforce", reply.Reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Connect_prompt_explains_password_stays_on_vendor()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        var reply = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Connect Salesforce for acme-dev-ed admin@acme.example"
+        });
+        Assert.Equal("tenant", reply.Agent);
+        Assert.Contains("password", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("never", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(reply.ConnectActions, a => a.Label.Contains("sign in on Salesforce", StringComparison.OrdinalIgnoreCase));
+    }
 }
