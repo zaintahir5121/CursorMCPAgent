@@ -44,6 +44,7 @@ Open `http://localhost:5088` — the home page **is** the chatbot (attractive fu
 - `POST /api/chat/message`
 - `POST /api/chat/{sessionId}/handoff`
 - `POST /api/connections/salesforce/start` · `POST /api/connections/planview/start`
+- `GET /api/connections/{customer}/salesforce/health` · `/accounts` · `/contacts` · `/opportunities` · `/leads` · `/snapshot`
 - `GET /api/catalogue`
 - `GET /api/knowledge/search?q=Agentforce`
 - `GET /api/health`

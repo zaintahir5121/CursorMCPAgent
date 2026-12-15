@@ -43,6 +43,18 @@
         <button type="button" class="linkish" id="tenantRefreshListBtn">Refresh</button>
       </div>
 
+      <div class="rail-probe" id="sfProbePanel" hidden>
+        <h3>Salesforce live check</h3>
+        <select id="sfProbeCustomer" aria-label="Salesforce customer"></select>
+        <button type="button" class="btn-primary" id="btnSfHealth">Run SF health check</button>
+        <button type="button" class="btn-ghost" id="btnSfAccounts">Fetch Accounts</button>
+        <button type="button" class="btn-ghost" id="btnSfContacts">Fetch Contacts</button>
+        <button type="button" class="btn-ghost" id="btnSfOpps">Fetch Opportunities</button>
+        <button type="button" class="btn-ghost" id="btnSfLeads">Fetch Leads</button>
+        <button type="button" class="btn-ghost" id="btnSfSnapshot">Full snapshot</button>
+        <p class="rail-probe-hint">Calls the real Salesforce REST API with your admin-consent token.</p>
+      </div>
+
       <p class="rail-foot">Advisory RAG · live APIs after consent · demo tokens off</p>
     </aside>
 

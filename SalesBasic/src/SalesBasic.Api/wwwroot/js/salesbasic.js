@@ -21,6 +21,12 @@
   document.getElementById("btnConnectSf")?.addEventListener("click", () => openConnectDialog("Salesforce"));
   document.getElementById("btnConnectPv")?.addEventListener("click", () => openConnectDialog("Planview"));
   document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
+  document.getElementById("btnSfHealth")?.addEventListener("click", () => runSalesforceProbe("health"));
+  document.getElementById("btnSfAccounts")?.addEventListener("click", () => runSalesforceProbe("accounts"));
+  document.getElementById("btnSfContacts")?.addEventListener("click", () => runSalesforceProbe("contacts"));
+  document.getElementById("btnSfOpps")?.addEventListener("click", () => runSalesforceProbe("opportunities"));
+  document.getElementById("btnSfLeads")?.addEventListener("click", () => runSalesforceProbe("leads"));
+  document.getElementById("btnSfSnapshot")?.addEventListener("click", () => runSalesforceProbe("snapshot"));
 
   ["btnOpenSettings", "btnOpenSettingsHeader"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", openSettings);
@@ -337,6 +343,12 @@
         if (lower === "connect salesforce") return openConnectDialog("Salesforce");
         if (lower === "connect planview") return openConnectDialog("Planview");
         if (lower === "open settings") return openSettings();
+        if (lower === "run sf health check") return runSalesforceProbe("health");
+        if (lower === "fetch accounts") return runSalesforceProbe("accounts");
+        if (lower === "fetch contacts") return runSalesforceProbe("contacts");
+        if (lower === "fetch opportunities") return runSalesforceProbe("opportunities");
+        if (lower === "fetch leads") return runSalesforceProbe("leads");
+        if (lower === "full snapshot") return runSalesforceProbe("snapshot");
         sendMessage(label);
       });
       quickReplies.appendChild(btn);
@@ -386,9 +398,105 @@
         tenantList.appendChild(li);
       });
       if (!live.length) tenantList.innerHTML = "<li>None yet — connect from chat.</li>";
+      updateSfProbePanel(live);
     } catch {
       tenantList.innerHTML = "<li>Could not load connections.</li>";
+      updateSfProbePanel([]);
     }
+  }
+
+  function updateSfProbePanel(connections) {
+    const panel = document.getElementById("sfProbePanel");
+    const select = document.getElementById("sfProbeCustomer");
+    if (!panel || !select) return;
+    const sf = (connections || []).filter((c) => String(c.provider) === "Salesforce" || c.provider === 0);
+    panel.hidden = sf.length === 0;
+    const previous = select.value;
+    select.innerHTML = "";
+    sf.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.customerKey;
+      opt.textContent = c.customerName || c.customerKey;
+      select.appendChild(opt);
+    });
+    if (previous && [...select.options].some((o) => o.value === previous)) {
+      select.value = previous;
+    }
+  }
+
+  async function runSalesforceProbe(kind) {
+    const customerKey = document.getElementById("sfProbeCustomer")?.value?.trim();
+    if (!customerKey) {
+      appendMessage("assistant", "Connect a Salesforce tenant first, then run the live check.", "tenant");
+      return;
+    }
+
+    const path = kind === "health" || kind === "snapshot"
+      ? `/api/connections/${encodeURIComponent(customerKey)}/salesforce/${kind}`
+      : `/api/connections/${encodeURIComponent(customerKey)}/salesforce/${encodeURIComponent(kind)}?limit=10`;
+
+    appendMessage("user", `Salesforce ${kind} for ${customerKey}`);
+    setTyping(true);
+    try {
+      const res = await fetch(path);
+      const data = await res.json();
+      appendMessage("assistant", formatSfProbe(kind, data), "tenant");
+      renderQuickReplies([
+        "Run SF health check",
+        "Fetch Accounts",
+        "Fetch Opportunities",
+        "What is Agentforce?"
+      ]);
+    } catch (err) {
+      console.error(err);
+      appendMessage("assistant", `Could not reach Salesforce probe API: ${err.message || err}`, "tenant");
+    } finally {
+      setTyping(false);
+    }
+  }
+
+  function formatSfProbe(kind, data) {
+    if (kind === "health") {
+      if (!data.healthy) {
+        return `**Salesforce health failed** for \`${data.customerKey || "?"}\`\nStatus: ${data.status}\n${data.error || ""}\nChecks: ${(data.checks || []).join("; ")}`;
+      }
+      const counts = data.recordCounts || {};
+      const countLine = Object.keys(counts).map((k) => `${k}=${counts[k]}`).join(" · ") || "n/a";
+      return `**Salesforce live health OK** (\`${data.source}\`)\n` +
+        `Org: ${data.organizationName || data.organizationId || "n/a"}\n` +
+        `User: ${data.userName || "n/a"} · ${data.userEmail || ""}\n` +
+        `Instance: \`${data.instanceUrl}\`\n` +
+        `Latency: ${data.latencyMs}ms\n` +
+        `Record counts: ${countLine}\n` +
+        `Checks: ${(data.checks || []).join("; ")}`;
+    }
+
+    if (kind === "snapshot") {
+      if (!data.found) {
+        return `**Salesforce snapshot** — not ready.\n${data.summary || data.health?.error || ""}`;
+      }
+      const lines = [
+        `**${data.summary}**`,
+        formatRecordBlock("Accounts", data.accounts),
+        formatRecordBlock("Contacts", data.contacts),
+        formatRecordBlock("Opportunities", data.opportunities),
+        formatRecordBlock("Leads", data.leads)
+      ];
+      return lines.filter(Boolean).join("\n\n");
+    }
+
+    if (!data.ok) {
+      return `**Salesforce ${kind} failed**\n${data.error || data.summary || ""}\n${data.soql ? `SOQL: \`${data.soql}\`` : ""}`;
+    }
+    const rows = (data.records || []).map((r, i) =>
+      `${i + 1}. **${r.name || r.id}**${r.extra ? ` — ${r.extra}` : ""}`
+    );
+    return `**${data.summary}**\n${data.soql ? `SOQL: \`${data.soql}\`\n` : ""}${rows.length ? rows.join("\n") : "(no rows)"}`;
+  }
+
+  function formatRecordBlock(title, rows) {
+    if (!rows?.length) return `**${title}:** (none returned)`;
+    return `**${title}:**\n` + rows.map((r, i) => `${i + 1}. ${r.name || r.id}${r.extra ? ` — ${r.extra}` : ""}`).join("\n");
   }
 
   window.addEventListener("message", (ev) => {
@@ -399,7 +507,8 @@
         `**${ev.data.provider || "Tenant"}** connected for \`${ev.data.customerKey || "org"}\` with real admin consent. Ask about accounts, licenses, health, or products — live tenant data is used when available; otherwise advisory RAG.`,
         "tenant"
       );
-      renderQuickReplies(["What licenses do we have?", "What is Agentforce?", "Book a meeting"]);
+      renderQuickReplies(["Run SF health check", "Fetch Accounts", "Fetch Opportunities", "What is Agentforce?"]);
+      refreshTenantList();
     }
   });
 

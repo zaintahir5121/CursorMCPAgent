@@ -153,6 +153,24 @@ public class TenantConnectionTests
     }
 
     [Fact]
+    public async Task Salesforce_health_reports_not_connected_without_consent()
+    {
+        await using var sp = BuildProvider();
+        var settings = sp.GetRequiredService<IIntegrationSettings>();
+        await settings.SaveAsync(new IntegrationSettingsDto { AllowDemoIntegrations = false });
+
+        var sf = sp.GetRequiredService<ISalesforceCustomerLookup>();
+        var health = await sf.HealthCheckAsync("missing-customer");
+        Assert.False(health.Healthy);
+        Assert.Equal("NotConnected", health.Status);
+        Assert.Equal("none", health.Source);
+
+        var fetch = await sf.FetchAsync("missing-customer", "accounts");
+        Assert.False(fetch.Ok);
+        Assert.Contains("not connected", fetch.Error ?? fetch.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Salesforce_authorize_url_includes_pkce_challenge()
     {
         await using var sp = BuildProvider();

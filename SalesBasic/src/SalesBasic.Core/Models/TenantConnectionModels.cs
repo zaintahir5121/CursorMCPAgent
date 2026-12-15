@@ -168,3 +168,60 @@ public sealed class ConnectionPublicView
     public string Status { get; set; } = string.Empty;
     public bool HasRefreshToken { get; set; }
 }
+
+/// <summary>Live Salesforce REST probe using the per-customer admin-consent token.</summary>
+public sealed class SalesforceHealthReport
+{
+    public bool Healthy { get; set; }
+    public string CustomerKey { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string? InstanceUrl { get; set; }
+    public string? OrganizationId { get; set; }
+    public string? OrganizationName { get; set; }
+    public string? UserId { get; set; }
+    public string? UserName { get; set; }
+    public string? UserEmail { get; set; }
+    public string ApiVersion { get; set; } = "v59.0";
+    public int LatencyMs { get; set; }
+    public string Status { get; set; } = "Unknown";
+    public string Source { get; set; } = "none"; // none | salesforce-api
+    public DateTimeOffset CheckedAt { get; set; } = DateTimeOffset.UtcNow;
+    public IReadOnlyList<string> Checks { get; set; } = [];
+    public string? Error { get; set; }
+    public Dictionary<string, int> RecordCounts { get; set; } = new();
+}
+
+public sealed class SalesforceRecordRow
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Extra { get; set; }
+    public Dictionary<string, string?> Fields { get; set; } = new();
+}
+
+public sealed class SalesforceFetchResult
+{
+    public bool Ok { get; set; }
+    public string CustomerKey { get; set; } = string.Empty;
+    public string Resource { get; set; } = string.Empty;
+    public string Source { get; set; } = "none";
+    public string? InstanceUrl { get; set; }
+    public string? Soql { get; set; }
+    public int TotalSize { get; set; }
+    public IReadOnlyList<SalesforceRecordRow> Records { get; set; } = [];
+    public string Summary { get; set; } = string.Empty;
+    public string? Error { get; set; }
+}
+
+public sealed class SalesforceTenantSnapshot
+{
+    public bool Found { get; set; }
+    public string CustomerKey { get; set; } = string.Empty;
+    public SalesforceHealthReport Health { get; set; } = new();
+    public IReadOnlyList<SalesforceRecordRow> Accounts { get; set; } = [];
+    public IReadOnlyList<SalesforceRecordRow> Contacts { get; set; } = [];
+    public IReadOnlyList<SalesforceRecordRow> Opportunities { get; set; } = [];
+    public IReadOnlyList<SalesforceRecordRow> Leads { get; set; } = [];
+    public string Summary { get; set; } = string.Empty;
+    public string Source { get; set; } = "none";
+}

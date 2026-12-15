@@ -10,6 +10,7 @@ public sealed class ConnectionsController(
     ITenantOAuthService oauth,
     ICustomerConnectionStore store,
     IPlanviewTenantClient planview,
+    ISalesforceCustomerLookup salesforce,
     IIntegrationSettings settings) : ControllerBase
 {
     [HttpGet]
@@ -146,6 +147,24 @@ public sealed class ConnectionsController(
     [HttpGet("{customerKey}/planview/snapshot")]
     public Task<PlanviewTenantSnapshot> PlanviewSnapshot(string customerKey, CancellationToken ct = default) =>
         planview.GetSnapshotAsync(customerKey, ct);
+
+    /// <summary>Live Salesforce REST health: userinfo + record counts (proves real API access).</summary>
+    [HttpGet("{customerKey}/salesforce/health")]
+    public Task<SalesforceHealthReport> SalesforceHealth(string customerKey, CancellationToken ct = default) =>
+        salesforce.HealthCheckAsync(customerKey, ct);
+
+    [HttpGet("{customerKey}/salesforce/snapshot")]
+    public Task<SalesforceTenantSnapshot> SalesforceSnapshot(string customerKey, CancellationToken ct = default) =>
+        salesforce.GetSnapshotAsync(customerKey, ct);
+
+    /// <summary>Fetch live rows: accounts | contacts | opportunities | leads | users.</summary>
+    [HttpGet("{customerKey}/salesforce/{resource}")]
+    public Task<SalesforceFetchResult> SalesforceFetch(
+        string customerKey,
+        string resource,
+        [FromQuery] int limit = 10,
+        CancellationToken ct = default) =>
+        salesforce.FetchAsync(customerKey, resource, limit, ct);
 
     [HttpDelete("{connectionId}")]
     public async Task<IActionResult> Delete(string connectionId, CancellationToken ct = default) =>

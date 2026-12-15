@@ -29,6 +29,9 @@ public interface IDocumentIngester
 public interface ISalesforceCustomerLookup
 {
     Task<SalesforceCustomerContext> LookupAsync(string? email, string? company, string? domainHint = null, CancellationToken ct = default);
+    Task<SalesforceHealthReport> HealthCheckAsync(string customerKey, CancellationToken ct = default);
+    Task<SalesforceFetchResult> FetchAsync(string customerKey, string resource, int limit = 10, CancellationToken ct = default);
+    Task<SalesforceTenantSnapshot> GetSnapshotAsync(string customerKey, CancellationToken ct = default);
 }
 
 public interface ICustomerConnectionStore

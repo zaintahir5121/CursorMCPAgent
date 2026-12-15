@@ -132,7 +132,20 @@
         <li>Read usage metrics</li>
         <li>Keep asking product questions — RAG advisory still works alongside live tenant context</li>
       </ul>
-      <p><a class="btn-primary" href="/?chat=1">Open SalesBasic chat</a></p>
+
+      <h3 id="sf-verify">Prove Salesforce REST is live</h3>
+      <p class="note">After Connect succeeds, use the sidebar <strong>Salesforce live check</strong> panel (or these APIs):</p>
+      <ul>
+        <li><code>GET /api/connections/{customerKey}/salesforce/health</code> — userinfo + Account/Contact/Opportunity/Lead counts</li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/accounts</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/contacts</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/opportunities</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/leads</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/users</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/snapshot</code> — health + sample rows</li>
+      </ul>
+      <p class="note">A healthy response with <code>source: "salesforce-api"</code> and real record counts means the agent token is talking to your org.</p>
+      <p><a class="btn-primary" href="/">Open SalesBasic chat</a></p>
     </section>
   </main>
 </body>

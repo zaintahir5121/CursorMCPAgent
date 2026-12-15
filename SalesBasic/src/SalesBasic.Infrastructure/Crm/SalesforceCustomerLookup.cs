@@ -294,6 +294,356 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
         return payload?.Records ?? [];
     }
 
+    public async Task<SalesforceHealthReport> HealthCheckAsync(string customerKey, CancellationToken ct = default)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var key = NormalizeKey(customerKey);
+        var conn = await _connections.FindAsync(TenantProvider.Salesforce, key, ct);
+        if (conn is null || (conn.AuthMode == ConnectionAuthMode.Demo && !_options.AllowDemoIntegrations))
+        {
+            return new SalesforceHealthReport
+            {
+                Healthy = false,
+                CustomerKey = key,
+                Status = "NotConnected",
+                Source = "none",
+                Error = "Salesforce is not connected for this customer. Connect with real admin consent first.",
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                Checks = ["connection missing or demo rejected"]
+            };
+        }
+
+        if (conn.AuthMode == ConnectionAuthMode.Demo)
+        {
+            return new SalesforceHealthReport
+            {
+                Healthy = false,
+                CustomerKey = key,
+                CustomerName = conn.CustomerName,
+                Status = "DemoOnly",
+                Source = "none",
+                Error = "Demo connection cannot call the real Salesforce REST API.",
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                Checks = ["demo token blocked for live REST"]
+            };
+        }
+
+        try
+        {
+            var (client, instance) = await CreateAuthedClientAsync(conn, ct);
+            var checks = new List<string>();
+
+            using var identityReq = new HttpRequestMessage(HttpMethod.Get, $"{instance}/services/oauth2/userinfo");
+            using var identityRes = await client.SendAsync(identityReq, ct);
+            var identityBody = await identityRes.Content.ReadAsStringAsync(ct);
+            if (!identityRes.IsSuccessStatusCode)
+            {
+                return new SalesforceHealthReport
+                {
+                    Healthy = false,
+                    CustomerKey = key,
+                    CustomerName = conn.CustomerName,
+                    InstanceUrl = instance,
+                    Status = "AuthFailed",
+                    Source = "salesforce-api",
+                    Error = $"userinfo {(int)identityRes.StatusCode}: {TrimErr(identityBody)}",
+                    LatencyMs = (int)sw.ElapsedMilliseconds,
+                    Checks = ["Bearer token rejected by /services/oauth2/userinfo"]
+                };
+            }
+
+            using var identityDoc = JsonDocument.Parse(identityBody);
+            var root = identityDoc.RootElement;
+            checks.Add("userinfo OK");
+
+            var counts = new Dictionary<string, int>();
+            foreach (var (label, soql) in new (string, string)[]
+                     {
+                         ("Account", "SELECT COUNT() FROM Account"),
+                         ("Contact", "SELECT COUNT() FROM Contact"),
+                         ("Opportunity", "SELECT COUNT() FROM Opportunity"),
+                         ("Lead", "SELECT COUNT() FROM Lead")
+                     })
+            {
+                try
+                {
+                    counts[label] = await CountAsync(client, instance, soql, ct);
+                    checks.Add($"{label} COUNT OK ({counts[label]})");
+                }
+                catch (Exception ex)
+                {
+                    checks.Add($"{label} COUNT failed: {ex.Message}");
+                }
+            }
+
+            sw.Stop();
+            return new SalesforceHealthReport
+            {
+                Healthy = true,
+                CustomerKey = key,
+                CustomerName = conn.CustomerName,
+                InstanceUrl = instance,
+                OrganizationId = GetJsonString(root, "organization_id"),
+                OrganizationName = GetJsonString(root, "organization_name") ?? GetJsonString(root, "name"),
+                UserId = GetJsonString(root, "user_id"),
+                UserName = GetJsonString(root, "preferred_username") ?? GetJsonString(root, "name"),
+                UserEmail = GetJsonString(root, "email"),
+                Status = "Connected",
+                Source = "salesforce-api",
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                Checks = checks,
+                RecordCounts = counts
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Salesforce health check failed for {Customer}", key);
+            return new SalesforceHealthReport
+            {
+                Healthy = false,
+                CustomerKey = key,
+                CustomerName = conn.CustomerName,
+                InstanceUrl = conn.InstanceUrl,
+                Status = "Error",
+                Source = "salesforce-api",
+                Error = ex.Message,
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                Checks = ["exception calling Salesforce REST"]
+            };
+        }
+    }
+
+    public async Task<SalesforceFetchResult> FetchAsync(string customerKey, string resource, int limit = 10, CancellationToken ct = default)
+    {
+        var key = NormalizeKey(customerKey);
+        var take = Math.Clamp(limit, 1, 50);
+        var resourceKey = (resource ?? "accounts").Trim().ToLowerInvariant();
+
+        var conn = await _connections.FindAsync(TenantProvider.Salesforce, key, ct);
+        if (conn is null || conn.AuthMode != ConnectionAuthMode.AdminConsentOAuth)
+        {
+            return new SalesforceFetchResult
+            {
+                Ok = false,
+                CustomerKey = key,
+                Resource = resourceKey,
+                Source = "none",
+                Error = "Salesforce is not connected with a real admin-consent token for this customer.",
+                Summary = "Not connected — open Connect Salesforce first."
+            };
+        }
+
+        var soql = resourceKey switch
+        {
+            "accounts" or "account" =>
+                $"SELECT Id, Name, Type, Industry, Website, Owner.Name FROM Account ORDER BY LastModifiedDate DESC LIMIT {take}",
+            "contacts" or "contact" =>
+                $"SELECT Id, Name, Email, Title, Account.Name FROM Contact ORDER BY LastModifiedDate DESC LIMIT {take}",
+            "opportunities" or "opportunity" or "opps" =>
+                $"SELECT Id, Name, StageName, Amount, IsClosed, IsWon, Account.Name FROM Opportunity ORDER BY LastModifiedDate DESC LIMIT {take}",
+            "leads" or "lead" =>
+                $"SELECT Id, Name, Company, Email, Status, LeadSource FROM Lead ORDER BY LastModifiedDate DESC LIMIT {take}",
+            "users" or "user" =>
+                $"SELECT Id, Name, Username, Email, Profile.Name FROM User WHERE IsActive = true ORDER BY LastLoginDate DESC NULLS LAST LIMIT {take}",
+            _ => null
+        };
+
+        if (soql is null)
+        {
+            return new SalesforceFetchResult
+            {
+                Ok = false,
+                CustomerKey = key,
+                Resource = resourceKey,
+                Source = "none",
+                Error = "Unknown resource. Use accounts, contacts, opportunities, leads, or users.",
+                Summary = "Supported: accounts · contacts · opportunities · leads · users"
+            };
+        }
+
+        try
+        {
+            var (client, instance) = await CreateAuthedClientAsync(conn, ct);
+            var url = $"{instance}/services/data/v59.0/query?q={Uri.EscapeDataString(soql)}";
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            using var res = await client.SendAsync(req, ct);
+            var body = await res.Content.ReadAsStringAsync(ct);
+            if (!res.IsSuccessStatusCode)
+            {
+                return new SalesforceFetchResult
+                {
+                    Ok = false,
+                    CustomerKey = key,
+                    Resource = resourceKey,
+                    Source = "salesforce-api",
+                    InstanceUrl = instance,
+                    Soql = soql,
+                    Error = $"query {(int)res.StatusCode}: {TrimErr(body)}",
+                    Summary = "Salesforce SOQL failed — check Connected App scopes include `api`."
+                };
+            }
+
+            using var doc = JsonDocument.Parse(body);
+            var total = doc.RootElement.TryGetProperty("totalSize", out var ts) ? ts.GetInt32() : 0;
+            var records = new List<SalesforceRecordRow>();
+            if (doc.RootElement.TryGetProperty("records", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var row in arr.EnumerateArray())
+                {
+                    records.Add(MapRecord(row, resourceKey));
+                }
+            }
+
+            return new SalesforceFetchResult
+            {
+                Ok = true,
+                CustomerKey = key,
+                Resource = resourceKey,
+                Source = "salesforce-api",
+                InstanceUrl = instance,
+                Soql = soql,
+                TotalSize = total,
+                Records = records,
+                Summary = $"Live Salesforce {resourceKey}: {records.Count} row(s) from `{instance}` (totalSize={total})."
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Salesforce fetch {Resource} failed for {Customer}", resourceKey, key);
+            return new SalesforceFetchResult
+            {
+                Ok = false,
+                CustomerKey = key,
+                Resource = resourceKey,
+                Source = "salesforce-api",
+                Soql = soql,
+                Error = ex.Message,
+                Summary = $"Fetch failed: {ex.Message}"
+            };
+        }
+    }
+
+    public async Task<SalesforceTenantSnapshot> GetSnapshotAsync(string customerKey, CancellationToken ct = default)
+    {
+        var health = await HealthCheckAsync(customerKey, ct);
+        if (!health.Healthy)
+        {
+            return new SalesforceTenantSnapshot
+            {
+                Found = false,
+                CustomerKey = NormalizeKey(customerKey),
+                Health = health,
+                Source = health.Source,
+                Summary = health.Error ?? "Salesforce not healthy."
+            };
+        }
+
+        var accounts = await FetchAsync(customerKey, "accounts", 5, ct);
+        var contacts = await FetchAsync(customerKey, "contacts", 5, ct);
+        var opps = await FetchAsync(customerKey, "opportunities", 5, ct);
+        var leads = await FetchAsync(customerKey, "leads", 5, ct);
+
+        return new SalesforceTenantSnapshot
+        {
+            Found = true,
+            CustomerKey = health.CustomerKey,
+            Health = health,
+            Accounts = accounts.Records,
+            Contacts = contacts.Records,
+            Opportunities = opps.Records,
+            Leads = leads.Records,
+            Source = "salesforce-api",
+            Summary =
+                $"Salesforce live for `{health.CustomerKey}` as {health.UserName ?? health.UserEmail} @ {health.InstanceUrl}. " +
+                $"Counts: Acc {health.RecordCounts.GetValueOrDefault("Account")} · " +
+                $"Con {health.RecordCounts.GetValueOrDefault("Contact")} · " +
+                $"Opp {health.RecordCounts.GetValueOrDefault("Opportunity")} · " +
+                $"Lead {health.RecordCounts.GetValueOrDefault("Lead")}."
+        };
+    }
+
+    private async Task<(HttpClient Client, string Instance)> CreateAuthedClientAsync(CustomerTenantConnection connection, CancellationToken ct)
+    {
+        var token = await _oauth.GetAccessTokenAsync(connection, ct);
+        if (string.IsNullOrWhiteSpace(token) || token.StartsWith("demo-", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("No real Salesforce access token. Reconnect with admin consent.");
+        }
+
+        var instance = (connection.InstanceUrl ?? _options.SalesforceInstanceUrl ?? "").TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(instance))
+        {
+            throw new InvalidOperationException("Missing Salesforce instance URL on the connection. Reconnect so OAuth can return instance_url.");
+        }
+
+        var client = _httpClientFactory.CreateClient(nameof(SalesforceCustomerLookup));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (client, instance);
+    }
+
+    private async Task<int> CountAsync(HttpClient client, string instance, string soql, CancellationToken ct)
+    {
+        var url = $"{instance}/services/data/v59.0/query?q={Uri.EscapeDataString(soql)}";
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        using var res = await client.SendAsync(req, ct);
+        var body = await res.Content.ReadAsStringAsync(ct);
+        res.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.TryGetProperty("totalSize", out var ts) ? ts.GetInt32() : 0;
+    }
+
+    private static SalesforceRecordRow MapRecord(JsonElement row, string resource)
+    {
+        var id = GetJsonString(row, "Id") ?? "";
+        var name = GetJsonString(row, "Name") ?? id;
+        var fields = new Dictionary<string, string?>();
+        foreach (var prop in row.EnumerateObject())
+        {
+            if (prop.Name is "attributes" or "Id" or "Name") continue;
+            fields[prop.Name] = FlattenJson(prop.Value);
+        }
+
+        var extra = resource switch
+        {
+            "accounts" => JoinFields(fields, "Type", "Industry"),
+            "contacts" => JoinFields(fields, "Email", "Title"),
+            "opportunities" => JoinFields(fields, "StageName", "Amount"),
+            "leads" => JoinFields(fields, "Company", "Status"),
+            "users" => JoinFields(fields, "Username", "Email"),
+            _ => null
+        };
+
+        return new SalesforceRecordRow { Id = id, Name = name, Extra = extra, Fields = fields };
+    }
+
+    private static string? JoinFields(Dictionary<string, string?> fields, params string[] keys)
+    {
+        var parts = keys.Select(k => fields.TryGetValue(k, out var v) ? v : null).Where(v => !string.IsNullOrWhiteSpace(v));
+        var s = string.Join(" · ", parts);
+        return string.IsNullOrWhiteSpace(s) ? null : s;
+    }
+
+    private static string? FlattenJson(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.Null => null,
+        JsonValueKind.String => el.GetString(),
+        JsonValueKind.Number => el.ToString(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Object when el.TryGetProperty("Name", out var n) => n.GetString(),
+        JsonValueKind.Object => el.ToString(),
+        _ => el.ToString()
+    };
+
+    private static string? GetJsonString(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static string NormalizeKey(string customerKey) =>
+        string.IsNullOrWhiteSpace(customerKey) ? "unknown" : customerKey.Trim().ToLowerInvariant();
+
+    private static string TrimErr(string body) =>
+        body.Length <= 400 ? body : body[..400] + "…";
+
     public async Task<CrmUpsertResult?> TryUpsertLiveAsync(ConversationSession session, CancellationToken ct = default)
     {
         if (!_options.HasSalesforce)
