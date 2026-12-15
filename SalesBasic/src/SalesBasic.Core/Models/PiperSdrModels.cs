@@ -1,6 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace SalesBasic.Core.Models;
 
 /// <summary>Piper-style primary goals the AI SDR can pursue in-chat.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SdrGoal
 {
     Engage,
@@ -13,6 +16,7 @@ public enum SdrGoal
     ClosedWonPath
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum QualificationStatus
 {
     Unknown,
@@ -22,6 +26,7 @@ public enum QualificationStatus
     Disqualified
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum VisitorSegment
 {
     Unknown,

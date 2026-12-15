@@ -110,11 +110,18 @@
 
   function updateStatus(data) {
     if (!statusPill) return;
-    const goal = data.activeGoal || "Engage";
-    const qual = data.qualification?.status || data.prospect?.qualification || "Unknown";
+    const goal = enumLabel(data.activeGoal, ["Engage","Qualify","Recommend","BookMeeting","LiveHandoff","Nurture","Deflect","ClosedWonPath"]);
+    const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
+    const qual = enumLabel(rawQual, ["Unknown","Gathering","Qualified","Nurture","Disqualified"]);
     const vip = data.vipAlert ? " · VIP" : "";
     statusPill.textContent = `${goal} · ${qual}${vip}`;
     statusPill.dataset.goal = goal;
+  }
+
+  function enumLabel(value, names) {
+    if (typeof value === "number" && names[value] != null) return names[value];
+    if (typeof value === "string" && value.length) return value;
+    return names[0] || "Unknown";
   }
 
   function appendMessage(role, content, agent, data) {

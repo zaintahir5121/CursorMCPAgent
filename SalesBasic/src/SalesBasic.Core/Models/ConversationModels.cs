@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace SalesBasic.Core.Models;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConversationStage
 {
     Greeting,
@@ -15,6 +18,7 @@ public enum ConversationStage
     Closed
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum VendorFocus
 {
     Unknown,
