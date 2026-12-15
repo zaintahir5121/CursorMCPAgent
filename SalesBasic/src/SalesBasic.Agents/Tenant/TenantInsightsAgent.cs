@@ -205,18 +205,31 @@ public sealed class TenantInsightsAgent(
 
     private async Task<AgentResult> AdvisoryOnlyAsync(ConversationSession session, string userMessage, CancellationToken ct)
     {
-        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
-        var sb = new StringBuilder();
-        sb.AppendLine("**Sales advisor (RAG)**");
-        sb.AppendLine("No customer tenant is linked for live MCP yet — answering from approved knowledge.");
-        sb.AppendLine();
-        sb.AppendLine(ragAnswer.Answer);
-        sb.AppendLine();
-        sb.AppendLine("Need live org data? Tap **Connect your Salesforce** or **Connect your Planview**. Or I can book a meeting / hand off to sales.");
+        var lower = userMessage.ToLowerInvariant();
+        var needsConnect = LooksLikeNeedsConnect(lower)
+                           || IsOrgInsightIntent(lower)
+                           || IsLiveCrmQuestion(lower);
 
-        var needsConnect = LooksLikeNeedsConnect(userMessage.ToLowerInvariant())
-                           || IsOrgInsightIntent(userMessage.ToLowerInvariant())
-                           || IsLiveCrmQuestion(userMessage.ToLowerInvariant());
+        var sb = new StringBuilder();
+        if (needsConnect)
+        {
+            sb.AppendLine("**Live org data needs a connected customer tenant**");
+            sb.AppendLine("I don't have Salesforce/Planview MCP linked for this chat yet, so I can't list your Accounts, Opportunities, or usage from a real org.");
+            sb.AppendLine();
+            sb.AppendLine("Tap **Connect your Salesforce** or **Connect your Planview** — the admin signs in on the vendor page (password never stored here), then I answer via MCP → company LLM.");
+            sb.AppendLine();
+            sb.AppendLine("Or I can **book a meeting**, **email a summary**, or **talk to sales** (creates a Salesforce Lead/Contact for our team).");
+        }
+        else
+        {
+            var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+            sb.AppendLine("**Sales advisor (RAG)**");
+            sb.AppendLine("No customer tenant is linked for live MCP yet — answering from approved knowledge.");
+            sb.AppendLine();
+            sb.AppendLine(ragAnswer.Answer);
+            sb.AppendLine();
+            sb.AppendLine("I can also book a meeting, email a summary, or hand you to sales.");
+        }
 
         return new AgentResult
         {
