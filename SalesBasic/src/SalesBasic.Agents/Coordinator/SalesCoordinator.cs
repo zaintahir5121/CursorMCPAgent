@@ -22,6 +22,7 @@ public sealed class SalesCoordinator(
     IAccountGuideService guides,
     ITargetAccountDirectory targets,
     ISalesforceCustomerLookup salesforceLookup,
+    IPlanviewTenantClient planviewTenant,
     IOptions<SalesBasicOptions> options,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
@@ -84,6 +85,7 @@ public sealed class SalesCoordinator(
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
         await EnrichFromSalesforceAsync(session, ct);
+        await EnrichFromPlanviewAsync(session, ct);
 
         // Instant form follow-up play
         if (request.FormSubmitted || LooksLikeFormFollowUp(request.Message))
@@ -315,6 +317,12 @@ public sealed class SalesCoordinator(
             return agents.First(a => a.Name == "pitch");
         }
 
+        var tenantAgent = agents.FirstOrDefault(a => a.Name == "tenant");
+        if (tenantAgent is not null && tenantAgent.CanHandle(session, message))
+        {
+            return tenantAgent;
+        }
+
         if (lower.Contains("nurture") || lower.Contains("whitepaper") || lower.Contains("webinar") ||
             lower.Contains("trial") || lower.Contains("plg") || lower.Contains("upsell") ||
             lower.Contains("closed-lost") || lower.Contains("maybe later") || session.Stage == ConversationStage.Nurture)
@@ -448,6 +456,38 @@ public sealed class SalesCoordinator(
             session.SessionId, ctx.AccountId, ctx.Source);
     }
 
+    private async Task EnrichFromPlanviewAsync(ConversationSession session, CancellationToken ct)
+    {
+        if (session.Metadata.ContainsKey("pv-enriched"))
+        {
+            return;
+        }
+
+        var key = session.Metadata.GetValueOrDefault("domainHint")
+                  ?? InferEmailDomain(session.Prospect.Email)
+                  ?? session.Prospect.Company;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var snapshot = await planviewTenant.GetSnapshotAsync(key, ct);
+        if (!snapshot.Found)
+        {
+            return;
+        }
+
+        session.Metadata["pv-enriched"] = snapshot.Source;
+        session.Prospect.PlanviewCustomerKey = snapshot.CustomerKey;
+        session.Prospect.PlanviewContextSummary = snapshot.Summary;
+        session.Prospect.PlanviewTenantHealthy = snapshot.Health.Healthy;
+        logger.LogInformation("Planview enrich session={SessionId} customer={Customer} healthy={Healthy}",
+            session.SessionId, snapshot.CustomerKey, snapshot.Health.Healthy);
+    }
+
+    private static string? InferEmailDomain(string? email) =>
+        !string.IsNullOrWhiteSpace(email) && email.Contains('@') ? email.Split('@')[^1] : null;
+
     private async Task<HandoffPacket> CompleteHandoffAsync(ConversationSession session, CancellationToken ct)
     {
         session.Stage = ConversationStage.Handoff;
@@ -532,6 +572,7 @@ public sealed class SalesCoordinator(
                 Fit score: {p.FitScore}
                 Meeting: {(session.Meeting is null ? "n/a" : $"{session.Meeting.StartUtc:u} {session.Meeting.Owner}")}
                 Recommendation: {(rec is null ? "n/a" : $"{rec.Title} [{rec.PackageId}] list={rec.Currency} {rec.ListPriceMonthly}")}
+                Planview: {p.PlanviewContextSummary ?? "n/a"}
                 """;
     }
 
@@ -615,12 +656,13 @@ public sealed class SalesCoordinator(
     private static int Priority(string name) => name switch
     {
         "discovery" => 1,
-        "knowledge" => 2,
-        "pitch" => 3,
-        "recommendation" => 4,
-        "licensing" => 5,
-        "meeting" => 6,
-        "nurture" => 7,
+        "tenant" => 2,
+        "knowledge" => 3,
+        "pitch" => 4,
+        "recommendation" => 5,
+        "licensing" => 6,
+        "meeting" => 7,
+        "nurture" => 8,
         _ => 9
     };
 

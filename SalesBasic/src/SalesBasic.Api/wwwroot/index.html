@@ -78,9 +78,49 @@
           <li><strong>Channels</strong> — Web chat widget, REST, MCP <code>/mcp</code> for Copilot Studio / Nexa</li>
           <li><strong>RAG</strong> — Azure AI Search + embeddings (<code>text-embedding-3-large</code>) + GPT-4.2 answers, with local hybrid fallback</li>
           <li><strong>Calendar</strong> — Microsoft Graph mailbox booking (Entra app) with local slot fallback</li>
-          <li><strong>CRM</strong> — Salesforce account/contact/opportunity lookup + lead sync (OAuth refresh)</li>
+          <li><strong>CRM</strong> — multi-customer Salesforce admin-consent OAuth (no passwords) + account sync</li>
+          <li><strong>Planview tenants</strong> — admin-consent connect, health check, purchased SKUs, usage APIs</li>
           <li><strong>MCP tools</strong> — <code>discovery_*</code>, <code>knowledge_*</code>, <code>advisory_*</code>, <code>ask_advisor</code></li>
         </ol>
+      </section>
+
+      <section id="tenants" class="section muted">
+        <h2>Connect customer tenants (admin consent — no passwords)</h2>
+        <p class="lede" style="max-width:42rem">
+          Each customer admin signs in once with Salesforce / Planview / Entra admin consent.
+          Tokens are stored per customer so many users and many customers work without shared username/password.
+        </p>
+        <form class="upload-panel" id="tenantForm">
+          <label class="upload-field">
+            <span>Customer key (domain)</span>
+            <input type="text" id="tenantCustomerKey" placeholder="helixops.example" required />
+          </label>
+          <label class="upload-field">
+            <span>Customer display name</span>
+            <input type="text" id="tenantCustomerName" placeholder="HelixOps" />
+          </label>
+          <label class="upload-field">
+            <span>Admin login hint (email)</span>
+            <input type="email" id="tenantLoginHint" placeholder="admin@helixops.example" />
+          </label>
+          <label class="upload-field">
+            <span>Provider</span>
+            <select id="tenantProvider">
+              <option value="Salesforce">Salesforce (login + org consent)</option>
+              <option value="Planview">Planview tenant</option>
+              <option value="Entra">Entra admin consent</option>
+            </select>
+          </label>
+          <button type="submit" class="btn-primary" id="tenantConnectBtn">Connect with admin consent</button>
+          <p class="upload-status" id="tenantStatus" aria-live="polite"></p>
+        </form>
+        <div class="tenant-actions">
+          <button type="button" class="btn-ghost" id="tenantHealthBtn">Run Planview health check</button>
+          <button type="button" class="btn-ghost" id="tenantSnapshotBtn">Show purchased + usage</button>
+          <button type="button" class="btn-ghost" id="tenantRefreshListBtn">Refresh connections</button>
+        </div>
+        <pre class="tenant-output" id="tenantOutput" hidden></pre>
+        <ul class="tenant-list" id="tenantList"></ul>
       </section>
 
       <section id="knowledge" class="section">

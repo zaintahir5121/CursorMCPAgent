@@ -60,6 +60,9 @@ public sealed class ProspectProfile
     public string? SalesforceAccountId { get; set; }
     public string? SalesforceContactId { get; set; }
     public string? SalesforceContextSummary { get; set; }
+    public string? PlanviewCustomerKey { get; set; }
+    public string? PlanviewContextSummary { get; set; }
+    public bool PlanviewTenantHealthy { get; set; }
 }
 
 public sealed class RecommendationResult

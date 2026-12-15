@@ -446,6 +446,35 @@ a:hover { text-decoration: underline; }
   color: var(--sb-muted);
   font-size: 0.92rem;
 }
+.tenant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+.tenant-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.tenant-list li {
+  background: var(--sb-white);
+  border: 1px solid var(--sb-line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+}
+.tenant-output {
+  background: #0f1b33;
+  color: #d7e2ff;
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow: auto;
+  font-size: 0.82rem;
+  max-height: 280px;
+}
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; }

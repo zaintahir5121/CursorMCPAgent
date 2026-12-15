@@ -12,6 +12,9 @@ public sealed class SalesBasicMcpTools(
     IKnowledgeSearch knowledge,
     IRagAnswerer rag,
     ISalesforceCustomerLookup salesforceLookup,
+    IPlanviewTenantClient planview,
+    ITenantOAuthService oauth,
+    ICustomerConnectionStore connections,
     ICatalogueService catalogue,
     ISessionStore sessions)
 {
@@ -55,6 +58,63 @@ public sealed class SalesBasicMcpTools(
     {
         var ctx = await salesforceLookup.LookupAsync(email, company, domain, ct);
         return JsonSerializer.Serialize(ctx, JsonOptions);
+    }
+
+    [McpServerTool(Name = "planview_tenant_health"), Description("Run a Planview customer-tenant health check (uses admin-consent connection when present).")]
+    public async Task<string> PlanviewTenantHealth(string customerKey, CancellationToken ct = default)
+    {
+        var report = await planview.HealthCheckAsync(customerKey, ct);
+        return JsonSerializer.Serialize(report, JsonOptions);
+    }
+
+    [McpServerTool(Name = "planview_tenant_snapshot"), Description("Fetch Planview purchased entitlements + usage for a customer tenant.")]
+    public async Task<string> PlanviewTenantSnapshot(string customerKey, CancellationToken ct = default)
+    {
+        var snapshot = await planview.GetSnapshotAsync(customerKey, ct);
+        return JsonSerializer.Serialize(snapshot, JsonOptions);
+    }
+
+    [McpServerTool(Name = "tenant_connect_demo"), Description("Demo admin-consent connect for Salesforce/Planview/Entra without username/password (multi-customer).")]
+    public async Task<string> TenantConnectDemo(string provider, string customerKey, string? customerName = null, string? loginHint = null, CancellationToken ct = default)
+    {
+        if (!Enum.TryParse<TenantProvider>(provider, true, out var parsed))
+        {
+            parsed = TenantProvider.Planview;
+        }
+
+        var conn = await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = parsed,
+            CustomerKey = customerKey,
+            CustomerName = customerName,
+            LoginHint = loginHint
+        }, ct);
+        return JsonSerializer.Serialize(conn, JsonOptions);
+    }
+
+    [McpServerTool(Name = "tenant_list_connections"), Description("List connected customer tenants (Salesforce/Planview/Entra) without exposing access tokens.")]
+    public async Task<string> TenantListConnections(string? provider = null, CancellationToken ct = default)
+    {
+        TenantProvider? filter = null;
+        if (!string.IsNullOrWhiteSpace(provider) && Enum.TryParse<TenantProvider>(provider, true, out var parsed))
+        {
+            filter = parsed;
+        }
+
+        var list = await connections.ListAsync(filter, ct);
+        var publicViews = list.Select(c => new
+        {
+            c.ConnectionId,
+            c.Provider,
+            c.AuthMode,
+            c.CustomerKey,
+            c.CustomerName,
+            c.AdminConsentGranted,
+            c.Status,
+            c.ConnectedAt,
+            HasRefreshToken = !string.IsNullOrWhiteSpace(c.RefreshToken)
+        });
+        return JsonSerializer.Serialize(publicViews, JsonOptions);
     }
 
     [McpServerTool(Name = "advisory_recommend"), Description("Recommend catalogue packages for a prospect profile JSON payload.")]

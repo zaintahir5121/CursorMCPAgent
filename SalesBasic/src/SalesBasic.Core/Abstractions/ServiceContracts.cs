@@ -31,6 +31,34 @@ public interface ISalesforceCustomerLookup
     Task<SalesforceCustomerContext> LookupAsync(string? email, string? company, string? domainHint = null, CancellationToken ct = default);
 }
 
+public interface ICustomerConnectionStore
+{
+    Task SaveAsync(CustomerTenantConnection connection, CancellationToken ct = default);
+    Task<CustomerTenantConnection?> FindAsync(TenantProvider provider, string customerKey, CancellationToken ct = default);
+    Task<CustomerTenantConnection?> FindByIdAsync(string connectionId, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerTenantConnection>> ListAsync(TenantProvider? provider = null, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string connectionId, CancellationToken ct = default);
+}
+
+public interface ITenantOAuthService
+{
+    OAuthStartResponse StartSalesforceAdminConsent(OAuthStartRequest request);
+    OAuthStartResponse StartPlanviewAdminConsent(OAuthStartRequest request);
+    OAuthStartResponse StartEntraAdminConsent(OAuthStartRequest request);
+    Task<CustomerTenantConnection> CompleteSalesforceAsync(string code, string state, CancellationToken ct = default);
+    Task<CustomerTenantConnection> CompletePlanviewAsync(string code, string state, CancellationToken ct = default);
+    Task<CustomerTenantConnection> CompleteEntraAsync(string tenant, string state, string? adminConsent, CancellationToken ct = default);
+    Task<CustomerTenantConnection> ConnectDemoAsync(DemoConnectRequest request, CancellationToken ct = default);
+}
+
+public interface IPlanviewTenantClient
+{
+    Task<PlanviewHealthReport> HealthCheckAsync(string customerKey, CancellationToken ct = default);
+    Task<IReadOnlyList<PlanviewEntitlement>> GetPurchasedAsync(string customerKey, CancellationToken ct = default);
+    Task<IReadOnlyList<PlanviewUsageMetric>> GetUsageAsync(string customerKey, CancellationToken ct = default);
+    Task<PlanviewTenantSnapshot> GetSnapshotAsync(string customerKey, CancellationToken ct = default);
+}
+
 public interface ICatalogueService
 {
     Task<IReadOnlyList<CatalogueSku>> GetAllAsync(CancellationToken ct = default);

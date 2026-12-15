@@ -12,6 +12,8 @@ public sealed class SalesBasicOptions
     public string AnalyticsPath { get; set; } = "App_Data/analytics";
     public string UploadsPath { get; set; } = "App_Data/uploads";
     public string LocalVectorPath { get; set; } = "App_Data/vectors";
+    public string ConnectionsPath { get; set; } = "App_Data/connections";
+    public string PublicBaseUrl { get; set; } = "http://localhost:5283";
     public decimal InputTokenCostPer1K { get; set; } = 0.0005m;
     public decimal OutputTokenCostPer1K { get; set; } = 0.0015m;
     public int HandoffFitScoreThreshold { get; set; } = 60;
@@ -35,19 +37,29 @@ public sealed class SalesBasicOptions
     public string AzureSearchIndexName { get; set; } = "salesbasic-knowledge";
     public int EmbeddingDimensions { get; set; } = 3072;
 
-    // Salesforce Connected App (OAuth refresh token flow)
+    // Salesforce Connected App — prefer admin-consent / auth-code per customer (no username/password)
     public string SalesforceClientId { get; set; } = string.Empty;
     public string SalesforceClientSecret { get; set; } = string.Empty;
-    public string SalesforceRefreshToken { get; set; } = string.Empty;
+    public string SalesforceRefreshToken { get; set; } = string.Empty; // optional global fallback only
     public string SalesforceLoginUrl { get; set; } = "https://login.salesforce.com";
     public string SalesforceInstanceUrl { get; set; } = string.Empty;
+    public string SalesforceOAuthScopes { get; set; } = "api refresh_token offline_access";
 
-    // Microsoft Graph calendar (best fit for Azure/Entra stack)
-    public string GraphTenantId { get; set; } = string.Empty;
+    // Planview AdaptiveWork / Enterprise One — OAuth app for customer tenants
+    public string PlanviewClientId { get; set; } = string.Empty;
+    public string PlanviewClientSecret { get; set; } = string.Empty;
+    public string PlanviewAuthUrl { get; set; } = "https://app2.planview.com/oauth2/authorize";
+    public string PlanviewTokenUrl { get; set; } = "https://app2.planview.com/oauth2/token";
+    public string PlanviewApiBaseUrl { get; set; } = "https://api.planview.com";
+    public string PlanviewOAuthScopes { get; set; } = "openid profile offline_access entitlements usage";
+
+    // Microsoft Graph calendar + Entra admin consent (multi-tenant app)
+    public string GraphTenantId { get; set; } = string.Empty; // partner home tenant; use "organizations" for multi-customer
     public string GraphClientId { get; set; } = string.Empty;
     public string GraphClientSecret { get; set; } = string.Empty;
     public string GraphMailboxUser { get; set; } = string.Empty; // UPN of sales calendar mailbox
     public int MeetingDurationMinutes { get; set; } = 30;
+    public string EntraAdminConsentScopes { get; set; } = "https://graph.microsoft.com/.default";
 
     public bool HasAzureOpenAi =>
         !string.IsNullOrWhiteSpace(AzureOpenAiApiKey) &&
@@ -57,16 +69,26 @@ public sealed class SalesBasicOptions
         !string.IsNullOrWhiteSpace(AzureSearchEndpoint) &&
         !string.IsNullOrWhiteSpace(AzureSearchApiKey);
 
-    public bool HasSalesforce =>
+    /// <summary>True when Connected App is configured for per-customer OAuth (refresh token optional).</summary>
+    public bool HasSalesforceOAuthApp =>
         !string.IsNullOrWhiteSpace(SalesforceClientId) &&
-        !string.IsNullOrWhiteSpace(SalesforceClientSecret) &&
-        !string.IsNullOrWhiteSpace(SalesforceRefreshToken);
+        !string.IsNullOrWhiteSpace(SalesforceClientSecret);
+
+    public bool HasSalesforce =>
+        HasSalesforceOAuthApp && !string.IsNullOrWhiteSpace(SalesforceRefreshToken);
+
+    public bool HasPlanviewOAuthApp =>
+        !string.IsNullOrWhiteSpace(PlanviewClientId) &&
+        !string.IsNullOrWhiteSpace(PlanviewClientSecret);
 
     public bool HasGraphCalendar =>
         !string.IsNullOrWhiteSpace(GraphTenantId) &&
         !string.IsNullOrWhiteSpace(GraphClientId) &&
         !string.IsNullOrWhiteSpace(GraphClientSecret) &&
         !string.IsNullOrWhiteSpace(GraphMailboxUser);
+
+    public bool HasEntraAdminConsentApp =>
+        !string.IsNullOrWhiteSpace(GraphClientId);
 
     public string EffectiveOpenAiEndpoint =>
         string.IsNullOrWhiteSpace(AzureOpenAiEndpoint) ? FoundryEndpoint : AzureOpenAiEndpoint;

@@ -5,11 +5,13 @@ using SalesBasic.Core.Options;
 using SalesBasic.Infrastructure.Ai;
 using SalesBasic.Infrastructure.Calendar;
 using SalesBasic.Infrastructure.Catalogue;
+using SalesBasic.Infrastructure.Connections;
 using SalesBasic.Infrastructure.Crm;
 using SalesBasic.Infrastructure.Governance;
 using SalesBasic.Infrastructure.Handoff;
 using SalesBasic.Infrastructure.Knowledge;
 using SalesBasic.Infrastructure.Persistence;
+using SalesBasic.Infrastructure.Planview;
 using SalesBasic.Infrastructure.Sdr;
 
 namespace SalesBasic.Infrastructure.DependencyInjection;
@@ -23,6 +25,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpClient(nameof(AzureOpenAiClient));
         services.AddHttpClient(nameof(SalesforceCustomerLookup));
         services.AddHttpClient(nameof(GraphMeetingScheduler));
+        services.AddHttpClient(nameof(TenantOAuthService));
+        services.AddHttpClient(nameof(PlanviewTenantClient));
 
         services.AddSingleton<AzureOpenAiClient>();
         services.AddSingleton<HybridKnowledgeSearch>();
@@ -34,6 +38,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<FileSalesforceConnector>();
         services.AddSingleton<ICrmConnector, HybridSalesforceConnector>();
         services.AddSingleton<IMeetingScheduler, GraphMeetingScheduler>();
+        services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
+        services.AddSingleton<TenantOAuthService>();
+        services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());
+        services.AddSingleton<IPlanviewTenantClient, PlanviewTenantClient>();
 
         services.AddSingleton<ISessionStore, FileSessionStore>();
         services.AddSingleton<ICatalogueService, FileCatalogueService>();

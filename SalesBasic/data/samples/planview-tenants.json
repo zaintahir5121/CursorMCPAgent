@@ -1,0 +1,60 @@
+[
+  {
+    "customerKey": "helixops.example",
+    "tenantName": "HelixOps Planview",
+    "environment": "production",
+    "healthy": true,
+    "purchased": [
+      {
+        "sku": "PV-AW-ENT",
+        "productName": "AdaptiveWork Enterprise",
+        "quantityPurchased": 250,
+        "quantityAssigned": 198,
+        "term": "Annual",
+        "renewalDate": "2027-03-15T00:00:00Z"
+      },
+      {
+        "sku": "PV-PORT-PRO",
+        "productName": "Planview Portfolios Professional",
+        "quantityPurchased": 40,
+        "quantityAssigned": 36,
+        "term": "Annual",
+        "renewalDate": "2027-03-15T00:00:00Z"
+      },
+      {
+        "sku": "PV-HUB",
+        "productName": "Planview Hub (Salesforce connector)",
+        "quantityPurchased": 1,
+        "quantityAssigned": 1,
+        "term": "Annual",
+        "renewalDate": "2027-03-15T00:00:00Z"
+      }
+    ],
+    "usage": [
+      { "metric": "activeUsers", "productName": "AdaptiveWork Enterprise", "value": 186, "unit": "users", "period": "last-30-days" },
+      { "metric": "projectsCreated", "productName": "AdaptiveWork Enterprise", "value": 42, "unit": "count", "period": "last-30-days" },
+      { "metric": "hubSyncJobs", "productName": "Planview Hub (Salesforce connector)", "value": 1280, "unit": "jobs", "period": "last-30-days" },
+      { "metric": "portfolioViews", "productName": "Planview Portfolios Professional", "value": 910, "unit": "views", "period": "last-30-days" }
+    ]
+  },
+  {
+    "customerKey": "northwind.example",
+    "tenantName": "Northwind Logistics PPM",
+    "environment": "production",
+    "healthy": true,
+    "purchased": [
+      {
+        "sku": "PV-AW-PRO",
+        "productName": "AdaptiveWork Professional",
+        "quantityPurchased": 80,
+        "quantityAssigned": 54,
+        "term": "Annual",
+        "renewalDate": "2026-11-01T00:00:00Z"
+      }
+    ],
+    "usage": [
+      { "metric": "activeUsers", "productName": "AdaptiveWork Professional", "value": 49, "unit": "users", "period": "last-30-days" },
+      { "metric": "projectsCreated", "productName": "AdaptiveWork Professional", "value": 11, "unit": "count", "period": "last-30-days" }
+    ]
+  }
+]

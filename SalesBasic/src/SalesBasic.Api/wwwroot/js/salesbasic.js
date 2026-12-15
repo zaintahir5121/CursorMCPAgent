@@ -238,4 +238,78 @@
   });
 
   refreshIntegrationStatus();
+
+  const tenantForm = document.getElementById("tenantForm");
+  const tenantStatus = document.getElementById("tenantStatus");
+  const tenantOutput = document.getElementById("tenantOutput");
+  const tenantList = document.getElementById("tenantList");
+
+  async function refreshTenantList() {
+    if (!tenantList) return;
+    try {
+      const res = await fetch("/api/connections");
+      const data = await res.json();
+      tenantList.innerHTML = "";
+      (data || []).forEach((c) => {
+        const li = document.createElement("li");
+        li.textContent = `${c.provider} · ${c.customerName} (${c.customerKey}) · ${c.status} · consent=${c.adminConsentGranted}`;
+        tenantList.appendChild(li);
+      });
+      if (!data?.length) {
+        tenantList.innerHTML = "<li>No customer tenants connected yet.</li>";
+      }
+    } catch {
+      tenantList.innerHTML = "<li>Could not load connections.</li>";
+    }
+  }
+
+  tenantForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const provider = document.getElementById("tenantProvider")?.value || "Salesforce";
+    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim();
+    const customerName = document.getElementById("tenantCustomerName")?.value?.trim();
+    const loginHint = document.getElementById("tenantLoginHint")?.value?.trim();
+    if (!customerKey) return;
+    tenantStatus.textContent = "Starting admin-consent OAuth…";
+    try {
+      const path = provider === "Planview" ? "/api/connections/planview/start"
+        : provider === "Entra" ? "/api/connections/entra/start"
+        : "/api/connections/salesforce/start";
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerKey, customerName, loginHint, returnUrl: "/#tenants" })
+      });
+      const data = await res.json();
+      tenantStatus.textContent = data.message || "Redirecting…";
+      if (data.authorizeUrl) {
+        window.open(data.authorizeUrl, "_blank", "noopener,width=720,height=780");
+      }
+      setTimeout(refreshTenantList, 1500);
+    } catch (err) {
+      console.error(err);
+      tenantStatus.textContent = "Could not start OAuth.";
+    }
+  });
+
+  async function showTenantJson(path) {
+    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim() || "helixops.example";
+    tenantOutput.hidden = false;
+    tenantOutput.textContent = "Loading…";
+    try {
+      const res = await fetch(`/api/connections/${encodeURIComponent(customerKey)}/planview/${path}`);
+      const data = await res.json();
+      tenantOutput.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      tenantOutput.textContent = String(err);
+    }
+  }
+
+  document.getElementById("tenantHealthBtn")?.addEventListener("click", () => showTenantJson("health"));
+  document.getElementById("tenantSnapshotBtn")?.addEventListener("click", () => showTenantJson("snapshot"));
+  document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
+  window.addEventListener("message", (ev) => {
+    if (ev.data?.type === "salesbasic-connected") refreshTenantList();
+  });
+  refreshTenantList();
 })();

@@ -1,0 +1,131 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SalesBasic.Agents.DependencyInjection;
+using SalesBasic.Core.Abstractions;
+using SalesBasic.Core.Models;
+using SalesBasic.Infrastructure.DependencyInjection;
+using Xunit;
+
+namespace SalesBasic.Tests;
+
+public class TenantConnectionTests
+{
+    private static ServiceProvider BuildProvider()
+    {
+        var services = new ServiceCollection();
+        var dataPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data"));
+        var tempRoot = Path.Combine(Path.GetTempPath(), "salesbasic-tenant-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        var configPath = Path.Combine(tempRoot, "appsettings.json");
+        File.WriteAllText(configPath, $$"""
+        {
+          "SalesBasic": {
+            "DataPath": "{{dataPath.Replace("\\", "\\\\")}}",
+            "SessionStorePath": "{{Path.Combine(tempRoot, "sessions").Replace("\\", "\\\\")}}",
+            "CrmStorePath": "{{Path.Combine(tempRoot, "crm").Replace("\\", "\\\\")}}",
+            "AnalyticsPath": "{{Path.Combine(tempRoot, "analytics").Replace("\\", "\\\\")}}",
+            "UploadsPath": "{{Path.Combine(tempRoot, "uploads").Replace("\\", "\\\\")}}",
+            "LocalVectorPath": "{{Path.Combine(tempRoot, "vectors").Replace("\\", "\\\\")}}",
+            "ConnectionsPath": "{{Path.Combine(tempRoot, "connections").Replace("\\", "\\\\")}}"
+          }
+        }
+        """);
+
+        var config = new ConfigurationBuilder().AddJsonFile(configPath).Build();
+        services.AddLogging(b => b.AddDebug());
+        services.AddSingleton<IConfiguration>(config);
+        services.AddSalesBasicInfrastructure(config);
+        services.AddSalesBasicAgents();
+        return services.BuildServiceProvider();
+    }
+
+    [Fact]
+    public async Task Demo_admin_consent_connects_multiple_customers_without_passwords()
+    {
+        await using var sp = BuildProvider();
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        var store = sp.GetRequiredService<ICustomerConnectionStore>();
+
+        var a = await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Planview,
+            CustomerKey = "helixops.example",
+            CustomerName = "HelixOps",
+            LoginHint = "admin@helixops.example"
+        });
+        var b = await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Salesforce,
+            CustomerKey = "northwind.example",
+            CustomerName = "Northwind",
+            LoginHint = "it@northwind.example"
+        });
+
+        Assert.True(a.AdminConsentGranted);
+        Assert.Equal(ConnectionAuthMode.Demo, a.AuthMode);
+        Assert.True(b.AdminConsentGranted);
+        var listed = await store.ListAsync();
+        Assert.True(listed.Count >= 2);
+        Assert.DoesNotContain(listed, c => string.IsNullOrWhiteSpace(c.CustomerKey));
+    }
+
+    [Fact]
+    public async Task Planview_health_purchased_and_usage_work_for_sample_tenant()
+    {
+        await using var sp = BuildProvider();
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        var planview = sp.GetRequiredService<IPlanviewTenantClient>();
+
+        await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Planview,
+            CustomerKey = "helixops.example",
+            CustomerName = "HelixOps"
+        });
+
+        var health = await planview.HealthCheckAsync("helixops.example");
+        Assert.True(health.Healthy);
+        var purchased = await planview.GetPurchasedAsync("helixops.example");
+        Assert.NotEmpty(purchased);
+        Assert.Contains(purchased, p => p.ProductName.Contains("AdaptiveWork", StringComparison.OrdinalIgnoreCase));
+        var usage = await planview.GetUsageAsync("helixops.example");
+        Assert.NotEmpty(usage);
+        var snap = await planview.GetSnapshotAsync("helixops.example");
+        Assert.True(snap.Found);
+        Assert.Contains("AdaptiveWork", snap.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Chat_tenant_agent_returns_planview_insights()
+    {
+        await using var sp = BuildProvider();
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Planview,
+            CustomerKey = "helixops.example",
+            CustomerName = "HelixOps"
+        });
+
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        // First turn may VIP-greet HelixOps; second turn should hit tenant insights.
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "HelixOps",
+            CompanyDomainHint = "helixops.example"
+        });
+        var reply = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Run a Planview health check and show what they bought and usage",
+            CompanyDomainHint = "helixops.example"
+        });
+        Assert.Equal("tenant", reply.Agent);
+        Assert.Contains("Purchased", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Usage", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.True(reply.Prospect.PlanviewTenantHealthy);
+    }
+}

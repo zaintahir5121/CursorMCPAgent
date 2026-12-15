@@ -7,6 +7,7 @@ using SalesBasic.Agents.Meeting;
 using SalesBasic.Agents.Nurture;
 using SalesBasic.Agents.Pitch;
 using SalesBasic.Agents.Recommendation;
+using SalesBasic.Agents.Tenant;
 using SalesBasic.Core.Abstractions;
 
 namespace SalesBasic.Agents.DependencyInjection;
@@ -22,6 +23,7 @@ public static class AgentServiceCollectionExtensions
         services.AddSingleton<IAgent, MeetingAgent>();
         services.AddSingleton<IAgent, NurtureAgent>();
         services.AddSingleton<IAgent, PitchAgent>();
+        services.AddSingleton<IAgent, TenantInsightsAgent>();
         services.AddSingleton<ICoordinator, SalesCoordinator>();
         return services;
     }

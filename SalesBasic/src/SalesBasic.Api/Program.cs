@@ -20,10 +20,16 @@ MapSecret(builder.Configuration, "SALESFORCE_CLIENT_SECRET", "SalesBasic:Salesfo
 MapSecret(builder.Configuration, "SALESFORCE_REFRESH_TOKEN", "SalesBasic:SalesforceRefreshToken");
 MapSecret(builder.Configuration, "SALESFORCE_LOGIN_URL", "SalesBasic:SalesforceLoginUrl");
 MapSecret(builder.Configuration, "SALESFORCE_INSTANCE_URL", "SalesBasic:SalesforceInstanceUrl");
+MapSecret(builder.Configuration, "PLANVIEW_CLIENT_ID", "SalesBasic:PlanviewClientId");
+MapSecret(builder.Configuration, "PLANVIEW_CLIENT_SECRET", "SalesBasic:PlanviewClientSecret");
+MapSecret(builder.Configuration, "PLANVIEW_AUTH_URL", "SalesBasic:PlanviewAuthUrl");
+MapSecret(builder.Configuration, "PLANVIEW_TOKEN_URL", "SalesBasic:PlanviewTokenUrl");
+MapSecret(builder.Configuration, "PLANVIEW_API_BASE_URL", "SalesBasic:PlanviewApiBaseUrl");
 MapSecret(builder.Configuration, "GRAPH_TENANT_ID", "SalesBasic:GraphTenantId");
 MapSecret(builder.Configuration, "GRAPH_CLIENT_ID", "SalesBasic:GraphClientId");
 MapSecret(builder.Configuration, "GRAPH_CLIENT_SECRET", "SalesBasic:GraphClientSecret");
 MapSecret(builder.Configuration, "GRAPH_MAILBOX_USER", "SalesBasic:GraphMailboxUser");
+MapSecret(builder.Configuration, "SALESBASIC_PUBLIC_BASE_URL", "SalesBasic:PublicBaseUrl");
 MapSecret(builder.Configuration, "TEAMS_WEBHOOK_URL", "SalesBasic:TeamsWebhookUrl");
 MapSecret(builder.Configuration, "ADMIN_API_KEY", "SalesBasic:AdminApiKey");
 
@@ -65,6 +71,7 @@ Directory.CreateDirectory(Path.GetFullPath(options.CrmStorePath));
 Directory.CreateDirectory(Path.GetFullPath(options.AnalyticsPath));
 Directory.CreateDirectory(Path.GetFullPath(options.UploadsPath));
 Directory.CreateDirectory(Path.GetFullPath(options.LocalVectorPath));
+Directory.CreateDirectory(Path.GetFullPath(options.ConnectionsPath));
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:EnableSwagger", true))
 {
@@ -87,7 +94,10 @@ app.MapGet("/api/health", () => Results.Ok(new
     {
         azureOpenAi = options.HasAzureOpenAi,
         azureSearch = options.HasAzureSearch,
-        salesforce = options.HasSalesforce,
+        salesforceOAuthApp = options.HasSalesforceOAuthApp,
+        salesforceGlobalRefresh = options.HasSalesforce,
+        planviewOAuthApp = options.HasPlanviewOAuthApp,
+        entraAdminConsent = options.HasEntraAdminConsentApp,
         graphCalendar = options.HasGraphCalendar,
         chatDeployment = options.EffectiveChatDeployment,
         embeddingDeployment = options.EmbeddingDeployment
@@ -97,6 +107,7 @@ app.MapGet("/api/health", () => Results.Ok(new
         "channels-edge-identity",
         "orchestration-ai-rag",
         "mcp-server",
+        "multi-tenant-oauth-planview-salesforce",
         "knowledge-handoff-crm-calendar"
     }
 }));
