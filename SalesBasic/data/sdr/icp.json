@@ -1,0 +1,37 @@
+{
+  "minFitScore": 60,
+  "allowedCompanySizes": ["Mid-market", "Enterprise"],
+  "disqualifyKeywords": [
+    "student",
+    "homework",
+    "university project",
+    "internship",
+    "job opening",
+    "hiring",
+    "looking for a job",
+    "resume",
+    "career page",
+    "apply for"
+  ],
+  "nurtureKeywords": [
+    "just browsing",
+    "researching",
+    "maybe later",
+    "next year",
+    "curious",
+    "not ready"
+  ],
+  "buyerRoles": [
+    "cio",
+    "vp",
+    "director",
+    "head of",
+    "pmo",
+    "sales ops",
+    "revops",
+    "it manager",
+    "procurement",
+    "ceo",
+    "founder"
+  ]
+}

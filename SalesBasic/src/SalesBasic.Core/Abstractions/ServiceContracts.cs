@@ -53,6 +53,29 @@ public interface IAnalyticsSink
     Task PublishHandoffAsync(HandoffPacket packet, CancellationToken ct = default);
 }
 
+public interface IIcpQualifier
+{
+    QualificationResult Evaluate(ProspectProfile prospect, string latestMessage);
+}
+
+public interface IAccountGuideService
+{
+    AccountGuide? GetForSegment(VisitorSegment segment);
+    AccountGuide? GetById(string guideId);
+}
+
+public interface ITargetAccountDirectory
+{
+    TargetAccount? Find(string? company, string? email, string? domainHint);
+}
+
+public interface IMeetingScheduler
+{
+    IReadOnlyList<MeetingSlot> OfferSlots(ProspectProfile prospect, int count = 3);
+    BookedMeeting? Book(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered);
+    IReadOnlyList<MeetingSlot> RecoverAbandoned(ProspectProfile prospect);
+}
+
 public interface IAgent
 {
     string Name { get; }
@@ -65,9 +88,14 @@ public sealed class AgentResult
     public string Reply { get; set; } = string.Empty;
     public string Agent { get; set; } = string.Empty;
     public ConversationStage? NextStage { get; set; }
+    public SdrGoal? ActiveGoal { get; set; }
     public IReadOnlyList<string> QuickReplies { get; set; } = [];
     public RecommendationResult? Recommendation { get; set; }
+    public QualificationResult? Qualification { get; set; }
+    public IReadOnlyList<MeetingSlot> MeetingSlots { get; set; } = [];
+    public BookedMeeting? Meeting { get; set; }
     public bool TriggerHandoff { get; set; }
+    public bool TriggerCrmUpsert { get; set; }
 }
 
 public interface ICoordinator

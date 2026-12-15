@@ -32,9 +32,10 @@ public sealed class TeamsSalesNotifier(
                         version = "1.4",
                         body = new object[]
                         {
-                            new { type = "TextBlock", weight = "Bolder", size = "Medium", text = "SalesBasic handoff" },
-                            new { type = "TextBlock", text = packet.Summary, wrap = true },
-                            new { type = "TextBlock", text = $"Lead: {packet.Crm?.LeadId} | Opportunity: {packet.Crm?.OpportunityId}", wrap = true }
+                            new { type = "TextBlock", weight = "Bolder", size = "Medium", text = packet.Slack?.Title ?? "SalesBasic AI SDR handoff" },
+                            new { type = "TextBlock", text = $"Channel: {packet.Slack?.Channel ?? "#sales-inbound"}{(packet.Slack?.VipAlert == true ? " · VIP" : "")}", wrap = true },
+                            new { type = "TextBlock", text = packet.Slack?.Body ?? packet.Summary, wrap = true },
+                            new { type = "TextBlock", text = $"Lead: {packet.Crm?.LeadId} | Opportunity: {packet.Crm?.OpportunityId} | Meeting: {packet.Meeting?.MeetingId ?? "n/a"}", wrap = true }
                         }
                     }
                 }
@@ -73,10 +74,17 @@ public sealed class FileAnalyticsSink(IOptions<SalesBasicOptions> options, ILogg
             packet.Prospect.Company,
             packet.Prospect.Email,
             Interest = packet.Prospect.Interest.ToString(),
+            Segment = packet.Prospect.Segment.ToString(),
+            Qualification = packet.Prospect.Qualification.ToString(),
             packet.Prospect.FitScore,
+            packet.Prospect.IsVipTargetAccount,
+            Campaign = packet.Prospect.CampaignSource,
             PackageId = packet.Recommendation?.PackageId,
+            MeetingId = packet.Meeting?.MeetingId,
+            MeetingStart = packet.Meeting?.StartUtc,
             LeadId = packet.Crm?.LeadId,
             OpportunityId = packet.Crm?.OpportunityId,
+            SlackChannel = packet.Slack?.Channel,
             packet.CreatedAt
         });
         await File.AppendAllTextAsync(path, line + Environment.NewLine, ct);

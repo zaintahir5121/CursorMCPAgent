@@ -8,9 +8,11 @@
   const messages = document.getElementById("messages");
   const quickReplies = document.getElementById("quickReplies");
   const typing = document.getElementById("typing");
+  const statusPill = document.getElementById("sdrStatus");
 
   let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
   let started = false;
+  const params = new URLSearchParams(window.location.search);
 
   function openWidget() {
     widget.hidden = false;
@@ -44,8 +46,18 @@
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
+      updateStatus(data);
       appendMessage("assistant", data.reply, data.agent);
       renderQuickReplies(data.quickReplies || []);
+
+      // Auto form-follow-up / campaign plays from URL (?form=1&campaign=linkedin&domain=helixops.example)
+      if (params.get("form") === "1") {
+        await sendMessage("I submitted a demo form", {
+          formSubmitted: true,
+          campaignSource: params.get("campaign") || "demo-form",
+          companyDomainHint: params.get("domain") || undefined
+        });
+      }
     } catch (err) {
       appendMessage("assistant", "I couldn't start the session. Please refresh and try again.");
       console.error(err);
@@ -54,21 +66,35 @@
     }
   }
 
-  async function sendMessage(text) {
+  async function sendMessage(text, extras = {}) {
     appendMessage("user", text);
     renderQuickReplies([]);
     setTyping(true);
     try {
+      const payload = {
+        sessionId,
+        message: text,
+        channel: "web",
+        campaignSource: extras.campaignSource || params.get("campaign") || undefined,
+        companyDomainHint: extras.companyDomainHint || params.get("domain") || undefined,
+        formSubmitted: !!extras.formSubmitted,
+        isTrialUser: params.get("trial") === "1",
+        isExistingCustomer: params.get("customer") === "1"
+      };
       const res = await fetch("/api/chat/message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, message: text, channel: "web" })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
-      appendMessage("assistant", data.reply, data.agent);
-      renderQuickReplies(data.quickReplies || []);
+      updateStatus(data);
+      const showSlots = (data.meetingSlots || []).length > 0 && !data.meeting && (data.activeGoal === "BookMeeting" || data.stage === "BookMeeting");
+      appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
+      const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
+      const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
+      renderQuickReplies(chips);
       if (text.toLowerCase().includes("start over")) {
         localStorage.removeItem("salesbasic.sessionId");
         sessionId = null;
@@ -82,7 +108,16 @@
     }
   }
 
-  function appendMessage(role, content, agent) {
+  function updateStatus(data) {
+    if (!statusPill) return;
+    const goal = data.activeGoal || "Engage";
+    const qual = data.qualification?.status || data.prospect?.qualification || "Unknown";
+    const vip = data.vipAlert ? " · VIP" : "";
+    statusPill.textContent = `${goal} · ${qual}${vip}`;
+    statusPill.dataset.goal = goal;
+  }
+
+  function appendMessage(role, content, agent, data) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
     if (role === "assistant" && agent) {
@@ -94,6 +129,21 @@
     const body = document.createElement("div");
     body.innerHTML = formatMarkdown(content);
     el.appendChild(body);
+
+    if (data?.meetingSlots?.length) {
+      const slotWrap = document.createElement("div");
+      slotWrap.className = "slot-cards";
+      data.meetingSlots.forEach((slot) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-card";
+        btn.textContent = slot.label;
+        btn.addEventListener("click", () => sendMessage(slot.label));
+        slotWrap.appendChild(btn);
+      });
+      el.appendChild(slotWrap);
+    }
+
     messages.appendChild(el);
     scrollMessagesToEnd();
   }

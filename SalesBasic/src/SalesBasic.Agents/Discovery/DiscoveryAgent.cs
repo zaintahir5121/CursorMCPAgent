@@ -150,9 +150,34 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         {
             prospect.CompanySize = "Enterprise";
         }
-        else if (lower.Contains("mid-market") || lower.Contains("200") || lower.Contains("500"))
+        else if (lower.Contains("mid-market") || lower.Contains("midmarket") || lower.Contains("200") || lower.Contains("500"))
         {
             prospect.CompanySize = "Mid-market";
+        }
+
+        foreach (var role in new[] { "cio", "ceo", "vp sales", "vp", "director", "pmo", "sales ops", "revops", "founder", "procurement" })
+        {
+            if (lower.Contains(role))
+            {
+                prospect.Role = role.ToUpperInvariant() switch
+                {
+                    "CIO" => "CIO",
+                    "CEO" => "CEO",
+                    "PMO" => "PMO Director",
+                    _ => char.ToUpperInvariant(role[0]) + role[1..]
+                };
+                break;
+            }
+        }
+
+        if (lower.Contains("trial") || lower.Contains("free trial"))
+        {
+            prospect.IsTrialUser = true;
+        }
+
+        if (lower.Contains("existing customer") || lower.Contains("we already use") || lower.Contains("current customer"))
+        {
+            prospect.IsExistingCustomer = true;
         }
     }
 

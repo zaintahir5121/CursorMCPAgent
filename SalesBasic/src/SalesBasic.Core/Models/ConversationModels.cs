@@ -7,7 +7,11 @@ public enum ConversationStage
     Knowledge,
     Recommendation,
     Licensing,
+    Qualify,
+    BookMeeting,
     Handoff,
+    Nurture,
+    Deflected,
     Closed
 }
 
@@ -41,6 +45,14 @@ public sealed class ProspectProfile
     public string? Timeline { get; set; }
     public bool ConsentToContact { get; set; }
     public int FitScore { get; set; }
+    public QualificationStatus Qualification { get; set; } = QualificationStatus.Unknown;
+    public VisitorSegment Segment { get; set; } = VisitorSegment.Unknown;
+    public bool IsVipTargetAccount { get; set; }
+    public string? TargetAccountOwner { get; set; }
+    public string? AccountGuideId { get; set; }
+    public string? CampaignSource { get; set; }
+    public bool IsTrialUser { get; set; }
+    public bool IsExistingCustomer { get; set; }
 }
 
 public sealed class RecommendationResult
@@ -59,12 +71,17 @@ public sealed class ConversationSession
 {
     public string SessionId { get; set; } = Guid.NewGuid().ToString("N");
     public ConversationStage Stage { get; set; } = ConversationStage.Greeting;
+    public SdrGoal ActiveGoal { get; set; } = SdrGoal.Engage;
     public ProspectProfile Prospect { get; set; } = new();
     public List<ChatMessage> Messages { get; set; } = [];
     public RecommendationResult? Recommendation { get; set; }
+    public QualificationResult? LastQualification { get; set; }
+    public BookedMeeting? Meeting { get; set; }
+    public IReadOnlyList<MeetingSlot> OfferedSlots { get; set; } = [];
     public string? CrmLeadId { get; set; }
     public string? CrmOpportunityId { get; set; }
     public string? HandoffSummary { get; set; }
+    public SlackBriefing? SlackBriefing { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Dictionary<string, string> Metadata { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -75,19 +92,29 @@ public sealed class ChatRequest
     public string? SessionId { get; set; }
     public string Message { get; set; } = string.Empty;
     public string Channel { get; set; } = "web";
+    public string? CampaignSource { get; set; }
+    public string? CompanyDomainHint { get; set; }
+    public bool FormSubmitted { get; set; }
+    public bool IsTrialUser { get; set; }
+    public bool IsExistingCustomer { get; set; }
 }
 
 public sealed class ChatResponse
 {
     public string SessionId { get; set; } = string.Empty;
     public ConversationStage Stage { get; set; }
+    public SdrGoal ActiveGoal { get; set; }
     public string Reply { get; set; } = string.Empty;
     public string Agent { get; set; } = "coordinator";
     public IReadOnlyList<string> QuickReplies { get; set; } = [];
     public ProspectProfile Prospect { get; set; } = new();
     public RecommendationResult? Recommendation { get; set; }
+    public QualificationResult? Qualification { get; set; }
+    public IReadOnlyList<MeetingSlot> MeetingSlots { get; set; } = [];
+    public BookedMeeting? Meeting { get; set; }
     public string? CrmLeadId { get; set; }
     public bool ReadyForHandoff { get; set; }
+    public bool VipAlert { get; set; }
     public GovernanceSnapshot Governance { get; set; } = new();
 }
 
@@ -137,8 +164,11 @@ public sealed class HandoffPacket
     public string SessionId { get; set; } = string.Empty;
     public ProspectProfile Prospect { get; set; } = new();
     public RecommendationResult? Recommendation { get; set; }
+    public BookedMeeting? Meeting { get; set; }
+    public QualificationResult? Qualification { get; set; }
     public string Summary { get; set; } = string.Empty;
     public string TranscriptMarkdown { get; set; } = string.Empty;
     public CrmUpsertResult? Crm { get; set; }
+    public SlackBriefing? Slack { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

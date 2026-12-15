@@ -79,6 +79,37 @@ public sealed class SalesBasicMcpTools(
         return JsonSerializer.Serialize(packet, JsonOptions);
     }
 
+    [McpServerTool(Name = "advisory_book_meeting"), Description("Piper-style meeting booking: offer or confirm a calendar slot for a session.")]
+    public async Task<string> AdvisoryBookMeeting(string sessionId, string? slotLabelOrId = null, CancellationToken ct = default)
+    {
+        var response = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = sessionId,
+            Message = string.IsNullOrWhiteSpace(slotLabelOrId) ? "Book a meeting" : slotLabelOrId,
+            Channel = "mcp"
+        }, ct);
+        return JsonSerializer.Serialize(response, JsonOptions);
+    }
+
+    [McpServerTool(Name = "discovery_form_followup"), Description("Instant form follow-up play: qualify ICP and push to meeting booking.")]
+    public async Task<string> DiscoveryFormFollowUp(string message, string? sessionId = null, string? companyDomainHint = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            sessionId = (await coordinator.StartAsync("mcp-form", ct)).SessionId;
+        }
+
+        var response = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = sessionId,
+            Message = message,
+            Channel = "mcp-form",
+            FormSubmitted = true,
+            CompanyDomainHint = companyDomainHint
+        }, ct);
+        return JsonSerializer.Serialize(response, JsonOptions);
+    }
+
     [McpServerTool(Name = "discovery_get_session"), Description("Fetch a conversation session by id.")]
     public async Task<string> DiscoveryGetSession(string sessionId, CancellationToken ct = default)
     {

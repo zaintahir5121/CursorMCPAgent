@@ -43,11 +43,13 @@ public sealed class FileSalesforceConnector : ICrmConnector
             OpportunityId = opportunityId,
             session.Prospect,
             session.Recommendation,
+            session.Meeting,
+            Qualification = session.LastQualification,
             Summary = session.HandoffSummary,
-            Status = "Open - Not Contacted",
-            Owner = "Sales Queue",
+            Status = session.Meeting is null ? "Open - Not Contacted" : "Working - Contacted",
+            Owner = session.Prospect.TargetAccountOwner ?? "Sales Queue",
             CreatedAt = DateTimeOffset.UtcNow,
-            Source = "SalesBasic Web Agent"
+            Source = "SalesBasic AI SDR (Piper-style)"
         };
 
         var path = Path.Combine(_root, $"{leadId}.json");

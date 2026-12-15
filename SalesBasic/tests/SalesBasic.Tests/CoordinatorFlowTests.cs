@@ -81,10 +81,11 @@ public class CoordinatorFlowTests
         });
         Assert.NotNull(rec.Recommendation);
 
+        // Qualified ICP prefers meeting booking; force live handoff path.
         var handoff = await coordinator.HandleAsync(new ChatRequest
         {
             SessionId = start.SessionId,
-            Message = "Talk to sales"
+            Message = "Talk to sales instead"
         });
 
         Assert.False(string.IsNullOrWhiteSpace(handoff.CrmLeadId));

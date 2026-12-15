@@ -8,6 +8,7 @@ using SalesBasic.Infrastructure.Governance;
 using SalesBasic.Infrastructure.Handoff;
 using SalesBasic.Infrastructure.Knowledge;
 using SalesBasic.Infrastructure.Persistence;
+using SalesBasic.Infrastructure.Sdr;
 
 namespace SalesBasic.Infrastructure.DependencyInjection;
 
@@ -27,6 +28,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ICrmConnector, FileSalesforceConnector>();
         services.AddSingleton<ISalesNotifier, TeamsSalesNotifier>();
         services.AddSingleton<IAnalyticsSink, FileAnalyticsSink>();
+        services.AddSingleton<IIcpQualifier, FileIcpQualifier>();
+        services.AddSingleton<IAccountGuideService, FileAccountGuideService>();
+        services.AddSingleton<ITargetAccountDirectory, FileTargetAccountDirectory>();
+        services.AddSingleton<IMeetingScheduler, InMemoryMeetingScheduler>();
         return services;
     }
 }

@@ -323,6 +323,30 @@ a:hover { text-decoration: underline; }
 .typing[hidden] {
   display: none !important;
 }
+
+.slot-cards {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.slot-card {
+  text-align: left;
+  border: 1px solid var(--sb-periwinkle);
+  background: white;
+  color: var(--sb-primary);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.slot-card:hover {
+  background: var(--sb-soft);
+}
+#sdrStatus {
+  font-style: normal;
+  opacity: 0.95;
+}
 .typing span {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--sb-accent);

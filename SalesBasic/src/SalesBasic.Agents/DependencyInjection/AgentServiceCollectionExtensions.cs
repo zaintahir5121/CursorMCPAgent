@@ -3,6 +3,9 @@ using SalesBasic.Agents.Coordinator;
 using SalesBasic.Agents.Discovery;
 using SalesBasic.Agents.Knowledge;
 using SalesBasic.Agents.Licensing;
+using SalesBasic.Agents.Meeting;
+using SalesBasic.Agents.Nurture;
+using SalesBasic.Agents.Pitch;
 using SalesBasic.Agents.Recommendation;
 using SalesBasic.Core.Abstractions;
 
@@ -16,6 +19,9 @@ public static class AgentServiceCollectionExtensions
         services.AddSingleton<IAgent, KnowledgeAgent>();
         services.AddSingleton<IAgent, RecommendationAgent>();
         services.AddSingleton<IAgent, LicensingAgent>();
+        services.AddSingleton<IAgent, MeetingAgent>();
+        services.AddSingleton<IAgent, NurtureAgent>();
+        services.AddSingleton<IAgent, PitchAgent>();
         services.AddSingleton<ICoordinator, SalesCoordinator>();
         return services;
     }

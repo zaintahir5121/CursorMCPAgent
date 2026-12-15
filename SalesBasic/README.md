@@ -1,8 +1,16 @@
-# SalesBasic
+# SalesBasic AI SDR (Piper-style)
 
-Production-shaped **inbound sales advisor** for Salesforce + Planview partners.
+Production-shaped **inbound AI SDR chatbot** for Salesforce + Planview partners — a Reply.io-style widget that mirrors Piper’s core plays:
 
-Prospects chat on the website → ask product questions → get catalogue recommendations → hand off to sales with a Salesforce lead/opportunity briefing.
+- ICP qualification & non-ICP deflection  
+- Instant form follow-up → meeting booking  
+- VIP / ABM target-account greeting + Slack-style AE alert  
+- Interactive product pitch (stitched slides)  
+- Abandoned meeting recovery  
+- Nurture / PLG / webinar / closed-lost / upsell plays  
+- Salesforce lead/opportunity + calendar handoff  
+
+Prospects chat on the website → qualify → recommend → **book a meeting** or live handoff.
 
 ## Architecture (as designed)
 
@@ -37,14 +45,20 @@ Open `http://localhost:5088` and use the chat launcher.
 - MCP: `http://localhost:5088/mcp`
 - Swagger: `http://localhost:5088/swagger`
 
-## Sample conversation
+## Sample conversations
 
-1. Open chat → choose **Both Salesforce & Planview**
-2. Company: `HelixOps`
-3. Pain: `Integrating Salesforce with Planview`
-4. Email: `elena.vogt@helixops.example`
-5. **Recommend a package** → **Talk to sales**
-6. Inspect `src/SalesBasic.Api/App_Data/crm/` for the created lead/opportunity JSON
+**VIP ABM + book meeting**
+1. Both Salesforce & Planview → `HelixOps` (named account) → pain → `elena.vogt@helixops.example`
+2. **Book a meeting** → pick a slot → Salesforce lead + meeting + Slack briefing
+
+**Form follow-up**
+- Open `http://localhost:5088/?form=1&domain=northwind.example&campaign=linkedin`
+
+**Deflection**
+- Say `I'm a student doing homework on Salesforce` → self-serve path, no calendar
+
+**Try plays**
+- `Show interactive pitch` · `Maybe later` · `Recover meeting` · `We're on a free trial` · `Closed-lost revive`
 
 ## Brand UI
 
