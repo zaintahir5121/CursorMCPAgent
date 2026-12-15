@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- net9.0: supported by Visual Studio 2022 17.12+ (17.14 cannot target net10). -->
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

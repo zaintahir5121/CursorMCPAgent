@@ -19,12 +19,14 @@ Prospects chat on the website → qualify → recommend → **book a meeting** o
 | Layer | What SalesBasic implements |
 |---|---|
 | **1 Channels, edge & identity** | Reply.io-style web widget, REST API, MCP at `/mcp` (Copilot Studio / Nexa ready). Front Door / APIM / Entra hooks documented in `infra/`. |
-| **2 Orchestration & AI** | .NET 10 App Service app: coordinator routes to Discovery, Knowledge Q&A, Recommendation, Licensing. Governance: content safety, price guard, cost monitor. Session store on disk (swap to Azure SQL). |
+| **2 Orchestration & AI** | .NET 9 App Service app: coordinator routes to Discovery, Knowledge Q&A, Recommendation, Licensing. Governance: content safety, price guard, cost monitor. Session store on disk (swap to Azure SQL). |
 | **3 MCP server** | Tools: `discovery_start`, `discovery_capture`, `discovery_get_session`, `knowledge_search`, `advisory_recommend`, `advisory_handoff`, `ask_advisor` + REST under `/api`. |
 | **4 Knowledge & hand-off** | Per-vendor public knowledge JSON (stand-in for Azure AI Search) + partner catalogue. Handoff writes CRM JSON, Teams notification archive, Power BI JSONL. |
 | **Foundations** | Key Vault-ready config section, Dockerfile, GitHub Actions CI, Bicep skeleton for App Service slots. |
 
 ## Quick start
+
+**Requirements:** .NET SDK **9.0** (Visual Studio 2022 17.12+). The solution targets `net9.0` so it loads cleanly in VS 17.14 (`.NET 10` is not supported there). Without App Secrets, the API uses sample Salesforce/Planview/knowledge data under `data/`.
 
 ```bash
 export PATH="$HOME/.dotnet:$PATH"

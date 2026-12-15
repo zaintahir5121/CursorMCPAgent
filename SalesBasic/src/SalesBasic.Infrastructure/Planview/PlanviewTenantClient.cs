@@ -80,20 +80,24 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
 
         if (connection.AuthMode == ConnectionAuthMode.Demo || !_options.HasPlanviewOAuthApp)
         {
-            var sample = FindSample(customerKey) ?? FindSample(connection.CustomerKey);
+            var sample = FindSampleOrDefault(customerKey) ?? FindSampleOrDefault(connection.CustomerKey);
             return new PlanviewHealthReport
             {
-                Healthy = true,
+                Healthy = sample?.Healthy ?? true,
                 CustomerKey = connection.CustomerKey,
-                TenantName = connection.CustomerName,
+                TenantName = string.IsNullOrWhiteSpace(connection.CustomerName)
+                    ? sample?.TenantName ?? connection.CustomerKey
+                    : connection.CustomerName,
                 Environment = sample?.Environment ?? "production",
-                Status = "Healthy",
+                Status = (sample?.Healthy ?? true) ? "Healthy" : "Degraded",
                 Source = "demo",
                 Checks =
                 [
                     $"Admin consent granted ({connection.AuthMode})",
                     "Per-customer token stored (no username/password)",
-                    "Health/entitlements/usage ready for agent"
+                    sample is null
+                        ? "Sample entitlements not found — connect live Planview OAuth for real SKUs"
+                        : $"Sample entitlements loaded ({sample.Purchased.Count} SKUs)"
                 ],
                 LatencyMs = (int)sw.ElapsedMilliseconds
             };
@@ -155,7 +159,7 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
             }
         }
 
-        var sample = FindSample(customerKey) ?? (connection is null ? null : FindSample(connection.CustomerKey));
+        var sample = ResolveSample(customerKey, connection);
         return sample?.Purchased.Select(MapEntitlement).ToList() ?? [];
     }
 
@@ -178,7 +182,7 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
             }
         }
 
-        var sample = FindSample(customerKey) ?? (connection is null ? null : FindSample(connection.CustomerKey));
+        var sample = ResolveSample(customerKey, connection);
         return sample?.Usage.Select(MapUsage).ToList() ?? [];
     }
 
@@ -242,8 +246,34 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         return payload ?? [];
     }
 
+    private SampleTenant? ResolveSample(string customerKey, CustomerTenantConnection? connection)
+    {
+        var matched = FindSample(customerKey)
+            ?? (connection is null ? null : FindSample(connection.CustomerKey));
+        if (matched is not null)
+        {
+            return matched;
+        }
+
+        // Demo / no-live: any connected customer gets the first sample tenant so the UI and agent have SKUs.
+        if (connection is { AuthMode: ConnectionAuthMode.Demo } || !_options.HasPlanviewOAuthApp)
+        {
+            return _samples.FirstOrDefault();
+        }
+
+        return null;
+    }
+
+    private SampleTenant? FindSampleOrDefault(string customerKey) =>
+        FindSample(customerKey) ?? _samples.FirstOrDefault();
+
     private SampleTenant? FindSample(string customerKey)
     {
+        if (string.IsNullOrWhiteSpace(customerKey) || _samples.Count == 0)
+        {
+            return null;
+        }
+
         var key = customerKey.Trim().ToLowerInvariant();
         return _samples.FirstOrDefault(s =>
             s.CustomerKey.Equals(key, StringComparison.OrdinalIgnoreCase)
