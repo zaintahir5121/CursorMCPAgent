@@ -27,7 +27,7 @@ Prospects chat on the website → qualify → recommend → **book a meeting** o
 
 ## Quick start
 
-**Requirements:** .NET SDK **9.0** (Visual Studio 2022 17.12+). Production default: **no demo OAuth tokens** — configure Salesforce/Planview in the **Settings** UI (or App Secrets), then connect tenants with real admin consent. Until connected, the bot stays in **advisory (RAG)** mode.
+**Requirements:** .NET SDK **9.0** (Visual Studio 2022 17.12+). Production default: **no demo OAuth tokens** — configure Salesforce/Planview/Azure OpenAI in `src/SalesBasic.Api/appsettings.json` (SalesBasic section), then connect tenants with real admin consent. Until connected, the bot stays in **advisory (RAG)** mode.
 
 ```bash
 export PATH="$HOME/.dotnet:$PATH"
@@ -37,7 +37,7 @@ dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 
-Open `http://localhost:5088` — the home page **is** the chatbot (attractive full-page shell). Use **Settings** for Connected App / Planview OAuth (demo tokens off by default). Connect Salesforce/Planview from the sidebar or in-chat. Full OAuth walkthrough (including **Gmail Salesforce trial**): [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md).
+Open `http://localhost:5283` — the home page **is** the chatbot. Put OAuth + LLM keys in `appsettings.json`, restart, then Connect Salesforce/Planview from the sidebar or in-chat. Guide: [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) · [`docs/PRODUCTION_READY.md`](docs/PRODUCTION_READY.md).
 
 ### Useful endpoints
 
@@ -79,7 +79,7 @@ Reply.io-inspired floating widget using the platform gradient:
 | Local now | Azure production |
 |---|---|
 | File knowledge JSON + local vectors | Azure AI Search + OpenAI embeddings |
-| Settings UI / App Secrets + admin-consent OAuth (demo off) | Live Salesforce / Planview / Entra OAuth apps |
+| appsettings.json / env secrets + admin-consent OAuth (demo off) | Live Salesforce / Planview / Entra OAuth apps |
 | Sample Planview entitlements/usage | Customer Planview tenant APIs |
 | Local meeting slots | Microsoft Graph calendar mailbox |
 | File Salesforce connector | Per-customer Connected App tokens + lead sync |

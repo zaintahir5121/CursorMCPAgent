@@ -23,6 +23,7 @@ public sealed class TenantMcpBridgeService(
 
     public static readonly string[] SalesforceTools =
     [
+        "salesforce_ask",
         "salesforce_health",
         "salesforce_fetch",
         "salesforce_snapshot",
@@ -31,6 +32,7 @@ public sealed class TenantMcpBridgeService(
 
     public static readonly string[] PlanviewTools =
     [
+        "planview_ask",
         "planview_tenant_health",
         "planview_tenant_snapshot"
     ];
@@ -172,7 +174,7 @@ public sealed class TenantMcpBridgeService(
         if (!openAi.IsConfigured)
         {
             llmSkipReason =
-                "Company LLM is not configured. Set Azure OpenAI endpoint + API key + chat deployment in Settings / App Secrets (AZURE_OPENAI_*). Showing MCP tool result below.";
+                "Company LLM is not configured. Set AzureOpenAiEndpoint, AzureOpenAiApiKey, and ChatDeployment in appsettings.json (SalesBasic section) or AZURE_OPENAI_* env vars. Showing MCP tool result below.";
         }
         else
         {

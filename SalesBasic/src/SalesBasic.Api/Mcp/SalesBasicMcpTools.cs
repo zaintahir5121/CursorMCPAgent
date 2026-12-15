@@ -96,10 +96,24 @@ public sealed class SalesBasicMcpTools(
         return result.PayloadJson;
     }
 
-    [McpServerTool(Name = "tenant_mcp_ask"), Description("Bridge: route a user question to Salesforce/Planview MCP tools for customerKey, then synthesize with the company LLM.")]
+    [McpServerTool(Name = "tenant_mcp_ask"), Description("Ask anything about a connected Salesforce or Planview customer: MCP tools run first, then company LLM. If LLM is unavailable, returns MCP tool results with an explicit skip reason.")]
     public async Task<string> TenantMcpAsk(string customerKey, string question, string? provider = null, CancellationToken ct = default)
     {
         var reply = await mcpBridge.AnswerViaMcpAsync(customerKey, question, provider, ct);
+        return JsonSerializer.Serialize(reply, JsonOptions);
+    }
+
+    [McpServerTool(Name = "salesforce_ask"), Description("Ask anything about a connected Salesforce org. Runs Salesforce MCP tools then company LLM; on LLM failure returns MCP results directly.")]
+    public async Task<string> SalesforceAsk(string customerKey, string question, CancellationToken ct = default)
+    {
+        var reply = await mcpBridge.AnswerViaMcpAsync(customerKey, question, "Salesforce", ct);
+        return JsonSerializer.Serialize(reply, JsonOptions);
+    }
+
+    [McpServerTool(Name = "planview_ask"), Description("Ask anything about a connected Planview tenant. Runs Planview MCP tools then company LLM; on LLM failure returns MCP results directly.")]
+    public async Task<string> PlanviewAsk(string customerKey, string question, CancellationToken ct = default)
+    {
+        var reply = await mcpBridge.AnswerViaMcpAsync(customerKey, question, "Planview", ct);
         return JsonSerializer.Serialize(reply, JsonOptions);
     }
 

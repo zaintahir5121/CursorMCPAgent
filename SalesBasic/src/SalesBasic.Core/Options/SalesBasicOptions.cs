@@ -16,7 +16,7 @@ public sealed class SalesBasicOptions
     public string IntegrationSettingsPath { get; set; } = "App_Data/integration-settings.json";
     /// <summary>
     /// When false (production default), Salesforce/Planview never use demo consent or sample CRM/tenant JSON.
-    /// Configure Connected App credentials via App Secrets or the Settings UI, then connect for real.
+    /// Configure Connected App credentials in appsettings.json (SalesBasic section) or environment variables, then connect for real.
     /// </summary>
     public bool AllowDemoIntegrations { get; set; }
     public string PublicBaseUrl { get; set; } = "http://localhost:5088";

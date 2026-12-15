@@ -28,7 +28,7 @@
         SalesBasic is a <strong>multi-customer bridge</strong>: any org admin signs in with email/password (or SSO)
         <strong>on Salesforce or Planview</strong>, clicks Allow, then chat can read that tenant’s live data.
         SalesBasic never sees or stores that password — only the OAuth refresh token.
-        Until connected, the bot stays in <strong>advisory mode</strong> (RAG). Configure the Connected App once in <strong>Settings</strong>.
+        Until connected, the bot stays in <strong>advisory mode</strong> (RAG). Configure the Connected App once in <code>appsettings.json</code> (SalesBasic section), then restart the API.
       </p>
       <div class="guide-jump">
         <a class="btn-primary" href="#salesforce">Salesforce</a>
@@ -96,11 +96,12 @@
         <strong>Error: missing required code challenge</strong>
         <p>Your Connected App requires PKCE. Use a SalesBasic build that includes PKCE, set Public Base URL to the exact origin (scheme+host+port), then start Connect again so a fresh authorize URL is issued.</p>
       </div>
-      <h3>4. Paste into SalesBasic Settings</h3>
+      <h3>4. Put values in <code>appsettings.json</code></h3>
       <ol>
-        <li>Landing page → <strong>Settings</strong></li>
-        <li>Public Base URL, Login URL, Consumer Key/Secret, optional Instance URL</li>
-        <li>Save — demo connect stays off</li>
+        <li>Edit <code>SalesBasic/src/SalesBasic.Api/appsettings.json</code> → <strong>SalesBasic</strong> section</li>
+        <li>Set <code>PublicBaseUrl</code>, <code>SalesforceLoginUrl</code>, <code>SalesforceClientId</code>, <code>SalesforceClientSecret</code></li>
+        <li>Optional: <code>AzureOpenAiEndpoint</code> / <code>AzureOpenAiApiKey</code> / <code>ChatDeployment</code> for company LLM</li>
+        <li>Restart the API — there is no Settings UI</li>
       </ol>
       <h3>5. Connect the customer tenant</h3>
       <ol>
@@ -118,7 +119,7 @@
     <section id="bridge" class="guide-card">
       <h2>MCP bridge — any customer via chat</h2>
       <ol>
-        <li>Your team configures <strong>one</strong> Connected App (Client ID/Secret) in Settings</li>
+        <li>Your team configures <strong>one</strong> Connected App (Client ID/Secret) in <code>appsettings.json</code></li>
         <li>Each customer admin Connects once → refresh token stored under their <code>CustomerKey</code> (password never stored)</li>
         <li>Chat routes questions to <strong>Salesforce / Planview MCP tools</strong>, then your <strong>company LLM</strong> formats the answer</li>
         <li>Ask: <em>Show my Accounts</em>, <em>Show Opportunities</em>, <em>Run SF health check</em>, Planview <em>what we bought</em></li>
@@ -132,7 +133,7 @@
       <ol>
         <li>Get Client ID, Client Secret, Auth URL, Token URL, API base from your Planview partner / admin portal</li>
         <li>Register redirect: <code>{Public Base URL}/api/connections/planview/callback</code></li>
-        <li>Paste into SalesBasic Settings → Save</li>
+        <li>Put Client ID/Secret + URLs into <code>appsettings.json</code> → restart API</li>
         <li>Chat → Connect Planview → admin consent</li>
         <li>Ask health / purchased / usage — live API only (no sample SKUs when demo is off)</li>
       </ol>

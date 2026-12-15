@@ -10,9 +10,6 @@
   const connectDialog = document.getElementById("connectDialog");
   const connectForm = document.getElementById("connectForm");
   const tenantStatus = document.getElementById("tenantStatus");
-  const settingsDialog = document.getElementById("settingsDialog");
-  const settingsForm = document.getElementById("settingsForm");
-  const settingsStatus = document.getElementById("settingsStatus");
 
   let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
   let boundCustomerKey = localStorage.getItem("salesbasic.boundCustomerKey") || null;
@@ -42,17 +39,6 @@
   document.getElementById("btnSfLeads")?.addEventListener("click", () => runSalesforceProbe("leads"));
   document.getElementById("btnSfSnapshot")?.addEventListener("click", () => runSalesforceProbe("snapshot"));
 
-  ["btnOpenSettings", "btnOpenSettingsHeader"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("click", openSettings);
-  });
-
-  if (location.hash === "#settings") {
-    openSettings();
-  }
-  window.addEventListener("hashchange", () => {
-    if (location.hash === "#settings") openSettings();
-  });
-
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = input.value.trim();
@@ -69,71 +55,6 @@
     renderQuickReplies([]);
     await boot();
   });
-
-  async function openSettings() {
-    settingsStatus.textContent = "Loading…";
-    settingsDialog?.showModal();
-    try {
-      const res = await fetch("/api/settings/integrations");
-      const data = await res.json();
-      document.getElementById("setPublicBaseUrl").value = data.publicBaseUrl || "";
-      document.getElementById("setSfLoginUrl").value = data.salesforceLoginUrl || "https://login.salesforce.com";
-      document.getElementById("setSfInstanceUrl").value = data.salesforceInstanceUrl || "";
-      document.getElementById("setPvAuthUrl").value = data.planviewAuthUrl || "";
-      document.getElementById("setPvTokenUrl").value = data.planviewTokenUrl || "";
-      document.getElementById("setPvApiBaseUrl").value = data.planviewApiBaseUrl || "";
-      document.getElementById("setSfClientId").value = "";
-      document.getElementById("setSfClientSecret").value = "";
-      document.getElementById("setPvClientId").value = "";
-      document.getElementById("setPvClientSecret").value = "";
-      document.getElementById("callbackHint").textContent =
-        `Salesforce callback: ${data.salesforceCallbackUrl} · Planview callback: ${data.planviewCallbackUrl} · SF configured: ${data.salesforceConfigured ? "yes" : "no"} · PV configured: ${data.planviewConfigured ? "yes" : "no"}`;
-      settingsStatus.textContent = data.salesforceConfigured || data.planviewConfigured
-        ? "Loaded. Secrets are write-only — paste new values only when rotating."
-        : "Not configured yet — paste Salesforce Connected App and/or Planview OAuth values below.";
-    } catch (err) {
-      console.error(err);
-      settingsStatus.textContent = "Could not load settings.";
-    }
-  }
-
-  settingsForm?.addEventListener("submit", async (e) => {
-    const submitter = e.submitter;
-    if (submitter?.value === "cancel") return;
-    e.preventDefault();
-    settingsStatus.textContent = "Saving…";
-    const patch = {
-      publicBaseUrl: val("setPublicBaseUrl"),
-      salesforceClientId: val("setSfClientId"),
-      salesforceClientSecret: val("setSfClientSecret"),
-      salesforceLoginUrl: val("setSfLoginUrl"),
-      salesforceInstanceUrl: val("setSfInstanceUrl"),
-      planviewClientId: val("setPvClientId"),
-      planviewClientSecret: val("setPvClientSecret"),
-      planviewAuthUrl: val("setPvAuthUrl"),
-      planviewTokenUrl: val("setPvTokenUrl"),
-      planviewApiBaseUrl: val("setPvApiBaseUrl"),
-      allowDemoIntegrations: false
-    };
-    try {
-      const res = await fetch("/api/settings/integrations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      });
-      const data = await res.json();
-      settingsStatus.textContent = `Saved. Salesforce ${data.salesforceConfigured ? "ready" : "still missing keys"} · Planview ${data.planviewConfigured ? "ready" : "still missing keys"}.`;
-      refreshIntegrationStatus();
-    } catch (err) {
-      console.error(err);
-      settingsStatus.textContent = "Save failed.";
-    }
-  });
-
-  function val(id) {
-    const v = document.getElementById(id)?.value?.trim();
-    return v || undefined;
-  }
 
   function openConnectDialog(provider, defaults = {}) {
     document.getElementById("tenantProvider").value = provider || "Salesforce";
@@ -160,7 +81,7 @@
     try {
       const data = await startOAuth({ provider, customerKey, customerName, loginHint });
       if (data.requiresSettings || !data.authorizeUrl) {
-        tenantStatus.textContent = data.message || "Not configured — open Settings first.";
+        tenantStatus.textContent = data.message || "Not configured — set SalesBasic:* in appsettings.json and restart the API.";
         return;
       }
       tenantStatus.textContent = "Consent window opened — finish Allow in Salesforce/Planview.";
@@ -222,9 +143,12 @@
 
     if (text.toLowerCase() === "open settings") {
       appendMessage("user", text);
-      openSettings();
-      appendMessage("assistant", "Opened **Settings** — paste your Salesforce Connected App and Planview OAuth values, then Connect.", "tenant");
-      renderQuickReplies(["Connect Salesforce", "Connect Planview", "What is Agentforce?"]);
+      appendMessage(
+        "assistant",
+        "There is no Settings UI. Put Salesforce / Planview / Azure OpenAI values in `SalesBasic/src/SalesBasic.Api/appsettings.json` under the **SalesBasic** section, then restart the API. See `/connect-guide.html`.",
+        "tenant"
+      );
+      renderQuickReplies(["Connect Salesforce", "Connect Planview", "Open connect guide"]);
       return;
     }
     if (text.toLowerCase() === "open connect guide") {
@@ -358,7 +282,10 @@
         const lower = label.toLowerCase();
         if (lower === "connect salesforce") return openConnectDialog("Salesforce");
         if (lower === "connect planview") return openConnectDialog("Planview");
-        if (lower === "open settings") return openSettings();
+        if (lower === "open settings") {
+          sendMessage("Open settings");
+          return;
+        }
         if (lower === "run sf health check") return runSalesforceProbe("health");
         if (lower === "fetch accounts") return runSalesforceProbe("accounts");
         if (lower === "fetch contacts") return runSalesforceProbe("contacts");

@@ -3,7 +3,7 @@ using SalesBasic.Core.Options;
 
 namespace SalesBasic.Core.Abstractions;
 
-/// <summary>Live Salesforce/Planview settings from App Secrets + Settings UI overlay.</summary>
+/// <summary>Live Salesforce/Planview settings from appsettings.json / environment (optional App_Data overlay for tests).</summary>
 public interface IIntegrationSettings
 {
     SalesBasicOptions Current { get; }

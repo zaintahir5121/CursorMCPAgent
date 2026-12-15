@@ -52,8 +52,8 @@ public sealed class TenantOAuthService : ITenantOAuthService
                     Provider = "Salesforce",
                     Configured = false,
                     AuthorizeUrl = $"/api/connections/demo?provider=Salesforce&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
-                    Message = "Salesforce Connected App not configured — demo mode is enabled. For production, save Consumer Key/Secret in Settings.",
-                    SettingsUrl = "/#settings",
+                    Message = "Salesforce Connected App not configured — demo mode is enabled. For production, set SalesforceClientId/Secret in appsettings.json.",
+                    SettingsUrl = "/connect-guide.html",
                     GuideUrl = "/connect-guide.html#salesforce"
                 };
             }
@@ -65,8 +65,8 @@ public sealed class TenantOAuthService : ITenantOAuthService
                 Configured = false,
                 RequiresSettings = true,
                 AuthorizeUrl = string.Empty,
-                Message = "Salesforce is **not connected** — Connected App credentials are missing. Open Settings and paste Consumer Key, Consumer Secret, Login URL, and Public Base URL (callback). Dummy/demo connect is disabled.",
-                SettingsUrl = "/#settings",
+                Message = "Salesforce is **not connected** — Connected App credentials are missing. Set SalesforceClientId, SalesforceClientSecret, SalesforceLoginUrl, and PublicBaseUrl in appsettings.json (SalesBasic section), then restart. Dummy/demo connect is disabled.",
+                SettingsUrl = "/connect-guide.html",
                 GuideUrl = "/connect-guide.html#salesforce"
             };
         }
@@ -111,8 +111,8 @@ public sealed class TenantOAuthService : ITenantOAuthService
                     Provider = "Planview",
                     Configured = false,
                     AuthorizeUrl = $"/api/connections/demo?provider=Planview&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
-                    Message = "Planview OAuth app not configured — demo mode is enabled. For production, save Client ID/Secret in Settings.",
-                    SettingsUrl = "/#settings",
+                    Message = "Planview OAuth app not configured — demo mode is enabled. For production, set PlanviewClientId/Secret in appsettings.json.",
+                    SettingsUrl = "/connect-guide.html",
                     GuideUrl = "/connect-guide.html#planview"
                 };
             }
@@ -124,8 +124,8 @@ public sealed class TenantOAuthService : ITenantOAuthService
                 Configured = false,
                 RequiresSettings = true,
                 AuthorizeUrl = string.Empty,
-                Message = "Planview is **not connected** — OAuth app credentials are missing. Open Settings and paste Client ID, Client Secret, Auth/Token/API URLs. Dummy/demo connect is disabled.",
-                SettingsUrl = "/#settings",
+                Message = "Planview is **not connected** — OAuth app credentials are missing. Set PlanviewClientId, PlanviewClientSecret, and Auth/Token/API URLs in appsettings.json, then restart. Dummy/demo connect is disabled.",
+                SettingsUrl = "/connect-guide.html",
                 GuideUrl = "/connect-guide.html#planview"
             };
         }
@@ -159,7 +159,7 @@ public sealed class TenantOAuthService : ITenantOAuthService
                     Configured = false,
                     AuthorizeUrl = $"/api/connections/demo?provider=Entra&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}",
                     Message = "Entra app not configured — demo consent available.",
-                    SettingsUrl = "/#settings"
+                    SettingsUrl = "/connect-guide.html"
                 };
             }
 
@@ -170,8 +170,8 @@ public sealed class TenantOAuthService : ITenantOAuthService
                 Configured = false,
                 RequiresSettings = true,
                 AuthorizeUrl = string.Empty,
-                Message = "Entra is **not connected** — GRAPH_CLIENT_ID is missing. Dummy/demo consent is disabled.",
-                SettingsUrl = "/#settings"
+                Message = "Entra is **not connected** — set GraphClientId in appsettings.json. Dummy/demo consent is disabled.",
+                SettingsUrl = "/connect-guide.html"
             };
         }
 
@@ -312,7 +312,7 @@ public sealed class TenantOAuthService : ITenantOAuthService
         if (!_options.AllowDemoIntegrations)
         {
             throw new InvalidOperationException(
-                "Demo connect is disabled. Configure real Salesforce/Planview OAuth in Settings (or App Secrets), then use Connect with admin consent.");
+                "Demo connect is disabled. Configure Salesforce/Planview OAuth in appsettings.json, then use Connect with admin consent.");
         }
 
         var key = string.IsNullOrWhiteSpace(request.CustomerKey) ? "demo-customer" : request.CustomerKey.Trim().ToLowerInvariant();

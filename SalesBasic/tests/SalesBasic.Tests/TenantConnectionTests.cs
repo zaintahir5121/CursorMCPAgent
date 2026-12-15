@@ -303,6 +303,22 @@ public class TenantConnectionTests
         Assert.Contains("Company LLM is not configured", ask.LlmSkipReason);
         Assert.Contains("Company LLM not used", ask.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("MCP tool result", ask.Answer, StringComparison.OrdinalIgnoreCase);
+
+        var sfAsk = await bridge.AnswerViaMcpAsync("northwind.example", "Tell me about this org", "Salesforce");
+        Assert.True(sfAsk.Connected);
+        Assert.Contains(sfAsk.ToolsUsed, t => t.StartsWith("salesforce", StringComparison.Ordinal));
+        Assert.True(sfAsk.ReturnedMcpToolResultDirectly);
+
+        var pvOauth = await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Planview,
+            CustomerKey = "helixops.example",
+            CustomerName = "HelixOps"
+        });
+        Assert.NotNull(pvOauth);
+        var pvAsk = await bridge.AnswerViaMcpAsync("helixops.example", "What did we buy?", "Planview");
+        Assert.True(pvAsk.Connected);
+        Assert.Contains("planview", pvAsk.ToolsUsed[0], StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

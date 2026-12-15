@@ -47,13 +47,15 @@ Exposed at `http(s)://{host}/mcp` and used internally by chat:
 
 | Tool | Purpose |
 |------|---------|
+| `salesforce_ask` | **Ask anything** about a connected SF org (MCP → LLM; MCP direct if LLM down) |
+| `planview_ask` | **Ask anything** about a connected Planview tenant (MCP → LLM; MCP direct if LLM down) |
+| `tenant_mcp_ask` | Same for either/both providers |
 | `salesforce_health` | Live userinfo + object counts |
 | `salesforce_fetch` | accounts / contacts / opportunities / leads / users |
 | `salesforce_snapshot` | health + sample CRM rows |
 | `salesforce_lookup_customer` | Match account/contact by email/company |
 | `planview_tenant_health` | Tenant health |
 | `planview_tenant_snapshot` | Purchased + usage |
-| `tenant_mcp_ask` | Question → MCP tool(s) → company LLM answer |
 | `tenant_list_connections` | List connected customers (no secrets) |
 
 SDR tools (`discovery_*`, `knowledge_*`, `advisory_*`) remain available for Copilot Studio / Nexa.
@@ -77,10 +79,10 @@ SDR tools (`discovery_*`, `knowledge_*`, `advisory_*`) remain available for Copi
 1. Setup → App Manager → New Connected App → Enable OAuth  
 2. Callback: `{Public Base URL}/api/connections/salesforce/callback`  
 3. Scopes: api + refresh_token / offline_access; enable PKCE if offered  
-4. Paste Consumer Key/Secret into SalesBasic **Settings** (or App Secrets)
+4. Put Consumer Key/Secret into `appsettings.json` → `SalesBasic:SalesforceClientId` / `SalesforceClientSecret` (or env vars)
 
 ### Planview
-Register `{Public Base URL}/api/connections/planview/callback`, paste Client ID/Secret + URLs into Settings.
+Register `{Public Base URL}/api/connections/planview/callback`, put Client ID/Secret + URLs into `appsettings.json`.
 
 ### Company LLM
 Set Azure OpenAI endpoint + API key + chat deployment. If the company LLM is **not configured** or the call **fails**, chat still returns the **MCP tool result** and shows exactly why the LLM was skipped (no silent failure).
@@ -132,7 +134,7 @@ dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5283
 ```
 
-1. Open `http://localhost:5283` → Settings → Public Base URL + Client ID/Secret  
+1. Edit `appsettings.json` → PublicBaseUrl + Client ID/Secret (+ Azure OpenAI) → restart API → open `http://localhost:5283`
 2. Connected App callback = `http://localhost:5283/api/connections/salesforce/callback`  
 3. Connect → vendor login → Allow  
 4. Ask `Show my Accounts` (MCP + LLM)  

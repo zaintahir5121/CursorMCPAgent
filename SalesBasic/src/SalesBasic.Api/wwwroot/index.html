@@ -32,7 +32,6 @@
 
       <button type="button" class="btn-primary" id="btnConnectSf">Connect Salesforce</button>
       <button type="button" class="btn-ghost" id="btnConnectPv">Connect Planview</button>
-      <button type="button" class="btn-ghost" id="btnOpenSettings">Settings</button>
       <a class="btn-ghost" href="/connect-guide.html" target="_blank" rel="noopener">Setup guide</a>
 
       <div class="rail-status" id="integrationStatus">Checking integrations…</div>
@@ -68,7 +67,6 @@
           </div>
         </div>
         <div class="chat-header-actions">
-          <button type="button" class="icon-btn" id="btnOpenSettingsHeader" title="Settings" aria-label="Settings">⚙</button>
           <button type="button" class="icon-btn" id="newChat" title="New chat" aria-label="New chat">↻</button>
         </div>
       </header>
@@ -88,7 +86,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
-      <p class="widget-footnote">No passwords · no demo access/refresh tokens · Settings for OAuth apps</p>
+      <p class="widget-footnote">No passwords · OAuth apps configured in appsettings.json · MCP + company LLM</p>
     </section>
   </div>
 
@@ -97,8 +95,8 @@
       <h2 id="connectDialogTitle">Connect tenant</h2>
       <p class="lede-sm">
         Any Salesforce or Planview customer: admin signs in with <strong>email/password (or SSO) on Salesforce or Planview</strong>, then Allow.
-        That connects the tenant to SalesBasic MCP. Chat questions go to MCP → your company LLM → reply.
-        SalesBasic never stores the password — only the OAuth refresh token. Configure the Connected App in Settings first if needed.
+        That connects the tenant to SalesBasic MCP. Chat questions go to MCP → your company LLM → reply (or MCP result if LLM is unavailable).
+        Configure Connected App credentials in <code>appsettings.json</code> (SalesBasic section), then restart the API.
       </p>
       <label class="upload-field"><span>Provider</span>
         <select id="tenantProvider">
@@ -120,58 +118,6 @@
         <button type="submit" class="btn-primary" value="connect">Open vendor login → Allow</button>
         <button type="submit" class="btn-ghost" value="cancel" formnovalidate>Cancel</button>
       </div>
-    </form>
-  </dialog>
-
-  <dialog class="connect-dialog settings-dialog" id="settingsDialog">
-    <form method="dialog" id="settingsForm" class="connect-panel settings-panel">
-      <h2>Integration settings</h2>
-      <p class="lede-sm">Paste values from your Salesforce Connected App and Planview OAuth app. Secrets are stored locally under App_Data (or use Cursor App Secrets). Leave a secret blank to keep the existing value.</p>
-
-      <h3>Public callback host</h3>
-      <label class="upload-field"><span>Public Base URL</span>
-        <input type="url" id="setPublicBaseUrl" placeholder="http://localhost:5088" />
-      </label>
-      <p class="field-hint" id="callbackHint">Callbacks appear after load…</p>
-
-      <h3>Salesforce Connected App</h3>
-      <label class="upload-field"><span>Consumer Key (Client ID)</span>
-        <input type="text" id="setSfClientId" autocomplete="off" placeholder="3MVG9…" />
-      </label>
-      <label class="upload-field"><span>Consumer Secret</span>
-        <input type="password" id="setSfClientSecret" autocomplete="new-password" placeholder="Leave blank to keep current" />
-      </label>
-      <label class="upload-field"><span>Login URL</span>
-        <input type="url" id="setSfLoginUrl" placeholder="https://login.salesforce.com" />
-      </label>
-      <label class="upload-field"><span>Instance / My Domain URL (optional; OAuth returns this)</span>
-        <input type="url" id="setSfInstanceUrl" placeholder="https://yourdomain.my.salesforce.com" />
-      </label>
-      <p class="field-hint">Login URL: <code>https://login.salesforce.com</code> for production/trial · <code>https://test.salesforce.com</code> for sandboxes. Instance URL: Setup → My Domain.</p>
-
-      <h3>Planview OAuth</h3>
-      <label class="upload-field"><span>Client ID</span>
-        <input type="text" id="setPvClientId" autocomplete="off" />
-      </label>
-      <label class="upload-field"><span>Client Secret</span>
-        <input type="password" id="setPvClientSecret" autocomplete="new-password" placeholder="Leave blank to keep current" />
-      </label>
-      <label class="upload-field"><span>Auth URL</span>
-        <input type="url" id="setPvAuthUrl" />
-      </label>
-      <label class="upload-field"><span>Token URL</span>
-        <input type="url" id="setPvTokenUrl" />
-      </label>
-      <label class="upload-field"><span>API Base URL</span>
-        <input type="url" id="setPvApiBaseUrl" />
-      </label>
-
-      <p class="upload-status" id="settingsStatus" aria-live="polite"></p>
-      <div class="dialog-actions">
-        <button type="submit" class="btn-primary" value="save">Save settings</button>
-        <button type="submit" class="btn-ghost" value="cancel" formnovalidate>Close</button>
-      </div>
-      <p class="dialog-hint"><a href="/connect-guide.html" target="_blank" rel="noopener">Full production guide →</a></p>
     </form>
   </dialog>
 

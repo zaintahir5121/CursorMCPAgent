@@ -46,13 +46,13 @@ public sealed class SalesCoordinator(
                       (afterHours
                           ? "_Human SDRs are offline — I can still advise and book slots._\n\n"
                           : string.Empty) +
-                      "Configure apps in **Settings**, then Connect. Guide: [/connect-guide.html](/connect-guide.html)",
+                      "Configure OAuth in `appsettings.json`, then Connect. Guide: [/connect-guide.html](/connect-guide.html)",
             QuickReplies =
             [
                 "Connect Salesforce",
                 "Connect Planview",
                 "What is Agentforce?",
-                "Open settings",
+                "Open connect guide",
                 "Book a meeting"
             ]
         };

@@ -32,7 +32,10 @@ public sealed class TenantInsightsAgent(
                 || lower.Contains("crm") || lower.Contains("salesforce") || lower.Contains("planview")
                 || lower.Contains("health") || lower.Contains("usage") || lower.Contains("license")
                 || lower.Contains("show me") || lower.Contains("list ") || lower.Contains("how many")
-                || lower.Contains("mcp")))
+                || lower.Contains("mcp") || lower.Contains("ask ") || lower.Contains("tell me")
+                || lower.Contains("what do we") || lower.Contains("what did we")
+                || lower.Contains("our accounts") || lower.Contains("our opportunit")
+                || lower.Contains("my accounts") || lower.Contains("my opportunit")))
         {
             return true;
         }
@@ -151,14 +154,14 @@ public sealed class TenantInsightsAgent(
         sb.AppendLine();
         if (sf is { AuthMode: ConnectionAuthMode.Demo } || pv is { AuthMode: ConnectionAuthMode.Demo })
         {
-            sb.AppendLine("_A previous demo connection was ignored. Reconnect with real admin consent after saving OAuth credentials in Settings._");
+            sb.AppendLine("_A previous demo connection was ignored. Reconnect with real admin consent after setting OAuth credentials in appsettings.json._");
             sb.AppendLine();
         }
 
         sb.AppendLine("**From approved knowledge (RAG):**");
         sb.AppendLine(ragAnswer.Answer);
         sb.AppendLine();
-        sb.AppendLine($"Settings callback: `{view.SalesforceCallbackUrl}`");
+        sb.AppendLine($"OAuth callback (from PublicBaseUrl): `{view.SalesforceCallbackUrl}`");
 
         return new AgentResult
         {
@@ -199,7 +202,7 @@ public sealed class TenantInsightsAgent(
                 ConnectAction("Salesforce", "my-org", session),
                 ConnectAction("Planview", "my-org", session)
             ],
-            GuideUrl = "/connect-guide.html",
+            GuideUrl = "/connect-guide.html"
         };
     }
 
@@ -227,29 +230,28 @@ public sealed class TenantInsightsAgent(
 
         var sb = new StringBuilder();
         sb.AppendLine("**SalesBasic MCP bridge — connect a customer**");
-        sb.AppendLine("1. Configure your Connected App / Planview OAuth in **Settings** (once).");
+        sb.AppendLine("1. Configure Connected App / Planview OAuth + Azure OpenAI in `appsettings.json` (**SalesBasic** section), then restart the API.");
         sb.AppendLine("2. Customer admin clicks Connect → signs in with **email/password or SSO on Salesforce/Planview** → **Allow** (admin consent).");
         sb.AppendLine("3. SalesBasic stores only the OAuth refresh token (never the password).");
-        sb.AppendLine("4. Chat questions go to **Salesforce/Planview MCP tools** → your **company LLM** formats the answer.");
+        sb.AppendLine("4. Ask anything about that org — **MCP tools** fetch data → **company LLM** answers (or MCP result if LLM is unavailable).");
         sb.AppendLine();
         if (!view.SalesforceConfigured && !view.PlanviewConfigured)
         {
-            sb.AppendLine("**First:** open **Settings** and paste Salesforce Connected App / Planview Client ID & Secret.");
-            sb.AppendLine($"Salesforce callback: `{view.SalesforceCallbackUrl}`");
-            sb.AppendLine($"Planview callback: `{view.PlanviewCallbackUrl}`");
+            sb.AppendLine("**First:** set `SalesforceClientId` / `SalesforceClientSecret` (and Planview keys) in appsettings.json.");
+            sb.AppendLine($"Salesforce callback to register: `{view.SalesforceCallbackUrl}`");
+            sb.AppendLine($"Planview callback to register: `{view.PlanviewCallbackUrl}`");
             sb.AppendLine();
         }
         else
         {
-            sb.AppendLine($"Salesforce app configured: {(view.SalesforceConfigured ? "yes" : "**no — save in Settings**")}");
-            sb.AppendLine($"Planview app configured: {(view.PlanviewConfigured ? "yes" : "**no — save in Settings**")}");
+            sb.AppendLine($"Salesforce app configured: {(view.SalesforceConfigured ? "yes" : "**no — edit appsettings.json**")}");
+            sb.AppendLine($"Planview app configured: {(view.PlanviewConfigured ? "yes" : "**no — edit appsettings.json**")}");
             sb.AppendLine();
         }
 
         sb.AppendLine($"Customer key: **`{inferredKey}`**" + (string.IsNullOrWhiteSpace(email) ? "" : $" · login hint `{email}`"));
         sb.AppendLine();
-        sb.AppendLine("**MCP tools after connect:** `salesforce_health`, `salesforce_fetch`, `salesforce_snapshot`, `planview_tenant_health`, `planview_tenant_snapshot`, `tenant_mcp_ask`");
-        sb.AppendLine("Also exposed at `/mcp` for Copilot Studio / external clients.");
+        sb.AppendLine("**MCP ask-anything tools:** `salesforce_ask`, `planview_ask`, `tenant_mcp_ask` (+ health/fetch/snapshot). Endpoint: `/mcp`.");
 
         return new AgentResult
         {
@@ -257,7 +259,7 @@ public sealed class TenantInsightsAgent(
             NextStage = ConversationStage.Knowledge,
             ActiveGoal = SdrGoal.Engage,
             Reply = sb.ToString().Trim(),
-            QuickReplies = ["Connect Salesforce", "Connect Planview", "Open connect guide", "Open settings"],
+            QuickReplies = ["Connect Salesforce", "Connect Planview", "Open connect guide"],
             ConnectActions =
             [
                 ConnectAction("Salesforce", inferredKey, session, email),
@@ -372,6 +374,7 @@ public sealed class TenantInsightsAgent(
         || lower.Contains("how do i connect")
         || lower.Contains("how to connect")
         || lower.Contains("open settings")
+        || lower.Contains("appsettings")
         || lower.Contains("open connect guide")
         || (lower.Contains("connect") && (lower.Contains("salesforce") || lower.Contains("planview") || lower.Contains("tenant") || lower.Contains("org") || lower.Contains("mcp") || lower.Contains("gmail")));
 
