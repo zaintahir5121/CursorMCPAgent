@@ -73,17 +73,18 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
         }
         else
         {
-            reply += "\n\n_Advisory mode (RAG knowledge). Connect Salesforce or Planview for live tenant answers — no demo tokens._";
+            reply += "\n\n_Answered from approved knowledge (RAG). Ask about your Accounts / usage when you need a live customer tenant._";
         }
 
-        reply += "\n\nWant a package recommendation, or connect your customer tenant?";
+        reply += "\n\nWant a package recommendation, a meeting, or to talk to sales?";
 
         return new AgentResult
         {
             Agent = Name,
             NextStage = ConversationStage.Knowledge,
             Reply = reply.Trim(),
-            QuickReplies = ["Connect Salesforce", "Connect Planview", "Recommend a package", "Book a meeting"]
+            QuickReplies = ["Recommend a package", "Book a meeting", "Talk to sales", "Email me a summary"],
+            ConnectActions = []
         };
     }
 
