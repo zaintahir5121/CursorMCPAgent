@@ -3,17 +3,19 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Infrastructure.Connections;
 using SalesBasic.Infrastructure.Knowledge;
 
 namespace SalesBasic.Infrastructure.Crm;
 
 public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
 {
-    private readonly SalesBasicOptions _options;
+    private readonly IIntegrationSettings _settings;
+    private readonly ICustomerConnectionStore _connections;
+    private readonly TenantOAuthService _oauth;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<SalesforceCustomerLookup> _logger;
     private readonly IReadOnlyList<SampleCustomer> _samples;
@@ -22,12 +24,18 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
     private DateTimeOffset _tokenExpires = DateTimeOffset.MinValue;
     private readonly SemaphoreSlim _tokenGate = new(1, 1);
 
+    private SalesBasicOptions _options => _settings.Current;
+
     public SalesforceCustomerLookup(
-        IOptions<SalesBasicOptions> options,
+        IIntegrationSettings settings,
+        ICustomerConnectionStore connections,
+        TenantOAuthService oauth,
         IHttpClientFactory httpClientFactory,
         ILogger<SalesforceCustomerLookup> logger)
     {
-        _options = options.Value;
+        _settings = settings;
+        _connections = connections;
+        _oauth = oauth;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         var root = FileKnowledgeSearch.ResolveDataRoot(_options.DataPath);
@@ -39,6 +47,46 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
 
     public async Task<SalesforceCustomerContext> LookupAsync(string? email, string? company, string? domainHint = null, CancellationToken ct = default)
     {
+        // Prefer a real per-customer admin-consent connection (never demo tokens).
+        var key = domainHint
+                  ?? (email is not null && email.Contains('@') ? email.Split('@')[^1] : null)
+                  ?? company;
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            var conn = await _connections.FindAsync(TenantProvider.Salesforce, key, ct);
+            if (conn is { AuthMode: ConnectionAuthMode.AdminConsentOAuth })
+            {
+                try
+                {
+                    var live = await LookupWithConnectionAsync(conn, email, company, domainHint, ct);
+                    if (live.Found)
+                    {
+                        return live;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Salesforce per-customer lookup failed for {Customer}", key);
+                    return new SalesforceCustomerContext
+                    {
+                        Found = false,
+                        Summary = $"Salesforce connected for `{key}` but live API lookup failed: {ex.Message}",
+                        Source = "salesforce-api"
+                    };
+                }
+            }
+
+            if (conn is { AuthMode: ConnectionAuthMode.Demo } && !_options.AllowDemoIntegrations)
+            {
+                return new SalesforceCustomerContext
+                {
+                    Found = false,
+                    Summary = $"Salesforce is **not connected** for `{key}` (demo token rejected). Reconnect with real admin consent after saving Connected App credentials in Settings.",
+                    Source = "none"
+                };
+            }
+        }
+
         if (_options.HasSalesforce)
         {
             try
@@ -51,11 +99,54 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Salesforce live lookup failed; using sample index");
+                _logger.LogWarning(ex, "Salesforce global lookup failed");
+                if (!_options.AllowDemoIntegrations)
+                {
+                    return new SalesforceCustomerContext
+                    {
+                        Found = false,
+                        Summary = $"Salesforce API error (no dummy data): {ex.Message}",
+                        Source = "none"
+                    };
+                }
             }
         }
 
-        return LookupSample(email, company, domainHint);
+        if (_options.AllowDemoIntegrations)
+        {
+            return LookupSample(email, company, domainHint);
+        }
+
+        return new SalesforceCustomerContext
+        {
+            Found = false,
+            Summary = "Salesforce is **not connected**. Configure the Connected App in Settings, then Connect Salesforce with admin consent. Advisory answers still use RAG knowledge until then.",
+            Source = "none"
+        };
+    }
+
+    private async Task<SalesforceCustomerContext> LookupWithConnectionAsync(
+        CustomerTenantConnection connection,
+        string? email,
+        string? company,
+        string? domainHint,
+        CancellationToken ct)
+    {
+        var token = await _oauth.GetAccessTokenAsync(connection, ct);
+        if (string.IsNullOrWhiteSpace(token) || token.StartsWith("demo-", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SalesforceCustomerContext
+            {
+                Found = false,
+                Summary = "Salesforce access token missing or demo — reconnect with real admin consent.",
+                Source = "none"
+            };
+        }
+
+        _accessToken = token;
+        _instanceUrl = connection.InstanceUrl ?? _options.SalesforceInstanceUrl;
+        _tokenExpires = connection.AccessTokenExpiresAt ?? DateTimeOffset.UtcNow.AddMinutes(20);
+        return await LookupLiveAsync(email, company, domainHint, ct);
     }
 
     private SalesforceCustomerContext LookupSample(string? email, string? company, string? domainHint)

@@ -1,5 +1,6 @@
 using SalesBasic.Agents.DependencyInjection;
 using SalesBasic.Api.Mcp;
+using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Options;
 using SalesBasic.Infrastructure.DependencyInjection;
 
@@ -72,6 +73,7 @@ Directory.CreateDirectory(Path.GetFullPath(options.AnalyticsPath));
 Directory.CreateDirectory(Path.GetFullPath(options.UploadsPath));
 Directory.CreateDirectory(Path.GetFullPath(options.LocalVectorPath));
 Directory.CreateDirectory(Path.GetFullPath(options.ConnectionsPath));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(options.IntegrationSettingsPath))!);
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:EnableSwagger", true))
 {
@@ -86,31 +88,38 @@ app.UseStaticFiles();
 app.MapControllers();
 app.MapMcp("/mcp");
 
-app.MapGet("/api/health", () => Results.Ok(new
+app.MapGet("/api/health", (IIntegrationSettings settings) =>
 {
-    status = "healthy",
-    product = options.ProductName,
-    integrations = new
+    var live = settings.Current;
+    return Results.Ok(new
     {
-        azureOpenAi = options.HasAzureOpenAi,
-        azureSearch = options.HasAzureSearch,
-        salesforceOAuthApp = options.HasSalesforceOAuthApp,
-        salesforceGlobalRefresh = options.HasSalesforce,
-        planviewOAuthApp = options.HasPlanviewOAuthApp,
-        entraAdminConsent = options.HasEntraAdminConsentApp,
-        graphCalendar = options.HasGraphCalendar,
-        chatDeployment = options.EffectiveChatDeployment,
-        embeddingDeployment = options.EmbeddingDeployment
-    },
-    layers = new[]
-    {
-        "channels-edge-identity",
-        "orchestration-ai-rag",
-        "mcp-server",
-        "multi-tenant-oauth-planview-salesforce",
-        "knowledge-handoff-crm-calendar"
-    }
-}));
+        status = "healthy",
+        product = live.ProductName,
+        mode = live.AllowDemoIntegrations ? "demo-allowed" : "production",
+        integrations = new
+        {
+            azureOpenAi = live.HasAzureOpenAi,
+            azureSearch = live.HasAzureSearch,
+            salesforceOAuthApp = live.HasSalesforceOAuthApp,
+            salesforceGlobalRefresh = live.HasSalesforce,
+            planviewOAuthApp = live.HasPlanviewOAuthApp,
+            entraAdminConsent = live.HasEntraAdminConsentApp,
+            graphCalendar = live.HasGraphCalendar,
+            allowDemoIntegrations = live.AllowDemoIntegrations,
+            publicBaseUrl = live.PublicBaseUrl,
+            chatDeployment = live.EffectiveChatDeployment,
+            embeddingDeployment = live.EmbeddingDeployment
+        },
+        layers = new[]
+        {
+            "channels-edge-identity",
+            "orchestration-ai-rag-advisory",
+            "mcp-server",
+            "multi-tenant-oauth-planview-salesforce",
+            "knowledge-handoff-crm-calendar"
+        }
+    });
+});
 
 app.MapFallbackToFile("index.html");
 

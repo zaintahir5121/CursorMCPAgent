@@ -3,42 +3,208 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SalesBasic — AI assistant for Salesforce &amp; Planview</title>
+  <title>SalesBasic — Production AI for Salesforce &amp; Planview</title>
+  <meta name="description" content="SalesBasic advises with RAG knowledge and acts on live Salesforce and Planview tenants after real admin-consent OAuth. No passwords. No demo tokens." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body class="chat-app">
-  <div class="app-shell">
-    <aside class="rail">
+<body>
+  <div class="site">
+    <header class="site-nav">
+      <div class="nav-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <strong>SalesBasic</strong>
+          <span>Avantra Partners</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="#journey">How it works</a>
+        <a href="#capabilities">Capabilities</a>
+        <a href="/connect-guide.html">Connect guide</a>
+        <button type="button" class="nav-text" id="btnOpenSettings">Settings</button>
+        <button type="button" class="btn-primary btn-sm" id="btnOpenChatNav">Open chat</button>
+      </nav>
+    </header>
+
+    <section class="hero" aria-label="SalesBasic hero">
+      <div class="hero-atmosphere" aria-hidden="true">
+        <img class="hero-photo" src="/assets/brand-gradient.png" alt="" />
+        <div class="hero-veil"></div>
+        <div class="hero-orb hero-orb-a"></div>
+        <div class="hero-orb hero-orb-b"></div>
+      </div>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="brand-lockup">SalesBasic</p>
+          <h1>Advise with knowledge. Act with the customer’s live tenant.</h1>
+          <p class="hero-lede">
+            Production AI for Salesforce and Planview partners — RAG advisory by default, real admin-consent OAuth when a customer connects. No passwords. No demo tokens.
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn-primary" id="btnOpenChatHero">Start advising</button>
+            <button type="button" class="btn-ghost" id="btnConnectSfHero">Connect Salesforce</button>
+            <a class="btn-ghost" href="/connect-guide.html">Production setup guide</a>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-plane">
+            <div class="plane-header">
+              <span class="online-dot"></span>
+              Live · Advisory → Connected
+            </div>
+            <div class="plane-body">
+              <p class="plane-line muted reveal-line" style="--d:0ms">Visitor asks about Agentforce licensing</p>
+              <p class="plane-line reveal-line" style="--d:160ms">RAG cites handbook + public guides</p>
+              <p class="plane-line muted reveal-line" style="--d:320ms">Admin consents Salesforce org</p>
+              <p class="plane-line accent reveal-line" style="--d:480ms">Live Accounts · Opps · Planview SKUs</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="journey" class="journey">
+      <div class="section-head">
+        <p class="eyebrow">Production path</p>
+        <h2>From advisory to live tenant in three steps</h2>
+        <p class="section-lede">Configure once. Connect each customer with real admin consent. Chat stays honest when nothing is connected.</p>
+      </div>
+      <ol class="journey-steps">
+        <li>
+          <span class="step-index">01</span>
+          <div>
+            <h3>Paste OAuth in Settings</h3>
+            <p>Salesforce Connected App and Planview OAuth values — or bind Cursor App Secrets. Public Base URL builds your callback URLs.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-index">02</span>
+          <div>
+            <h3>Customer admin consents</h3>
+            <p>Connect Salesforce or Planview from chat. No passwords stored — only a real per-customer refresh token after Allow.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-index">03</span>
+          <div>
+            <h3>Advise, then act</h3>
+            <p>Product questions stay on RAG. Connected tenants unlock live CRM lookups, Planview health, entitlements, and usage.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="modes" class="modes">
+      <div class="section-head">
+        <p class="eyebrow">Operating modes</p>
+        <h2>Two modes. One assistant.</h2>
+        <p class="section-lede">Stay in advisory until a tenant is really connected — then answers include that customer’s live data.</p>
+      </div>
+      <div class="modes-row">
+        <article>
+          <h3>Advisory</h3>
+          <p>Product, licensing, and package questions from indexed knowledge and uploads. Clear when Salesforce or Planview is not connected — never invents org data.</p>
+        </article>
+        <article>
+          <h3>Connected tenant</h3>
+          <p>Real OAuth admin consent stores a per-customer refresh token. Chat can then use CRM lookups, Planview health, purchased entitlements, and usage.</p>
+        </article>
+        <article>
+          <h3>Production settings</h3>
+          <p>Paste Connected App / Planview OAuth values in Settings or App Secrets. Register the callback URL from your Public Base URL.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="capabilities" class="capabilities">
+      <div class="capabilities-copy">
+        <p class="eyebrow">When connected</p>
+        <h2>Live tenant capabilities partners actually need</h2>
+        <p class="section-lede">Until OAuth succeeds, SalesBasic says not connected and stays advisory. After consent, the same chat uses that customer’s APIs.</p>
+      </div>
+      <ul class="capability-list">
+        <li>Look up Accounts, Contacts, and Opportunities in the customer Salesforce org</li>
+        <li>Create or update Leads on meeting handoff</li>
+        <li>Run Planview tenant health checks</li>
+        <li>Read purchased entitlements, SKUs, and seat assignment</li>
+        <li>Read usage metrics for the last 30 days</li>
+        <li>Answer with live org context — never dummy access or refresh tokens</li>
+      </ul>
+    </section>
+
+    <section class="trust">
+      <div class="trust-inner">
+        <p class="eyebrow">Trust</p>
+        <h2>Built for partner production, not toy demos</h2>
+        <div class="trust-row">
+          <div>
+            <h3>Admin consent only</h3>
+            <p>No username/password capture. Customers Allow once; SalesBasic stores refresh tokens per tenant.</p>
+          </div>
+          <div>
+            <h3>Demo tokens off</h3>
+            <p><code>AllowDemoIntegrations</code> defaults to false. Connect returns not connected until real credentials exist.</p>
+          </div>
+          <div>
+            <h3>Honest RAG boundary</h3>
+            <p>Knowledge answers stay available. Live CRM and Planview data appear only after a real connection.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="strip">
+      <div>
+        <strong id="stripStatus">Checking integrations…</strong>
+        <span>Configure once, connect many customers.</span>
+      </div>
+      <div class="strip-actions">
+        <button type="button" class="btn-ghost" id="btnOpenSettingsStrip">Open Settings</button>
+        <button type="button" class="btn-primary" id="btnOpenChatStrip">Open chat</button>
+      </div>
+    </section>
+
+    <footer class="site-foot">
+      <div class="foot-brand">
+        <span class="brand-mark brand-mark-sm" aria-hidden="true"></span>
+        <span>SalesBasic · admin-consent OAuth · RAG advisory</span>
+      </div>
+      <div class="foot-links">
+        <a href="/connect-guide.html">Connect guide</a>
+        <a href="/swagger" target="_blank" rel="noopener">API</a>
+        <a href="/mcp" target="_blank" rel="noopener">MCP</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Chat workspace -->
+  <div class="chat-overlay" id="chatOverlay" hidden>
+    <aside class="chat-rail">
       <div class="rail-brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <strong>SalesBasic</strong>
-          <span>Salesforce · Planview</span>
+          <span>Advisor</span>
         </div>
       </div>
-      <p class="rail-copy">Ask anything. Connect your customer tenant with admin consent — no passwords.</p>
-      <div class="rail-actions">
-        <button type="button" class="btn-primary" id="btnConnectSf">Connect Salesforce</button>
-        <button type="button" class="btn-ghost" id="btnConnectPv">Connect Planview</button>
-        <a class="btn-ghost" href="/connect-guide.html">Step-by-step guide</a>
-      </div>
-      <div class="rail-status" id="integrationStatus">Checking integrations…</div>
+      <button type="button" class="btn-primary" id="btnConnectSf">Connect Salesforce</button>
+      <button type="button" class="btn-ghost" id="btnConnectPv">Connect Planview</button>
+      <button type="button" class="btn-ghost" id="btnOpenSettingsRail">Settings</button>
+      <a class="btn-ghost" href="/connect-guide.html" target="_blank" rel="noopener">Setup guide</a>
+      <div class="rail-status" id="integrationStatus">…</div>
       <div class="rail-connections">
         <h3>Connected tenants</h3>
-        <ul id="tenantList"><li>Loading…</li></ul>
+        <ul id="tenantList"><li>None yet</li></ul>
         <button type="button" class="linkish" id="tenantRefreshListBtn">Refresh</button>
       </div>
-      <footer class="rail-foot">
-        <a href="/swagger" target="_blank" rel="noopener">API</a>
-        ·
-        <a href="/connect-guide.html#salesforce">Gmail trial setup</a>
-      </footer>
+      <button type="button" class="linkish" id="closeChatRail">Close chat</button>
     </aside>
 
-    <main class="chat-main" aria-label="SalesBasic chat">
+    <section class="chat-main" aria-label="SalesBasic chat">
       <header class="chat-header">
         <div class="agent-identity">
           <div class="avatar" aria-hidden="true">SB</div>
@@ -49,54 +215,98 @@
         </div>
         <div class="chat-header-actions">
           <button type="button" class="icon-btn" id="newChat" title="New chat" aria-label="New chat">↻</button>
+          <button type="button" class="icon-btn" id="closeChat" aria-label="Close">×</button>
         </div>
       </header>
-
       <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
       <div class="quick-replies" id="quickReplies"></div>
-      <div class="typing" id="typing" hidden>
-        <span></span><span></span><span></span>
-      </div>
-
+      <div class="typing" id="typing" hidden><span></span><span></span><span></span></div>
       <form class="composer" id="chatForm">
-        <input id="chatInput" type="text" autocomplete="off" placeholder="Ask about Salesforce, Planview, licenses… or connect your org" required />
+        <input id="chatInput" type="text" autocomplete="off" placeholder="Ask in advisory mode, or connect a tenant for live answers…" required />
         <button type="submit" aria-label="Send">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
-      <p class="widget-footnote">Admin consent OAuth · RAG knowledge · sample data when live APIs are unset</p>
-    </main>
+      <p class="widget-footnote">Advisory = RAG · Connected = live tenant APIs · no demo access/refresh tokens</p>
+    </section>
   </div>
 
   <dialog class="connect-dialog" id="connectDialog">
     <form method="dialog" id="connectForm" class="connect-panel">
       <h2 id="connectDialogTitle">Connect tenant</h2>
-      <p class="lede-sm">Admin consents once in Salesforce or Planview. We store a refresh token per customer — never a password.</p>
-      <label class="upload-field">
-        <span>Provider</span>
+      <p class="lede-sm">Real admin consent only. Configure OAuth in Settings first if Connect returns “not configured”.</p>
+      <label class="upload-field"><span>Provider</span>
         <select id="tenantProvider">
           <option value="Salesforce">Salesforce</option>
           <option value="Planview">Planview</option>
         </select>
       </label>
-      <label class="upload-field">
-        <span>Customer key (My Domain or org domain)</span>
-        <input type="text" id="tenantCustomerKey" placeholder="gmail.com or my-company-dev-ed" required />
+      <label class="upload-field"><span>Customer key (My Domain prefix or tenant id)</span>
+        <input type="text" id="tenantCustomerKey" placeholder="my-company-dev-ed" required />
       </label>
-      <label class="upload-field">
-        <span>Display name</span>
-        <input type="text" id="tenantCustomerName" placeholder="My Salesforce trial" />
+      <label class="upload-field"><span>Display name</span>
+        <input type="text" id="tenantCustomerName" placeholder="Acme Corp" />
       </label>
-      <label class="upload-field">
-        <span>Admin login hint (email)</span>
-        <input type="email" id="tenantLoginHint" placeholder="you@gmail.com" />
+      <label class="upload-field"><span>Admin login hint (email)</span>
+        <input type="email" id="tenantLoginHint" placeholder="admin@customer.com" />
       </label>
       <p class="upload-status" id="tenantStatus" aria-live="polite"></p>
       <div class="dialog-actions">
-        <button type="submit" class="btn-primary" value="connect" id="tenantConnectBtn">Start admin consent</button>
+        <button type="submit" class="btn-primary" value="connect">Start real admin consent</button>
         <button type="submit" class="btn-ghost" value="cancel">Cancel</button>
       </div>
-      <p class="dialog-hint"><a href="/connect-guide.html" target="_blank" rel="noopener">Need the full guide?</a></p>
+    </form>
+  </dialog>
+
+  <dialog class="connect-dialog settings-dialog" id="settingsDialog">
+    <form method="dialog" id="settingsForm" class="connect-panel settings-panel">
+      <h2>Integration settings</h2>
+      <p class="lede-sm">Paste values from your Salesforce Connected App and Planview OAuth app. Secrets are stored locally under App_Data (or use Cursor App Secrets). Leave a secret blank to keep the existing value.</p>
+
+      <h3>Public callback host</h3>
+      <label class="upload-field"><span>Public Base URL</span>
+        <input type="url" id="setPublicBaseUrl" placeholder="http://localhost:5088" />
+      </label>
+      <p class="field-hint" id="callbackHint">Callbacks appear after load…</p>
+
+      <h3>Salesforce Connected App</h3>
+      <label class="upload-field"><span>Consumer Key (Client ID)</span>
+        <input type="text" id="setSfClientId" autocomplete="off" placeholder="3MVG9…" />
+      </label>
+      <label class="upload-field"><span>Consumer Secret</span>
+        <input type="password" id="setSfClientSecret" autocomplete="new-password" placeholder="Leave blank to keep current" />
+      </label>
+      <label class="upload-field"><span>Login URL</span>
+        <input type="url" id="setSfLoginUrl" placeholder="https://login.salesforce.com" />
+      </label>
+      <label class="upload-field"><span>Instance / My Domain URL (optional; OAuth returns this)</span>
+        <input type="url" id="setSfInstanceUrl" placeholder="https://yourdomain.my.salesforce.com" />
+      </label>
+      <p class="field-hint">Login URL: <code>https://login.salesforce.com</code> for production/trial · <code>https://test.salesforce.com</code> for sandboxes. Instance URL: Setup → My Domain.</p>
+
+      <h3>Planview OAuth</h3>
+      <label class="upload-field"><span>Client ID</span>
+        <input type="text" id="setPvClientId" autocomplete="off" />
+      </label>
+      <label class="upload-field"><span>Client Secret</span>
+        <input type="password" id="setPvClientSecret" autocomplete="new-password" placeholder="Leave blank to keep current" />
+      </label>
+      <label class="upload-field"><span>Auth URL</span>
+        <input type="url" id="setPvAuthUrl" />
+      </label>
+      <label class="upload-field"><span>Token URL</span>
+        <input type="url" id="setPvTokenUrl" />
+      </label>
+      <label class="upload-field"><span>API Base URL</span>
+        <input type="url" id="setPvApiBaseUrl" />
+      </label>
+
+      <p class="upload-status" id="settingsStatus" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn-primary" value="save">Save settings</button>
+        <button type="submit" class="btn-ghost" value="cancel">Close</button>
+      </div>
+      <p class="dialog-hint"><a href="/connect-guide.html" target="_blank" rel="noopener">Full production guide →</a></p>
     </form>
   </dialog>
 

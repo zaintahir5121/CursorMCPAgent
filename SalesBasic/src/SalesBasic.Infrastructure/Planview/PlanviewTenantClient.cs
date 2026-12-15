@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
@@ -13,21 +12,23 @@ namespace SalesBasic.Infrastructure.Planview;
 
 public sealed class PlanviewTenantClient : IPlanviewTenantClient
 {
-    private readonly SalesBasicOptions _options;
+    private readonly IIntegrationSettings _settings;
     private readonly ICustomerConnectionStore _connections;
     private readonly TenantOAuthService _oauth;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<PlanviewTenantClient> _logger;
     private readonly IReadOnlyList<SampleTenant> _samples;
 
+    private SalesBasicOptions _options => _settings.Current;
+
     public PlanviewTenantClient(
-        IOptions<SalesBasicOptions> options,
+        IIntegrationSettings settings,
         ICustomerConnectionStore connections,
         TenantOAuthService oauth,
         IHttpClientFactory httpClientFactory,
         ILogger<PlanviewTenantClient> logger)
     {
-        _options = options.Value;
+        _settings = settings;
         _connections = connections;
         _oauth = oauth;
         _httpClientFactory = httpClientFactory;
@@ -45,59 +46,56 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         var connection = await _connections.FindAsync(TenantProvider.Planview, customerKey, ct);
         if (connection is null)
         {
-            var sample = FindSample(customerKey);
-            if (sample is null)
+            if (_options.AllowDemoIntegrations)
+            {
+                var sample = FindSample(customerKey);
+                if (sample is not null)
+                {
+                    return DemoHealth(sample, sw);
+                }
+            }
+
+            return NotConnected(customerKey, sw);
+        }
+
+        if (connection.AuthMode == ConnectionAuthMode.Demo)
+        {
+            if (!_options.AllowDemoIntegrations)
             {
                 return new PlanviewHealthReport
                 {
                     Healthy = false,
-                    CustomerKey = customerKey,
+                    CustomerKey = connection.CustomerKey,
+                    TenantName = connection.CustomerName,
                     Status = "NotConnected",
                     Source = "none",
-                    Checks = ["No Planview admin-consent connection for this customer."],
+                    Checks =
+                    [
+                        "This connection used demo tokens, which are disabled.",
+                        "Reconnect Planview with real admin-consent OAuth after saving Client ID/Secret in Settings."
+                    ],
                     LatencyMs = (int)sw.ElapsedMilliseconds
                 };
             }
 
-            return new PlanviewHealthReport
-            {
-                Healthy = sample.Healthy,
-                CustomerKey = sample.CustomerKey,
-                TenantName = sample.TenantName,
-                Environment = sample.Environment,
-                Status = sample.Healthy ? "Healthy" : "Degraded",
-                Source = "demo",
-                Checks =
-                [
-                    "Demo admin-consent connection (or sample index)",
-                    "Auth token present",
-                    "Entitlements endpoint reachable (simulated)",
-                    "Usage endpoint reachable (simulated)"
-                ],
-                LatencyMs = (int)sw.ElapsedMilliseconds
-            };
+            var sample = FindSample(customerKey) ?? FindSample(connection.CustomerKey) ?? _samples.FirstOrDefault();
+            return sample is null
+                ? NotConnected(customerKey, sw)
+                : DemoHealth(sample, sw, connection.CustomerKey, connection.CustomerName);
         }
 
-        if (connection.AuthMode == ConnectionAuthMode.Demo || !_options.HasPlanviewOAuthApp)
+        if (!_options.HasPlanviewOAuthApp)
         {
-            var sample = FindSampleOrDefault(customerKey) ?? FindSampleOrDefault(connection.CustomerKey);
             return new PlanviewHealthReport
             {
-                Healthy = sample?.Healthy ?? true,
+                Healthy = false,
                 CustomerKey = connection.CustomerKey,
-                TenantName = string.IsNullOrWhiteSpace(connection.CustomerName)
-                    ? sample?.TenantName ?? connection.CustomerKey
-                    : connection.CustomerName,
-                Environment = sample?.Environment ?? "production",
-                Status = (sample?.Healthy ?? true) ? "Healthy" : "Degraded",
-                Source = "demo",
+                Status = "NotConfigured",
+                Source = "none",
                 Checks =
                 [
-                    $"Admin consent granted ({connection.AuthMode})",
-                    "Per-customer token stored (no username/password)",
-                    sample is null
-                        ? "Sample entitlements not found — connect live Planview OAuth for real SKUs"
-                        : $"Sample entitlements loaded ({sample.Purchased.Count} SKUs)"
+                    "Planview OAuth app credentials are missing.",
+                    "Save Client ID/Secret + API URLs in Settings, then reconnect."
                 ],
                 LatencyMs = (int)sw.ElapsedMilliseconds
             };
@@ -106,6 +104,19 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         try
         {
             var token = await _oauth.GetAccessTokenAsync(connection, ct);
+            if (string.IsNullOrWhiteSpace(token) || token.StartsWith("demo-", StringComparison.OrdinalIgnoreCase))
+            {
+                return new PlanviewHealthReport
+                {
+                    Healthy = false,
+                    CustomerKey = connection.CustomerKey,
+                    Status = "NotConnected",
+                    Source = "none",
+                    Checks = ["No valid live Planview access token. Reconnect with real admin consent."],
+                    LatencyMs = (int)sw.ElapsedMilliseconds
+                };
+            }
+
             var client = _httpClientFactory.CreateClient(nameof(PlanviewTenantClient));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var baseUrl = (connection.InstanceUrl ?? _options.PlanviewApiBaseUrl).TrimEnd('/');
@@ -147,20 +158,22 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         {
             try
             {
-                var live = await FetchLivePurchasedAsync(connection, ct);
-                if (live.Count > 0)
-                {
-                    return live;
-                }
+                return await FetchLivePurchasedAsync(connection, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Planview purchased API failed; using sample/demo");
+                _logger.LogWarning(ex, "Planview purchased API failed");
+                return [];
             }
         }
 
-        var sample = ResolveSample(customerKey, connection);
-        return sample?.Purchased.Select(MapEntitlement).ToList() ?? [];
+        if (_options.AllowDemoIntegrations)
+        {
+            var sample = FindSample(customerKey) ?? (connection is null ? null : FindSample(connection.CustomerKey));
+            return sample?.Purchased.Select(MapEntitlement).ToList() ?? [];
+        }
+
+        return [];
     }
 
     public async Task<IReadOnlyList<PlanviewUsageMetric>> GetUsageAsync(string customerKey, CancellationToken ct = default)
@@ -170,20 +183,22 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         {
             try
             {
-                var live = await FetchLiveUsageAsync(connection, ct);
-                if (live.Count > 0)
-                {
-                    return live;
-                }
+                return await FetchLiveUsageAsync(connection, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Planview usage API failed; using sample/demo");
+                _logger.LogWarning(ex, "Planview usage API failed");
+                return [];
             }
         }
 
-        var sample = ResolveSample(customerKey, connection);
-        return sample?.Usage.Select(MapUsage).ToList() ?? [];
+        if (_options.AllowDemoIntegrations)
+        {
+            var sample = FindSample(customerKey) ?? (connection is null ? null : FindSample(connection.CustomerKey));
+            return sample?.Usage.Select(MapUsage).ToList() ?? [];
+        }
+
+        return [];
     }
 
     public async Task<PlanviewTenantSnapshot> GetSnapshotAsync(string customerKey, CancellationToken ct = default)
@@ -191,13 +206,13 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         var health = await HealthCheckAsync(customerKey, ct);
         var purchased = await GetPurchasedAsync(customerKey, ct);
         var usage = await GetUsageAsync(customerKey, ct);
-        var found = health.Source != "none" || purchased.Count > 0;
+        var found = health.Source is "planview-api" or "demo" || purchased.Count > 0;
         var summary = found
             ? $"{(string.IsNullOrWhiteSpace(health.TenantName) ? customerKey : health.TenantName)}: {(health.Healthy ? "healthy" : health.Status)}; " +
               $"bought {purchased.Count} SKUs; " +
               string.Join(", ", purchased.Take(3).Select(p => $"{p.ProductName} {p.QuantityAssigned}/{p.QuantityPurchased}")) +
               (usage.Count == 0 ? "" : $"; usage: {string.Join(", ", usage.Take(3).Select(u => $"{u.Metric}={u.Value}{u.Unit}"))}")
-            : "No Planview tenant connected for this customer.";
+            : "Planview is **not connected** for this customer. No dummy entitlements are used.";
 
         return new PlanviewTenantSnapshot
         {
@@ -215,6 +230,11 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
     private async Task<IReadOnlyList<PlanviewEntitlement>> FetchLivePurchasedAsync(CustomerTenantConnection connection, CancellationToken ct)
     {
         var token = await _oauth.GetAccessTokenAsync(connection, ct);
+        if (string.IsNullOrWhiteSpace(token) || token.StartsWith("demo-", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
         var client = _httpClientFactory.CreateClient(nameof(PlanviewTenantClient));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var baseUrl = (connection.InstanceUrl ?? _options.PlanviewApiBaseUrl).TrimEnd('/');
@@ -232,6 +252,11 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
     private async Task<IReadOnlyList<PlanviewUsageMetric>> FetchLiveUsageAsync(CustomerTenantConnection connection, CancellationToken ct)
     {
         var token = await _oauth.GetAccessTokenAsync(connection, ct);
+        if (string.IsNullOrWhiteSpace(token) || token.StartsWith("demo-", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
         var client = _httpClientFactory.CreateClient(nameof(PlanviewTenantClient));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var baseUrl = (connection.InstanceUrl ?? _options.PlanviewApiBaseUrl).TrimEnd('/');
@@ -246,26 +271,35 @@ public sealed class PlanviewTenantClient : IPlanviewTenantClient
         return payload ?? [];
     }
 
-    private SampleTenant? ResolveSample(string customerKey, CustomerTenantConnection? connection)
+    private static PlanviewHealthReport NotConnected(string customerKey, Stopwatch sw) => new()
     {
-        var matched = FindSample(customerKey)
-            ?? (connection is null ? null : FindSample(connection.CustomerKey));
-        if (matched is not null)
-        {
-            return matched;
-        }
+        Healthy = false,
+        CustomerKey = customerKey,
+        Status = "NotConnected",
+        Source = "none",
+        Checks =
+        [
+            "Planview is not connected for this customer.",
+            "Configure OAuth in Settings, then Connect Planview with admin consent (no demo tokens)."
+        ],
+        LatencyMs = (int)sw.ElapsedMilliseconds
+    };
 
-        // Demo / no-live: any connected customer gets the first sample tenant so the UI and agent have SKUs.
-        if (connection is { AuthMode: ConnectionAuthMode.Demo } || !_options.HasPlanviewOAuthApp)
-        {
-            return _samples.FirstOrDefault();
-        }
-
-        return null;
-    }
-
-    private SampleTenant? FindSampleOrDefault(string customerKey) =>
-        FindSample(customerKey) ?? _samples.FirstOrDefault();
+    private static PlanviewHealthReport DemoHealth(SampleTenant sample, Stopwatch sw, string? key = null, string? name = null) => new()
+    {
+        Healthy = sample.Healthy,
+        CustomerKey = key ?? sample.CustomerKey,
+        TenantName = name ?? sample.TenantName,
+        Environment = sample.Environment,
+        Status = sample.Healthy ? "Healthy" : "Degraded",
+        Source = "demo",
+        Checks =
+        [
+            "Demo mode (AllowDemoIntegrations=true)",
+            $"Sample entitlements loaded ({sample.Purchased.Count} SKUs)"
+        ],
+        LatencyMs = (int)sw.ElapsedMilliseconds
+    };
 
     private SampleTenant? FindSample(string customerKey)
     {

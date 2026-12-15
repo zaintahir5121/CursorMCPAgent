@@ -53,6 +53,50 @@ public sealed class OAuthStartResponse
     public string State { get; set; } = string.Empty;
     public string Provider { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
+    public bool Configured { get; set; } = true;
+    public bool RequiresSettings { get; set; }
+    public string? SettingsUrl { get; set; }
+    public string? GuideUrl { get; set; }
+}
+
+/// <summary>UI/App Secrets overlay for production Salesforce + Planview OAuth (no passwords).</summary>
+public sealed class IntegrationSettingsDto
+{
+    public string? PublicBaseUrl { get; set; }
+    public bool? AllowDemoIntegrations { get; set; }
+
+    public string? SalesforceClientId { get; set; }
+    public string? SalesforceClientSecret { get; set; }
+    public string? SalesforceLoginUrl { get; set; }
+    public string? SalesforceInstanceUrl { get; set; }
+    public string? SalesforceOAuthScopes { get; set; }
+
+    public string? PlanviewClientId { get; set; }
+    public string? PlanviewClientSecret { get; set; }
+    public string? PlanviewAuthUrl { get; set; }
+    public string? PlanviewTokenUrl { get; set; }
+    public string? PlanviewApiBaseUrl { get; set; }
+    public string? PlanviewOAuthScopes { get; set; }
+}
+
+public sealed class IntegrationSettingsPublicView
+{
+    public string PublicBaseUrl { get; set; } = string.Empty;
+    public bool AllowDemoIntegrations { get; set; }
+    public bool SalesforceConfigured { get; set; }
+    public bool PlanviewConfigured { get; set; }
+    public string SalesforceLoginUrl { get; set; } = string.Empty;
+    public string SalesforceInstanceUrl { get; set; } = string.Empty;
+    public string SalesforceCallbackUrl { get; set; } = string.Empty;
+    public string PlanviewAuthUrl { get; set; } = string.Empty;
+    public string PlanviewTokenUrl { get; set; } = string.Empty;
+    public string PlanviewApiBaseUrl { get; set; } = string.Empty;
+    public string PlanviewCallbackUrl { get; set; } = string.Empty;
+    public bool SalesforceClientIdSet { get; set; }
+    public bool SalesforceClientSecretSet { get; set; }
+    public bool PlanviewClientIdSet { get; set; }
+    public bool PlanviewClientSecretSet { get; set; }
+    public string[] CapabilitiesWhenConnected { get; set; } = [];
 }
 
 public sealed class DemoConnectRequest

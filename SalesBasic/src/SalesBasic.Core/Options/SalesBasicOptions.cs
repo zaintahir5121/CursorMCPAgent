@@ -13,7 +13,13 @@ public sealed class SalesBasicOptions
     public string UploadsPath { get; set; } = "App_Data/uploads";
     public string LocalVectorPath { get; set; } = "App_Data/vectors";
     public string ConnectionsPath { get; set; } = "App_Data/connections";
-    public string PublicBaseUrl { get; set; } = "http://localhost:5283";
+    public string IntegrationSettingsPath { get; set; } = "App_Data/integration-settings.json";
+    /// <summary>
+    /// When false (production default), Salesforce/Planview never use demo consent or sample CRM/tenant JSON.
+    /// Configure Connected App credentials via App Secrets or the Settings UI, then connect for real.
+    /// </summary>
+    public bool AllowDemoIntegrations { get; set; }
+    public string PublicBaseUrl { get; set; } = "http://localhost:5088";
     public decimal InputTokenCostPer1K { get; set; } = 0.0005m;
     public decimal OutputTokenCostPer1K { get; set; } = 0.0015m;
     public int HandoffFitScoreThreshold { get; set; } = 60;

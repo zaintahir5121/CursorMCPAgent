@@ -40,20 +40,20 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **{_options.ProductName}**, your AI assistant for {_options.CompanyName}.\n\n" +
-                      "Ask me anything about **Salesforce** or **Planview** — products, licensing, packages, meetings.\n\n" +
-                      "I can also **connect your customer tenant with admin consent** (no passwords). Example: Salesforce trial signed up with Gmail → I guide you, then use that org for CRM answers.\n\n" +
+            Content = $"Hi — I'm **{_options.ProductName}**, your production AI advisor for {_options.CompanyName}.\n\n" +
+                      "**Advisory mode:** ask anything about Salesforce or Planview — I answer from RAG knowledge.\n\n" +
+                      "**Connected mode:** after real admin-consent OAuth (no passwords, no demo tokens), I also use that customer’s live CRM / Planview health, purchased SKUs, and usage.\n\n" +
                       (afterHours
-                          ? "_Human SDRs are offline right now — I can still answer and book the next open slots._\n\n"
+                          ? "_Human SDRs are offline — I can still advise and book slots._\n\n"
                           : string.Empty) +
-                      "Step-by-step connect guide: [/connect-guide.html](/connect-guide.html)",
+                      "Configure apps in **Settings**, then Connect. Guide: [/connect-guide.html](/connect-guide.html)",
             QuickReplies =
             [
                 "Connect Salesforce",
                 "Connect Planview",
                 "What is Agentforce?",
-                "Book a meeting",
-                "Open connect guide"
+                "Open settings",
+                "Book a meeting"
             ]
         };
         session.Messages.Add(welcome);
@@ -66,18 +66,17 @@ public sealed class SalesCoordinator(
             new TenantConnectAction
             {
                 Provider = "Salesforce",
-                Label = "Connect Salesforce (admin consent)",
-                CustomerKey = "gmail.com",
-                CustomerName = "My Salesforce trial",
-                LoginHint = null,
+                Label = "Connect Salesforce (real admin consent)",
+                CustomerKey = "my-org",
+                CustomerName = "Customer Salesforce org",
                 StartPath = "/api/connections/salesforce/start"
             },
             new TenantConnectAction
             {
                 Provider = "Planview",
-                Label = "Connect Planview (admin consent)",
+                Label = "Connect Planview (real admin consent)",
                 CustomerKey = "my-org",
-                CustomerName = "My Planview tenant",
+                CustomerName = "Customer Planview tenant",
                 StartPath = "/api/connections/planview/start"
             }
         ];

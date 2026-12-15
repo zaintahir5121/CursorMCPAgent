@@ -65,17 +65,25 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
         var reply = answer.Answer;
         if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceContextSummary))
         {
-            reply += $"\n\n_Using your Salesforce account context: {session.Prospect.SalesforceContextSummary}_";
+            reply += $"\n\n_Using your connected Salesforce tenant: {session.Prospect.SalesforceContextSummary}_";
+        }
+        else if (!string.IsNullOrWhiteSpace(session.Prospect.PlanviewContextSummary))
+        {
+            reply += $"\n\n_Using your connected Planview tenant: {session.Prospect.PlanviewContextSummary}_";
+        }
+        else
+        {
+            reply += "\n\n_Advisory mode (RAG knowledge). Connect Salesforce or Planview for live tenant answers — no demo tokens._";
         }
 
-        reply += "\n\nWant me to turn this into a tailored package recommendation for your team?";
+        reply += "\n\nWant a package recommendation, or connect your customer tenant?";
 
         return new AgentResult
         {
             Agent = Name,
             NextStage = ConversationStage.Knowledge,
             Reply = reply.Trim(),
-            QuickReplies = ["Recommend a package", "Ask another question", "Talk to sales", "Book a meeting"]
+            QuickReplies = ["Connect Salesforce", "Connect Planview", "Recommend a package", "Book a meeting"]
         };
     }
 

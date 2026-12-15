@@ -27,7 +27,10 @@ public class TenantConnectionTests
             "AnalyticsPath": "{{Path.Combine(tempRoot, "analytics").Replace("\\", "\\\\")}}",
             "UploadsPath": "{{Path.Combine(tempRoot, "uploads").Replace("\\", "\\\\")}}",
             "LocalVectorPath": "{{Path.Combine(tempRoot, "vectors").Replace("\\", "\\\\")}}",
-            "ConnectionsPath": "{{Path.Combine(tempRoot, "connections").Replace("\\", "\\\\")}}"
+            "ConnectionsPath": "{{Path.Combine(tempRoot, "connections").Replace("\\", "\\\\")}}",
+            "IntegrationSettingsPath": "{{Path.Combine(tempRoot, "integration-settings.json").Replace("\\", "\\\\")}}",
+            "AllowDemoIntegrations": true,
+            "PublicBaseUrl": "http://localhost:5088"
           }
         }
         """);
@@ -147,6 +150,37 @@ public class TenantConnectionTests
         Assert.Contains(reply.ConnectActions, a => a.Provider == "Salesforce");
         Assert.Contains("admin consent", reply.Reply, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("/connect-guide.html", reply.GuideUrl);
+    }
+
+    [Fact]
+    public async Task Production_mode_blocks_demo_tokens_and_reports_not_connected()
+    {
+        await using var sp = BuildProvider();
+        var settings = sp.GetRequiredService<IIntegrationSettings>();
+        await settings.SaveAsync(new IntegrationSettingsDto { AllowDemoIntegrations = false });
+
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        var start = oauth.StartSalesforceAdminConsent(new OAuthStartRequest
+        {
+            CustomerKey = "acme.example",
+            CustomerName = "Acme"
+        });
+        Assert.False(start.Configured);
+        Assert.True(start.RequiresSettings);
+        Assert.True(string.IsNullOrEmpty(start.AuthorizeUrl));
+        Assert.Contains("not connected", start.Message, StringComparison.OrdinalIgnoreCase);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            oauth.ConnectDemoAsync(new DemoConnectRequest
+            {
+                Provider = TenantProvider.Salesforce,
+                CustomerKey = "acme.example"
+            }));
+
+        var planview = sp.GetRequiredService<IPlanviewTenantClient>();
+        var health = await planview.HealthCheckAsync("unknown-customer");
+        Assert.Equal("NotConnected", health.Status);
+        Assert.Equal("none", health.Source);
     }
 
     [Fact]

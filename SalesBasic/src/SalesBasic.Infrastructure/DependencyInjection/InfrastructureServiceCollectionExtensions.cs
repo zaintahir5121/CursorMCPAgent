@@ -28,19 +28,20 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpClient(nameof(TenantOAuthService));
         services.AddHttpClient(nameof(PlanviewTenantClient));
 
+        services.AddSingleton<IIntegrationSettings, IntegrationSettingsService>();
         services.AddSingleton<AzureOpenAiClient>();
         services.AddSingleton<HybridKnowledgeSearch>();
         services.AddSingleton<IKnowledgeSearch>(sp => sp.GetRequiredService<HybridKnowledgeSearch>());
         services.AddSingleton<IDocumentIngester, HandbookDocumentIngester>();
         services.AddSingleton<IRagAnswerer, HybridRagAnswerer>();
+        services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
+        services.AddSingleton<TenantOAuthService>();
+        services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());
         services.AddSingleton<SalesforceCustomerLookup>();
         services.AddSingleton<ISalesforceCustomerLookup>(sp => sp.GetRequiredService<SalesforceCustomerLookup>());
         services.AddSingleton<FileSalesforceConnector>();
         services.AddSingleton<ICrmConnector, HybridSalesforceConnector>();
         services.AddSingleton<IMeetingScheduler, GraphMeetingScheduler>();
-        services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
-        services.AddSingleton<TenantOAuthService>();
-        services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());
         services.AddSingleton<IPlanviewTenantClient, PlanviewTenantClient>();
 
         services.AddSingleton<ISessionStore, FileSessionStore>();

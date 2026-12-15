@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
@@ -18,20 +17,22 @@ namespace SalesBasic.Infrastructure.Connections;
 /// </summary>
 public sealed class TenantOAuthService : ITenantOAuthService
 {
-    private readonly SalesBasicOptions _options;
+    private readonly IIntegrationSettings _settings;
     private readonly ICustomerConnectionStore _store;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<TenantOAuthService> _logger;
     private static readonly ConcurrentDictionary<string, PendingOAuth> Pending = new();
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
+    private SalesBasicOptions _options => _settings.Current;
+
     public TenantOAuthService(
-        IOptions<SalesBasicOptions> options,
+        IIntegrationSettings settings,
         ICustomerConnectionStore store,
         IHttpClientFactory httpClientFactory,
         ILogger<TenantOAuthService> logger)
     {
-        _options = options.Value;
+        _settings = settings;
         _store = store;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -43,12 +44,30 @@ public sealed class TenantOAuthService : ITenantOAuthService
         var redirect = RedirectUri("salesforce");
         if (!_options.HasSalesforceOAuthApp)
         {
+            if (_options.AllowDemoIntegrations)
+            {
+                return new OAuthStartResponse
+                {
+                    State = state,
+                    Provider = "Salesforce",
+                    Configured = false,
+                    AuthorizeUrl = $"/api/connections/demo?provider=Salesforce&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
+                    Message = "Salesforce Connected App not configured — demo mode is enabled. For production, save Consumer Key/Secret in Settings.",
+                    SettingsUrl = "/#settings",
+                    GuideUrl = "/connect-guide.html#salesforce"
+                };
+            }
+
             return new OAuthStartResponse
             {
                 State = state,
                 Provider = "Salesforce",
-                AuthorizeUrl = $"/api/connections/demo?provider=Salesforce&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
-                Message = "Salesforce Connected App not configured — use demo admin-consent connect (no password). Bind SALESFORCE_CLIENT_ID/SECRET for live OAuth."
+                Configured = false,
+                RequiresSettings = true,
+                AuthorizeUrl = string.Empty,
+                Message = "Salesforce is **not connected** — Connected App credentials are missing. Open Settings and paste Consumer Key, Consumer Secret, Login URL, and Public Base URL (callback). Dummy/demo connect is disabled.",
+                SettingsUrl = "/#settings",
+                GuideUrl = "/connect-guide.html#salesforce"
             };
         }
 
@@ -64,8 +83,9 @@ public sealed class TenantOAuthService : ITenantOAuthService
         {
             State = state,
             Provider = "Salesforce",
+            Configured = true,
             AuthorizeUrl = url,
-            Message = "Redirect the customer admin to Salesforce login; org admin consent grants API access for this customer only."
+            Message = $"Real Salesforce OAuth — callback `{redirect}`. Sign in and Allow; instance URL comes from the token response."
         };
     }
 
@@ -75,12 +95,30 @@ public sealed class TenantOAuthService : ITenantOAuthService
         var redirect = RedirectUri("planview");
         if (!_options.HasPlanviewOAuthApp)
         {
+            if (_options.AllowDemoIntegrations)
+            {
+                return new OAuthStartResponse
+                {
+                    State = state,
+                    Provider = "Planview",
+                    Configured = false,
+                    AuthorizeUrl = $"/api/connections/demo?provider=Planview&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
+                    Message = "Planview OAuth app not configured — demo mode is enabled. For production, save Client ID/Secret in Settings.",
+                    SettingsUrl = "/#settings",
+                    GuideUrl = "/connect-guide.html#planview"
+                };
+            }
+
             return new OAuthStartResponse
             {
                 State = state,
                 Provider = "Planview",
-                AuthorizeUrl = $"/api/connections/demo?provider=Planview&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}&loginHint={Uri.EscapeDataString(request.LoginHint ?? "")}",
-                Message = "Planview OAuth app not configured — use demo admin-consent connect. Bind PLANVIEW_CLIENT_ID/SECRET for live tenant OAuth."
+                Configured = false,
+                RequiresSettings = true,
+                AuthorizeUrl = string.Empty,
+                Message = "Planview is **not connected** — OAuth app credentials are missing. Open Settings and paste Client ID, Client Secret, Auth/Token/API URLs. Dummy/demo connect is disabled.",
+                SettingsUrl = "/#settings",
+                GuideUrl = "/connect-guide.html#planview"
             };
         }
 
@@ -93,8 +131,9 @@ public sealed class TenantOAuthService : ITenantOAuthService
         {
             State = state,
             Provider = "Planview",
+            Configured = true,
             AuthorizeUrl = url,
-            Message = "Customer Planview admin consents once; SalesBasic stores a per-customer refresh token and uses APIs automatically."
+            Message = $"Real Planview OAuth — callback `{redirect}`. Admin consents once; tokens are stored per customer."
         };
     }
 
@@ -103,12 +142,28 @@ public sealed class TenantOAuthService : ITenantOAuthService
         var state = CreateState(TenantProvider.Entra, request);
         if (!_options.HasEntraAdminConsentApp)
         {
+            if (_options.AllowDemoIntegrations)
+            {
+                return new OAuthStartResponse
+                {
+                    State = state,
+                    Provider = "Entra",
+                    Configured = false,
+                    AuthorizeUrl = $"/api/connections/demo?provider=Entra&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}",
+                    Message = "Entra app not configured — demo consent available.",
+                    SettingsUrl = "/#settings"
+                };
+            }
+
             return new OAuthStartResponse
             {
                 State = state,
                 Provider = "Entra",
-                AuthorizeUrl = $"/api/connections/demo?provider=Entra&customerKey={Uri.EscapeDataString(request.CustomerKey)}&customerName={Uri.EscapeDataString(request.CustomerName ?? request.CustomerKey)}",
-                Message = "Entra app not configured — demo consent available. Bind GRAPH_CLIENT_ID for live admin consent."
+                Configured = false,
+                RequiresSettings = true,
+                AuthorizeUrl = string.Empty,
+                Message = "Entra is **not connected** — GRAPH_CLIENT_ID is missing. Dummy/demo consent is disabled.",
+                SettingsUrl = "/#settings"
             };
         }
 
@@ -127,6 +182,7 @@ public sealed class TenantOAuthService : ITenantOAuthService
         {
             State = state,
             Provider = "Entra",
+            Configured = true,
             AuthorizeUrl = url,
             Message = "Customer Entra admin grants consent for Graph calendar/API scopes — no username/password collected by SalesBasic."
         };
@@ -234,6 +290,12 @@ public sealed class TenantOAuthService : ITenantOAuthService
 
     public async Task<CustomerTenantConnection> ConnectDemoAsync(DemoConnectRequest request, CancellationToken ct = default)
     {
+        if (!_options.AllowDemoIntegrations)
+        {
+            throw new InvalidOperationException(
+                "Demo connect is disabled. Configure real Salesforce/Planview OAuth in Settings (or App Secrets), then use Connect with admin consent.");
+        }
+
         var key = string.IsNullOrWhiteSpace(request.CustomerKey) ? "demo-customer" : request.CustomerKey.Trim().ToLowerInvariant();
         var existing = await _store.FindAsync(request.Provider, key, ct);
         var connection = existing ?? new CustomerTenantConnection { ConnectionId = Guid.NewGuid().ToString("N") };

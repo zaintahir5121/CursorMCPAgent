@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
-using SalesBasic.Core.Options;
 
 namespace SalesBasic.Api.Controllers;
 
@@ -12,7 +10,7 @@ public sealed class ConnectionsController(
     ITenantOAuthService oauth,
     ICustomerConnectionStore store,
     IPlanviewTenantClient planview,
-    IOptions<SalesBasicOptions> options) : ControllerBase
+    IIntegrationSettings settings) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ConnectionPublicView>>> List(
@@ -20,6 +18,11 @@ public sealed class ConnectionsController(
         CancellationToken ct = default)
     {
         var list = await store.ListAsync(provider, ct);
+        if (!settings.Current.AllowDemoIntegrations)
+        {
+            list = list.Where(c => c.AuthMode != ConnectionAuthMode.Demo).ToList();
+        }
+
         return Ok(list.Select(ToPublic).ToList());
     }
 
@@ -60,7 +63,7 @@ public sealed class ConnectionsController(
         return Content(SuccessHtml("Entra", conn), "text/html");
     }
 
-    /// <summary>Demo admin-consent connect (no password) when OAuth apps are not bound yet.</summary>
+    /// <summary>Demo connect — disabled unless AllowDemoIntegrations is explicitly enabled.</summary>
     [HttpGet("demo")]
     [HttpPost("demo")]
     public async Task<IActionResult> DemoConnect(
@@ -71,6 +74,14 @@ public sealed class ConnectionsController(
         [FromBody] DemoConnectRequest? body = null,
         CancellationToken ct = default)
     {
+        if (!settings.Current.AllowDemoIntegrations)
+        {
+            return BadRequest(new
+            {
+                error = "Demo connect is disabled. Configure real Salesforce/Planview OAuth in Settings, then use Connect (admin consent). No demo access/refresh tokens are issued."
+            });
+        }
+
         var request = body ?? new DemoConnectRequest
         {
             Provider = provider,
@@ -121,15 +132,22 @@ public sealed class ConnectionsController(
     [HttpGet("status")]
     public ActionResult<object> Status()
     {
-        var o = options.Value;
+        var o = settings.Current;
+        var view = settings.GetPublicView();
         return Ok(new
         {
             salesforceOAuthApp = o.HasSalesforceOAuthApp,
             planviewOAuthApp = o.HasPlanviewOAuthApp,
             entraAdminConsentApp = o.HasEntraAdminConsentApp,
             publicBaseUrl = o.PublicBaseUrl,
-            authMode = "admin-consent-oauth (no username/password stored)",
-            multiCustomer = true
+            allowDemoIntegrations = o.AllowDemoIntegrations,
+            salesforceCallbackUrl = view.SalesforceCallbackUrl,
+            planviewCallbackUrl = view.PlanviewCallbackUrl,
+            salesforceLoginUrl = o.SalesforceLoginUrl,
+            salesforceInstanceUrl = o.SalesforceInstanceUrl,
+            authMode = "admin-consent-oauth (no username/password; no demo tokens unless AllowDemoIntegrations)",
+            multiCustomer = true,
+            capabilitiesWhenConnected = view.CapabilitiesWhenConnected
         });
     }
 
