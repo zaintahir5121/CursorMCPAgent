@@ -153,6 +153,36 @@ public class TenantConnectionTests
     }
 
     [Fact]
+    public async Task Salesforce_authorize_url_includes_pkce_challenge()
+    {
+        await using var sp = BuildProvider();
+        var settings = sp.GetRequiredService<IIntegrationSettings>();
+        await settings.SaveAsync(new IntegrationSettingsDto
+        {
+            AllowDemoIntegrations = false,
+            PublicBaseUrl = "http://localhost:5283",
+            SalesforceClientId = "3MVG9.test.client",
+            SalesforceClientSecret = "test-secret",
+            SalesforceLoginUrl = "https://login.salesforce.com"
+        });
+
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        var start = oauth.StartSalesforceAdminConsent(new OAuthStartRequest
+        {
+            CustomerKey = "my-company-dev-ed",
+            CustomerName = "Trial org",
+            LoginHint = "you@gmail.com"
+        });
+
+        Assert.True(start.Configured);
+        Assert.False(string.IsNullOrWhiteSpace(start.AuthorizeUrl));
+        Assert.Contains("code_challenge=", start.AuthorizeUrl);
+        Assert.Contains("code_challenge_method=S256", start.AuthorizeUrl);
+        Assert.Contains("redirect_uri=" + Uri.EscapeDataString("http://localhost:5283/api/connections/salesforce/callback"), start.AuthorizeUrl);
+        Assert.Contains("PKCE", start.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Production_mode_blocks_demo_tokens_and_reports_not_connected()
     {
         await using var sp = BuildProvider();

@@ -84,10 +84,15 @@
       <ol>
         <li>Setup → App Manager → New Connected App (or open the one you created)</li>
         <li>Enable OAuth Settings</li>
-        <li>Callback URL = <code>{Public Base URL}/api/connections/salesforce/callback</code></li>
+        <li>Callback URL = <code>{Public Base URL}/api/connections/salesforce/callback</code> (must match the port you run, e.g. <code>http://localhost:5283/...</code>)</li>
         <li>Scopes: <strong>api</strong>, <strong>refresh_token</strong>, <strong>offline_access</strong></li>
+        <li>If the app requires PKCE (“Require Proof Key for Code Exchange”), leave it on — SalesBasic sends <code>code_challenge</code> / <code>code_verifier</code> automatically</li>
         <li>Copy Consumer Key and Consumer Secret</li>
       </ol>
+      <div class="callout">
+        <strong>Error: missing required code challenge</strong>
+        <p>Your Connected App requires PKCE. Use a SalesBasic build that includes PKCE, set Public Base URL to the exact origin (scheme+host+port), then start Connect again so a fresh authorize URL is issued.</p>
+      </div>
       <h3>4. Paste into SalesBasic Settings</h3>
       <ol>
         <li>Landing page → <strong>Settings</strong></li>

@@ -39,10 +39,32 @@ public sealed class ConnectionsController(
         Ok(oauth.StartEntraAdminConsent(request));
 
     [HttpGet("salesforce/callback")]
-    public async Task<IActionResult> SalesforceCallback([FromQuery] string code, [FromQuery] string state, CancellationToken ct = default)
+    public async Task<IActionResult> SalesforceCallback(
+        [FromQuery] string? code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
+        [FromQuery(Name = "error_description")] string? errorDescription,
+        CancellationToken ct = default)
     {
-        var conn = await oauth.CompleteSalesforceAsync(code, state, ct);
-        return Content(SuccessHtml("Salesforce", conn), "text/html");
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            return Content(ErrorHtml("Salesforce", error, errorDescription), "text/html");
+        }
+
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
+        {
+            return Content(ErrorHtml("Salesforce", "invalid_request", "Missing authorization code or state."), "text/html");
+        }
+
+        try
+        {
+            var conn = await oauth.CompleteSalesforceAsync(code, state, ct);
+            return Content(SuccessHtml("Salesforce", conn), "text/html");
+        }
+        catch (Exception ex)
+        {
+            return Content(ErrorHtml("Salesforce", "token_exchange_failed", ex.Message), "text/html");
+        }
     }
 
     [HttpGet("planview/callback")]
@@ -187,5 +209,23 @@ public sealed class ConnectionsController(
                + "<script>try{window.opener&&window.opener.postMessage({type:'salesbasic-connected',provider:"
                + jsProvider + ",customerKey:" + jsKey + "},'*');}catch(e){}"
                + "setTimeout(function(){location.href='/';},1200);</script></body></html>";
+    }
+
+    private static string ErrorHtml(string provider, string error, string? description)
+    {
+        var safeProvider = System.Net.WebUtility.HtmlEncode(provider);
+        var safeError = System.Net.WebUtility.HtmlEncode(error);
+        var safeDesc = System.Net.WebUtility.HtmlEncode(description ?? "");
+        return "<!DOCTYPE html><html><head><title>Connect failed</title>"
+               + "<style>body{font-family:Manrope,system-ui,sans-serif;padding:40px;background:#f0f2fe;color:#14213d}"
+               + ".card{background:#fff;border-radius:16px;padding:24px;max-width:560px;box-shadow:0 12px 40px rgba(31,80,175,.15)}"
+               + "a{color:#1f50af} code{background:#eef1fb;padding:2px 6px;border-radius:4px}</style></head><body><div class=\"card\">"
+               + "<h1>" + safeProvider + " connect failed</h1>"
+               + "<p><code>" + safeError + "</code></p>"
+               + "<p>" + safeDesc + "</p>"
+               + "<p>For <code>missing required code challenge</code>, restart SalesBasic so PKCE is enabled, then Connect again. "
+               + "Also confirm Public Base URL in Settings matches the port you run (e.g. <code>http://localhost:5283</code>) and the Connected App callback URL.</p>"
+               + "<p><a href=\"/\">Back to SalesBasic chat</a> · <a href=\"/connect-guide.html#salesforce\">Connect guide</a></p>"
+               + "</div></body></html>";
     }
 }

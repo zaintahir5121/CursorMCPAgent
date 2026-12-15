@@ -74,10 +74,18 @@ public sealed class TenantOAuthService : ITenantOAuthService
         var login = _options.SalesforceLoginUrl.TrimEnd('/');
         var scope = Uri.EscapeDataString(_options.SalesforceOAuthScopes);
         var hint = string.IsNullOrWhiteSpace(request.LoginHint) ? "" : $"&login_hint={Uri.EscapeDataString(request.LoginHint)}";
+        var pkce = CreatePkce();
+        // Attach PKCE verifier to the pending OAuth state (Salesforce Connected Apps often require it)
+        if (Pending.TryGetValue(state, out var pending))
+        {
+            pending.CodeVerifier = pkce.Verifier;
+        }
+
         // prompt=consent forces admin/org consent without storing passwords
         var url =
             $"{login}/services/oauth2/authorize?response_type=code&client_id={Uri.EscapeDataString(_options.SalesforceClientId)}" +
-            $"&redirect_uri={Uri.EscapeDataString(redirect)}&scope={scope}&state={Uri.EscapeDataString(state)}&prompt=consent{hint}";
+            $"&redirect_uri={Uri.EscapeDataString(redirect)}&scope={scope}&state={Uri.EscapeDataString(state)}" +
+            $"&code_challenge={Uri.EscapeDataString(pkce.Challenge)}&code_challenge_method=S256&prompt=consent{hint}";
 
         return new OAuthStartResponse
         {
@@ -85,7 +93,7 @@ public sealed class TenantOAuthService : ITenantOAuthService
             Provider = "Salesforce",
             Configured = true,
             AuthorizeUrl = url,
-            Message = $"Real Salesforce OAuth — callback `{redirect}`. Sign in and Allow; instance URL comes from the token response."
+            Message = $"Real Salesforce OAuth (PKCE) — callback `{redirect}`. Sign in and Allow; instance URL comes from the token response."
         };
     }
 
@@ -193,16 +201,27 @@ public sealed class TenantOAuthService : ITenantOAuthService
         var pending = TakePending(state, TenantProvider.Salesforce);
         var redirect = RedirectUri("salesforce");
         var client = _httpClientFactory.CreateClient(nameof(TenantOAuthService));
-        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        var form = new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
             ["client_id"] = _options.SalesforceClientId,
             ["client_secret"] = _options.SalesforceClientSecret,
             ["redirect_uri"] = redirect
-        });
+        };
+        if (!string.IsNullOrWhiteSpace(pending.CodeVerifier))
+        {
+            form["code_verifier"] = pending.CodeVerifier;
+        }
+
+        using var content = new FormUrlEncodedContent(form);
         using var res = await client.PostAsync($"{_options.SalesforceLoginUrl.TrimEnd('/')}/services/oauth2/token", content, ct);
-        res.EnsureSuccessStatusCode();
+        if (!res.IsSuccessStatusCode)
+        {
+            var body = await res.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException($"Salesforce token exchange failed ({(int)res.StatusCode}): {body}");
+        }
+
         var token = await JsonSerializer.DeserializeAsync<SfToken>(await res.Content.ReadAsStreamAsync(ct), JsonOpts, ct)
                     ?? throw new InvalidOperationException("Empty Salesforce token");
 
@@ -447,6 +466,19 @@ public sealed class TenantOAuthService : ITenantOAuthService
     private string RedirectUri(string provider) =>
         $"{_options.PublicBaseUrl.TrimEnd('/')}/api/connections/{provider}/callback";
 
+    /// <summary>RFC 7636 PKCE (S256) — required by many Salesforce Connected Apps.</summary>
+    private static (string Verifier, string Challenge) CreatePkce()
+    {
+        // 32 random bytes → 43-char base64url verifier (within 43–128 length)
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        var verifier = Base64Url(bytes);
+        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        return (verifier, challenge);
+    }
+
+    private static string Base64Url(byte[] data) =>
+        Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     private sealed class PendingOAuth
     {
         public TenantProvider Provider { get; set; }
@@ -454,6 +486,7 @@ public sealed class TenantOAuthService : ITenantOAuthService
         public string? CustomerName { get; set; }
         public string? LoginHint { get; set; }
         public string? ReturnUrl { get; set; }
+        public string? CodeVerifier { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
     }
 
