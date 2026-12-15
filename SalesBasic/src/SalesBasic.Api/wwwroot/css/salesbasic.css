@@ -363,6 +363,34 @@ body.chat-only .chat-rail { display: none !important; }
   padding: 1px 5px;
   border-radius: 4px;
 }
+.msg .md-h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--sb-primary);
+  margin: 4px 0 6px;
+}
+.msg .md-h3 {
+  font-weight: 800;
+  font-size: 0.95rem;
+  margin: 4px 0;
+}
+.msg .md-li {
+  position: relative;
+  padding-left: 1rem;
+  margin: 3px 0;
+}
+.msg .md-li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sb-accent);
+}
+.msg.user .md-li::before { background: rgba(255,255,255,0.85); }
 .msg.assistant {
   align-self: flex-start;
   background: var(--sb-soft);

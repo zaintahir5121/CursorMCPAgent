@@ -112,7 +112,7 @@ public sealed class TenantInsightsAgent(
         else
         {
             var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
-            sb.AppendLine($"**Sales advisor (RAG)** — MCP did not return usable tenant data for `{key}`.");
+            sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, $"MCP did not return usable tenant data for `{key}`."));
             if (!string.IsNullOrWhiteSpace(bridge.LlmSkipReason))
             {
                 sb.AppendLine($"_LLM note: {bridge.LlmSkipReason}_");
@@ -140,6 +140,8 @@ public sealed class TenantInsightsAgent(
 
             sb.AppendLine();
             sb.AppendLine(ragAnswer.Answer);
+            sb.AppendLine();
+            sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
             sb.AppendLine();
             sb.AppendLine("I can still **book a meeting**, **email you a summary**, or **hand you to our sales team** (creates a Salesforce Lead/Contact).");
         }
@@ -182,8 +184,11 @@ public sealed class TenantInsightsAgent(
             sb.AppendLine();
         }
 
-        sb.AppendLine("**From approved knowledge (RAG):**");
+        sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, "Connect Salesforce/Planview for live org rows."));
+        sb.AppendLine();
         sb.AppendLine(ragAnswer.Answer);
+        sb.AppendLine();
+        sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
         sb.AppendLine();
         sb.AppendLine($"OAuth callback (from PublicBaseUrl): `{view.SalesforceCallbackUrl}`");
 
@@ -223,10 +228,11 @@ public sealed class TenantInsightsAgent(
         else
         {
             var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
-            sb.AppendLine("**Sales advisor (RAG)**");
-            sb.AppendLine("No customer tenant is linked for live MCP yet — answering from approved knowledge.");
+            sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, "No live tenant linked yet."));
             sb.AppendLine();
             sb.AppendLine(ragAnswer.Answer);
+            sb.AppendLine();
+            sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
             sb.AppendLine();
             sb.AppendLine("I can also book a meeting, email a summary, or hand you to sales.");
         }
@@ -323,6 +329,16 @@ public sealed class TenantInsightsAgent(
         LoginHint = email ?? session.Prospect.Email,
         StartPath = provider == "Planview" ? "/api/connections/planview/start" : "/api/connections/salesforce/start"
     };
+
+    private static string RagFallbackHeading(string? mode, string contextNote) =>
+        $"**Sales advisor** — {contextNote}";
+
+    private static string RagFallbackFooter(string? mode) =>
+        string.Equals(mode, "llm-general", StringComparison.OrdinalIgnoreCase)
+            ? "_Answered with company GPT (no handbook match). Connect a tenant for live Accounts / Opportunities / usage._"
+            : string.Equals(mode, "hybrid-rag", StringComparison.OrdinalIgnoreCase)
+                ? "_Grounded in our knowledge base + company GPT._"
+                : "_From our knowledge base when available._";
 
     private static void CaptureSignals(ConversationSession session, string message)
     {

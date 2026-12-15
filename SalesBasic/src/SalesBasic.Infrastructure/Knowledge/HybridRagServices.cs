@@ -392,9 +392,44 @@ public sealed class HybridRagAnswerer(
         var hits = await search.SearchAsync(question, vendor, top: 5, ct);
         if (hits.Count == 0)
         {
+            // No RAG hits → company GPT (when configured) with a clear sales-advisor answer
+            if (ai.IsConfigured)
+            {
+                var general = await ai.ChatAsync(
+                    """
+                    You are SalesBasic, a helpful B2B sales advisor for Salesforce and Planview partners.
+                    The knowledge base has no matching handbook snippets for this question.
+                    Answer clearly and accurately from general product knowledge.
+                    Structure the reply for chat:
+                    - Start with a one-sentence direct answer
+                    - Then 3–6 short bullets for key points
+                    - End with one short suggested next step (meeting, package recommendation, or clarifying question)
+                    Do not invent customer CRM records, prices, or tenant-specific data.
+                    Do not mention "RAG", "embeddings", or internal retrieval.
+                    Keep it concise and scannable.
+                    """,
+                    $"Customer question: {question}\nVendor focus hint: {vendor ?? "general"}",
+                    ct);
+
+                if (!string.IsNullOrWhiteSpace(general))
+                {
+                    logger.LogInformation("RAG empty → company LLM general answer");
+                    return new RagAnswer
+                    {
+                        Answer = general.Trim(),
+                        Citations = [],
+                        UsedLlm = true,
+                        Mode = "llm-general"
+                    };
+                }
+            }
+
             return new RagAnswer
             {
-                Answer = "I don't have indexed knowledge for that yet. Upload a handbook PDF or ask about Salesforce / Planview from the public catalogue.",
+                Answer =
+                    "I don't have handbook coverage for that yet, and the company LLM isn't available right now.\n\n" +
+                    "Try asking about Agentforce, Sales Cloud, Planview AdaptiveWork, licensing, or upload a handbook PDF. " +
+                    "I can also **book a meeting** or **talk to sales**.",
                 Citations = [],
                 UsedLlm = false,
                 Mode = "empty"
@@ -403,7 +438,13 @@ public sealed class HybridRagAnswerer(
 
         var context = string.Join("\n\n", hits.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}\nSource: {h.Source}"));
         var llm = await ai.ChatAsync(
-            "You are SalesBasic, a sales advisor for Salesforce and Planview partners. Answer only from the provided context. Cite sources as [n]. If unsure, say so.",
+            """
+            You are SalesBasic, a sales advisor for Salesforce and Planview partners.
+            Answer primarily from the provided context and cite sources as [n].
+            Structure for chat: one-sentence lead, then short bullets, then one next-step line.
+            If context is thin, say what is known vs what needs a human / connected tenant.
+            Do not invent CRM rows or live org facts.
+            """,
             $"Question: {question}\n\nContext:\n{context}",
             ct);
 
@@ -419,7 +460,7 @@ public sealed class HybridRagAnswerer(
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine("Here's what I found in our indexed knowledge (keyword / vector retrieval):");
+        sb.AppendLine("Here's what I found in our knowledge base:");
         sb.AppendLine();
         foreach (var hit in hits.Take(3))
         {

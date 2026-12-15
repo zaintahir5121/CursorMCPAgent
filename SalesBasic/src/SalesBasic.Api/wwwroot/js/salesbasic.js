@@ -109,7 +109,21 @@
     });
     const data = await res.json();
     if (data.authorizeUrl) {
-      window.open(data.authorizeUrl, "_blank", "noopener,width=720,height=780");
+      // Keep window.opener so the consent popup can notify this chat (do not use noopener).
+      const popup = window.open(data.authorizeUrl, "salesbasic-oauth", "width=720,height=780");
+      if (!popup) {
+        appendMessage(
+          "assistant",
+          "Popup blocked — allow popups for this site, then tap Connect again. After Allow, you'll stay in this chat.",
+          "tenant"
+        );
+      } else {
+        appendMessage(
+          "assistant",
+          `Opened **${provider}** admin consent. Finish **Allow** in that window — this chat will confirm when it's connected.`,
+          "tenant"
+        );
+      }
     }
     return data;
   }
@@ -375,33 +389,68 @@
   }
 
   function formatMarkdown(text) {
-    return escapeHtml(text || "")
+    let html = escapeHtml(text || "");
+    html = html
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/^### (.+)$/gm, '<div class="md-h3">$1</div>')
+      .replace(/^## (.+)$/gm, '<div class="md-h2">$1</div>')
+      .replace(/^\s*[-*] (.+)$/gm, '<div class="md-li">$1</div>')
+      .replace(/^\s*\d+\.\s+(.+)$/gm, '<div class="md-li">$1</div>')
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/_(.+?)_/g, "<em>$1</em>")
       .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\n{2,}/g, "<br/><br/>")
       .replace(/\n/g, "<br/>");
+    return html;
   }
 
   function escapeHtml(text) {
     return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   }
 
-  window.addEventListener("message", (ev) => {
-    if (ev.data?.type !== "salesbasic-connected") return;
-    const key = ev.data.customerKey || boundCustomerKey;
-    const provider = ev.data.provider || "Salesforce";
+  let lastConnectedKey = null;
+
+  function onTenantConnected(data) {
+    if (!data || data.type !== "salesbasic-connected") return;
+    const key = data.customerKey || boundCustomerKey;
+    const provider = data.provider || "Salesforce";
+    const dedupe = `${provider}:${key || ""}`;
+    if (dedupe === lastConnectedKey) return;
+    lastConnectedKey = dedupe;
+    try { localStorage.removeItem("salesbasic.pendingConnection"); } catch { /* ignore */ }
+
     persistBoundTenant(key, provider);
+    try { window.focus(); } catch { /* ignore */ }
     appendMessage(
       "assistant",
-      `**${provider}** connected for \`${key || "org"}\`. You signed in on ${provider}'s page (password never stored here). Ask about Accounts, Opportunities, health, or usage — answers go MCP → LLM (or MCP-only if LLM is unavailable).`,
+      `**${provider} connected** for \`${key || "org"}\`.\n\nYou're back in this chat. Password stayed on ${provider}'s page — we only kept the OAuth token for MCP.\n\nAsk about **Accounts**, **Opportunities**, health, or usage.`,
       "tenant"
     );
     renderQuickReplies(["Show my Accounts", "Show Opportunities", "Book a meeting", "Talk to sales"]);
     if (key) {
       sendMessage(`Use connected tenant ${key}`, { boundCustomerKey: key, boundProvider: provider });
     }
-  });
+  }
 
+  function consumePendingConnection() {
+    try {
+      const raw = localStorage.getItem("salesbasic.pendingConnection");
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      onTenantConnected(data);
+    } catch { /* ignore */ }
+  }
+
+  window.addEventListener("message", (ev) => onTenantConnected(ev.data));
+  window.addEventListener("focus", consumePendingConnection);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") consumePendingConnection();
+  });
+  try {
+    const bc = new BroadcastChannel("salesbasic-oauth");
+    bc.onmessage = (ev) => onTenantConnected(ev.data);
+  } catch { /* BroadcastChannel unsupported */ }
+
+  consumePendingConnection();
   boot();
 })();

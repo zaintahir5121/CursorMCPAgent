@@ -62,21 +62,26 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
             };
         }
 
-        var reply = answer.Answer;
+        var reply = answer.Answer.Trim();
         if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceContextSummary))
         {
-            reply += $"\n\n_Using your connected Salesforce tenant: {session.Prospect.SalesforceContextSummary}_";
+            reply += $"\n\n_Linked Salesforce context: {session.Prospect.SalesforceContextSummary}_";
         }
         else if (!string.IsNullOrWhiteSpace(session.Prospect.PlanviewContextSummary))
         {
-            reply += $"\n\n_Using your connected Planview tenant: {session.Prospect.PlanviewContextSummary}_";
-        }
-        else
-        {
-            reply += "\n\n_Answered from approved knowledge (RAG). Ask about your Accounts / usage when you need a live customer tenant._";
+            reply += $"\n\n_Linked Planview context: {session.Prospect.PlanviewContextSummary}_";
         }
 
-        reply += "\n\nWant a package recommendation, a meeting, or to talk to sales?";
+        // Light footer — avoid burying the answer in internal RAG jargon
+        reply += answer.Mode switch
+        {
+            "llm-general" => "\n\n_Answered with company GPT (no handbook match). For live Accounts / usage, connect your Salesforce or Planview tenant._",
+            "hybrid-rag" => answer.UsedLlm
+                ? "\n\n_Grounded in our knowledge base + company GPT._"
+                : "\n\n_From our knowledge base._",
+            "empty" => "",
+            _ => "\n\n_From our knowledge base._"
+        };
 
         return new AgentResult
         {

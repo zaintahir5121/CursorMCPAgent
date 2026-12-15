@@ -217,17 +217,31 @@ public sealed class ConnectionsController(
         var safeMode = System.Net.WebUtility.HtmlEncode(conn.AuthMode.ToString());
         var jsProvider = System.Text.Json.JsonSerializer.Serialize(provider);
         var jsKey = System.Text.Json.JsonSerializer.Serialize(conn.CustomerKey);
-        return "<!DOCTYPE html><html><head><title>Connected</title>"
-               + "<style>body{font-family:Manrope,system-ui,sans-serif;padding:40px;background:#f0f2fe;color:#14213d}"
-               + ".card{background:#fff;border-radius:16px;padding:24px;max-width:520px;box-shadow:0 12px 40px rgba(31,80,175,.15)}"
-               + "a{color:#1f50af}</style></head><body><div class=\"card\">"
+        // Notify the original chat tab (postMessage + BroadcastChannel + localStorage), then close this popup.
+        // Do NOT navigate this window to "/" — that opened a second chat and looked like "another window".
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><title>Connected — return to chat</title>"
+               + "<style>body{font-family:Manrope,system-ui,sans-serif;padding:40px;background:#f0f2fe;color:#14213d;margin:0}"
+               + ".card{background:#fff;border-radius:16px;padding:24px;max-width:480px;margin:10vh auto;box-shadow:0 12px 40px rgba(31,80,175,.15);text-align:center}"
+               + "h1{font-size:1.35rem;margin:0 0 10px;color:#1f50af}p{line-height:1.5;color:#5b6b8c}"
+               + ".ok{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e8f8ef;color:#1a7f4b;font-size:1.6rem;margin-bottom:12px}"
+               + "button{margin-top:8px;border:0;border-radius:12px;padding:12px 18px;background:#1f50af;color:#fff;font-weight:700;cursor:pointer}"
+               + "</style></head><body><div class=\"card\">"
+               + "<div class=\"ok\" aria-hidden=\"true\">✓</div>"
                + "<h1>" + safeProvider + " connected</h1>"
-               + "<p>Customer <strong>" + safeName + "</strong> (" + safeKey + ") granted admin consent.</p>"
-               + "<p>Mode: " + safeMode + ". SalesBasic will use this customer's APIs automatically — no password stored.</p>"
-               + "<p><a href=\"/\">Back to SalesBasic chat</a></p></div>"
-               + "<script>try{window.opener&&window.opener.postMessage({type:'salesbasic-connected',provider:"
-               + jsProvider + ",customerKey:" + jsKey + "},'*');}catch(e){}"
-               + "setTimeout(function(){location.href='/';},1200);</script></body></html>";
+               + "<p><strong>" + safeName + "</strong> (" + safeKey + ") · " + safeMode + "</p>"
+               + "<p id=\"hint\">Returning you to the SalesBasic chat…</p>"
+               + "<button type=\"button\" id=\"closeBtn\" hidden>Close this window</button>"
+               + "</div><script>(function(){"
+               + "var payload={type:'salesbasic-connected',provider:" + jsProvider + ",customerKey:" + jsKey + "};"
+               + "try{localStorage.setItem('salesbasic.pendingConnection',JSON.stringify(payload));}catch(e){}"
+               + "try{new BroadcastChannel('salesbasic-oauth').postMessage(payload);}catch(e){}"
+               + "try{if(window.opener&&!window.opener.closed){window.opener.postMessage(payload,'*');try{window.opener.focus();}catch(e){}}}catch(e){}"
+               + "setTimeout(function(){try{window.close();}catch(e){}"
+               + "var h=document.getElementById('hint');var b=document.getElementById('closeBtn');"
+               + "if(h)h.textContent='Connected. Close this window — your original chat tab has the confirmation.';"
+               + "if(b){b.hidden=false;b.onclick=function(){window.close();};}"
+               + "},500);"
+               + "})();</script></body></html>";
     }
 
     private static string ErrorHtml(string provider, string error, string? description)
@@ -244,7 +258,8 @@ public sealed class ConnectionsController(
                + "<p>" + safeDesc + "</p>"
                + "<p>For <code>missing required code challenge</code>, restart SalesBasic so PKCE is enabled, then Connect again. "
                + "Also confirm Public Base URL in Settings matches the port you run (e.g. <code>http://localhost:5283</code>) and the Connected App callback URL.</p>"
-               + "<p><a href=\"/\">Back to SalesBasic chat</a> · <a href=\"/connect-guide.html#salesforce\">Connect guide</a></p>"
+               + "<p><button type=\"button\" onclick=\"try{if(window.opener&amp;&amp;!window.opener.closed){window.opener.focus();window.close();}else{location.href='/';}}catch(e){location.href='/';}\">Back to chat</button> · "
+               + "<a href=\"/connect-guide.html#salesforce\">Connect guide</a></p>"
                + "</div></body></html>";
     }
 }
