@@ -8,3 +8,5 @@ App_Data/
 *.db
 *.log
 TestResults/
+**/appsettings.Local.json
+**/appsettings.*.Local.json

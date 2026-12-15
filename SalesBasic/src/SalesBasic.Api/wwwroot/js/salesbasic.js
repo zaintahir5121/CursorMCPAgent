@@ -3,17 +3,29 @@
   const input = document.getElementById("chatInput");
   const messages = document.getElementById("messages");
   const quickReplies = document.getElementById("quickReplies");
-  const typing = document.getElementById("typing");
   const statusPill = document.getElementById("sdrStatus");
   const connectDialog = document.getElementById("connectDialog");
   const connectForm = document.getElementById("connectForm");
   const tenantStatus = document.getElementById("tenantStatus");
+  const composerHint = document.getElementById("composerHint");
+  const sendBtn = document.getElementById("sendBtn");
 
   let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
   let boundCustomerKey = localStorage.getItem("salesbasic.boundCustomerKey") || null;
   let boundProvider = localStorage.getItem("salesbasic.boundProvider") || null;
   let started = false;
+  let busy = false;
+  let thinkingEl = null;
+  let thinkingTimer = null;
+  let statusBeforeBusy = null;
   const params = new URLSearchParams(window.location.search);
+
+  const THINKING_LABELS = [
+    "Thinking…",
+    "Working on it…",
+    "Almost there…",
+    "One moment…"
+  ];
 
   function persistBoundTenant(customerKey, provider) {
     if (!customerKey) return;
@@ -25,6 +37,7 @@
 
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (busy) return;
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
@@ -32,6 +45,7 @@
   });
 
   document.getElementById("newChat")?.addEventListener("click", async () => {
+    if (busy) return;
     localStorage.removeItem("salesbasic.sessionId");
     sessionId = null;
     started = false;
@@ -107,7 +121,7 @@
   }
 
   async function startConversation() {
-    setTyping(true);
+    setBusy(true, "Starting…");
     try {
       const res = await fetch("/api/chat/start", { method: "POST" });
       const data = await res.json();
@@ -120,11 +134,12 @@
       appendMessage("assistant", "I couldn't start the session. Please refresh.");
       console.error(err);
     } finally {
-      setTyping(false);
+      setBusy(false);
     }
   }
 
   async function sendMessage(text, extras = {}) {
+    if (busy) return;
     if (!started) await boot();
 
     const lower = text.toLowerCase();
@@ -155,7 +170,7 @@
 
     appendMessage("user", text);
     renderQuickReplies([]);
-    setTyping(true);
+    setBusy(true, "Thinking…");
     try {
       const payload = {
         sessionId,
@@ -192,7 +207,7 @@
       appendMessage("assistant", "Something went wrong sending that message.");
       console.error(err);
     } finally {
-      setTyping(false);
+      setBusy(false);
     }
   }
 
@@ -208,7 +223,8 @@
     const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "BookMeeting", "LiveHandoff", "Nurture", "Deflect", "ClosedWonPath"]);
     const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
     const qual = enumLabel(rawQual, ["Unknown", "Gathering", "Qualified", "Nurture", "Disqualified"]);
-    statusPill.textContent = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
+    statusBeforeBusy = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
+    if (!busy) statusPill.textContent = statusBeforeBusy;
   }
 
   function enumLabel(value, names) {
@@ -244,7 +260,6 @@
       el.appendChild(slotWrap);
     }
 
-    // Connect buttons only when the agent returns ConnectActions (tenant needed)
     const actions = data?.connectActions || data?.ConnectActions;
     if (actions?.length) {
       const wrap = document.createElement("div");
@@ -282,6 +297,7 @@
       btn.type = "button";
       btn.textContent = label;
       btn.addEventListener("click", () => {
+        if (busy) return;
         const lower = label.toLowerCase();
         if (isConnectChip(lower)) {
           openConnectDialog(lower.includes("planview") ? "Planview" : "Salesforce", {
@@ -300,8 +316,62 @@
     requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
   }
 
-  function setTyping(on) {
-    typing.hidden = !on;
+  function setBusy(on, label = "Thinking…") {
+    busy = on;
+    form?.classList.toggle("is-busy", on);
+    quickReplies?.classList.toggle("is-busy", on);
+    if (input) input.disabled = on;
+    if (sendBtn) sendBtn.disabled = on;
+
+    if (on) {
+      showThinking(label);
+      if (statusPill) {
+        statusBeforeBusy = statusPill.textContent || statusBeforeBusy;
+        statusPill.textContent = label;
+      }
+      if (composerHint) composerHint.textContent = "Please wait — SalesBasic is working…";
+    } else {
+      hideThinking();
+      if (statusPill && statusBeforeBusy) statusPill.textContent = statusBeforeBusy;
+      if (composerHint) composerHint.textContent = "Press Enter to send";
+      input?.focus();
+    }
+  }
+
+  function showThinking(label) {
+    hideThinking();
+    thinkingEl = document.createElement("div");
+    thinkingEl.className = "msg assistant thinking";
+    thinkingEl.setAttribute("aria-live", "polite");
+    thinkingEl.innerHTML = `
+      <div class="thinking-orb" aria-hidden="true"></div>
+      <div class="thinking-copy">
+        <div class="thinking-label">${escapeHtml(label)}</div>
+        <div class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>`;
+    messages.appendChild(thinkingEl);
+    scrollMessagesToEnd();
+
+    let i = 0;
+    thinkingTimer = setInterval(() => {
+      if (!thinkingEl) return;
+      i = (i + 1) % THINKING_LABELS.length;
+      const labelEl = thinkingEl.querySelector(".thinking-label");
+      if (labelEl) labelEl.textContent = THINKING_LABELS[i];
+      if (statusPill) statusPill.textContent = THINKING_LABELS[i];
+      if (composerHint) composerHint.textContent = THINKING_LABELS[i];
+    }, 1600);
+  }
+
+  function hideThinking() {
+    if (thinkingTimer) {
+      clearInterval(thinkingTimer);
+      thinkingTimer = null;
+    }
+    if (thinkingEl) {
+      thinkingEl.remove();
+      thinkingEl = null;
+    }
   }
 
   function formatMarkdown(text) {

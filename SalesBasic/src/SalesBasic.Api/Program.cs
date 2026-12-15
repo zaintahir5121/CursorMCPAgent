@@ -8,6 +8,9 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Optional local secrets (gitignored) — never commit API keys
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 // Flat App Secrets / env vars → SalesBasic:* (Cursor Apps > App Secrets)
 MapSecret(builder.Configuration, "AZURE_OPENAI_ENDPOINT", "SalesBasic:AzureOpenAiEndpoint");
 MapSecret(builder.Configuration, "AZURE_OPENAI_API_KEY", "SalesBasic:AzureOpenAiApiKey");
