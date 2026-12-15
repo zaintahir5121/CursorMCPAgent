@@ -75,6 +75,13 @@ a.btn-ghost, a.btn-primary { font-size: 0.92rem; }
   max-height: 100dvh;
   overflow: hidden;
 }
+.app-shell-chat-only {
+  grid-template-columns: 1fr;
+  max-width: 920px;
+  margin: 0 auto;
+  width: 100%;
+}
+body.chat-only .chat-rail { display: none !important; }
 
 .shell-atmosphere {
   position: absolute;

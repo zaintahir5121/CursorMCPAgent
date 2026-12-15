@@ -138,7 +138,7 @@ public class TenantConnectionTests
         await using var sp = BuildProvider();
         var coordinator = sp.GetRequiredService<ICoordinator>();
         var start = await coordinator.StartAsync();
-        Assert.NotEmpty(start.ConnectActions);
+        Assert.Empty(start.ConnectActions);
 
         var reply = await coordinator.HandleAsync(new ChatRequest
         {
@@ -148,6 +148,7 @@ public class TenantConnectionTests
         Assert.Equal("tenant", reply.Agent);
         Assert.NotEmpty(reply.ConnectActions);
         Assert.Contains(reply.ConnectActions, a => a.Provider == "Salesforce");
+        Assert.Contains(reply.ConnectActions, a => a.Label.Contains("Connect your Salesforce", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("admin consent", reply.Reply, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("/connect-guide.html", reply.GuideUrl);
     }
@@ -335,6 +336,81 @@ public class TenantConnectionTests
         Assert.Equal("tenant", reply.Agent);
         Assert.Contains("password", reply.Reply, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("never", reply.Reply, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(reply.ConnectActions, a => a.Label.Contains("sign in on Salesforce", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(reply.ConnectActions, a => a.Label.Contains("Connect your Salesforce", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Start_has_no_connect_buttons_until_tenant_needed()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        Assert.Empty(start.ConnectActions);
+        Assert.DoesNotContain(start.QuickReplies, q => q.Contains("Connect", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Email_intent_asks_for_address_then_attempts_send()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        var needEmail = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Email me a summary"
+        });
+        Assert.Contains("email", needEmail.Reply, StringComparison.OrdinalIgnoreCase);
+
+        var withEmail = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "My email is alex@acme.example at Acme"
+        });
+        Assert.NotNull(withEmail);
+
+        var sent = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Email me a summary"
+        });
+        Assert.Contains("Email", sent.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            sent.Reply.Contains("sent", StringComparison.OrdinalIgnoreCase)
+            || sent.Reply.Contains("not delivered", StringComparison.OrdinalIgnoreCase)
+            || sent.Reply.Contains("archived", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Handoff_creates_salesforce_lead_and_contact_ids()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Both Salesforce & Planview"
+        });
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Globex Corp"
+        });
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "jordan@globex.example"
+        });
+        var handoff = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Talk to sales"
+        });
+        Assert.Equal(SdrGoal.LiveHandoff, handoff.ActiveGoal);
+        Assert.False(string.IsNullOrWhiteSpace(handoff.CrmLeadId));
+        Assert.False(string.IsNullOrWhiteSpace(handoff.Prospect.SalesforceContactId));
+        Assert.Contains("Lead", handoff.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Contact", handoff.Reply, StringComparison.OrdinalIgnoreCase);
     }
 }

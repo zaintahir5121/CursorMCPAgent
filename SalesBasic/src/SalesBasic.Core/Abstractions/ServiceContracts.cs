@@ -121,6 +121,27 @@ public interface ISalesNotifier
     Task NotifyAsync(HandoffPacket packet, CancellationToken ct = default);
 }
 
+public interface IOutboundEmailService
+{
+    Task<EmailSendResult> SendAsync(OutboundEmailMessage message, CancellationToken ct = default);
+}
+
+public sealed class OutboundEmailMessage
+{
+    public string To { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string BodyText { get; set; } = string.Empty;
+    public string? Cc { get; set; }
+}
+
+public sealed class EmailSendResult
+{
+    public bool Sent { get; set; }
+    public string Mode { get; set; } = "none";
+    public string Summary { get; set; } = string.Empty;
+    public string? Error { get; set; }
+}
+
 public interface IAnalyticsSink
 {
     Task PublishHandoffAsync(HandoffPacket packet, CancellationToken ct = default);

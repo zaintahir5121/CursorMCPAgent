@@ -23,6 +23,7 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.Configure<SalesBasicOptions>(configuration.GetSection(SalesBasicOptions.SectionName));
         services.AddHttpClient(nameof(TeamsSalesNotifier));
+        services.AddHttpClient(nameof(GraphOutboundEmailService));
         services.AddHttpClient(nameof(AzureOpenAiClient));
         services.AddHttpClient(nameof(SalesforceCustomerLookup));
         services.AddHttpClient(nameof(GraphMeetingScheduler));
@@ -52,6 +53,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPriceGuard, CataloguePriceGuard>();
         services.AddSingleton<ICostMonitor, TokenCostMonitor>();
         services.AddSingleton<ISalesNotifier, TeamsSalesNotifier>();
+        services.AddSingleton<IOutboundEmailService, GraphOutboundEmailService>();
         services.AddSingleton<IAnalyticsSink, FileAnalyticsSink>();
         services.AddSingleton<IIcpQualifier, FileIcpQualifier>();
         services.AddSingleton<IAccountGuideService, FileAccountGuideService>();

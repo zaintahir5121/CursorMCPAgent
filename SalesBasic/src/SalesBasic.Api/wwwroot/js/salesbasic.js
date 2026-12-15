@@ -5,8 +5,6 @@
   const quickReplies = document.getElementById("quickReplies");
   const typing = document.getElementById("typing");
   const statusPill = document.getElementById("sdrStatus");
-  const integrationStatus = document.getElementById("integrationStatus");
-  const tenantList = document.getElementById("tenantList");
   const connectDialog = document.getElementById("connectDialog");
   const connectForm = document.getElementById("connectForm");
   const tenantStatus = document.getElementById("tenantStatus");
@@ -23,21 +21,7 @@
     boundProvider = provider || boundProvider || "Salesforce";
     localStorage.setItem("salesbasic.boundCustomerKey", boundCustomerKey);
     localStorage.setItem("salesbasic.boundProvider", boundProvider);
-    const select = document.getElementById("sfProbeCustomer");
-    if (select && [...select.options].some((o) => o.value === boundCustomerKey)) {
-      select.value = boundCustomerKey;
-    }
   }
-
-  document.getElementById("btnConnectSf")?.addEventListener("click", () => openConnectDialog("Salesforce"));
-  document.getElementById("btnConnectPv")?.addEventListener("click", () => openConnectDialog("Planview"));
-  document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
-  document.getElementById("btnSfHealth")?.addEventListener("click", () => runSalesforceProbe("health"));
-  document.getElementById("btnSfAccounts")?.addEventListener("click", () => runSalesforceProbe("accounts"));
-  document.getElementById("btnSfContacts")?.addEventListener("click", () => runSalesforceProbe("contacts"));
-  document.getElementById("btnSfOpps")?.addEventListener("click", () => runSalesforceProbe("opportunities"));
-  document.getElementById("btnSfLeads")?.addEventListener("click", () => runSalesforceProbe("leads"));
-  document.getElementById("btnSfSnapshot")?.addEventListener("click", () => runSalesforceProbe("snapshot"));
 
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -58,12 +42,12 @@
 
   function openConnectDialog(provider, defaults = {}) {
     document.getElementById("tenantProvider").value = provider || "Salesforce";
-    document.getElementById("tenantCustomerKey").value = defaults.customerKey || "";
+    document.getElementById("tenantCustomerKey").value = defaults.customerKey || boundCustomerKey || "";
     document.getElementById("tenantCustomerName").value = defaults.customerName || "";
     document.getElementById("tenantLoginHint").value = defaults.loginHint || "";
     document.getElementById("connectDialogTitle").textContent =
-      provider === "Planview" ? "Connect Planview tenant" : "Connect Salesforce org";
-    tenantStatus.textContent = "";
+      provider === "Planview" ? "Connect your Planview" : "Connect your Salesforce";
+    if (tenantStatus) tenantStatus.textContent = "";
     connectDialog?.showModal();
     document.getElementById("tenantCustomerKey")?.focus();
   }
@@ -77,24 +61,27 @@
     const customerName = document.getElementById("tenantCustomerName")?.value?.trim();
     const loginHint = document.getElementById("tenantLoginHint")?.value?.trim();
     if (!customerKey) return;
-    tenantStatus.textContent = "Starting real admin consent…";
+    if (tenantStatus) tenantStatus.textContent = "Starting real admin consent…";
     try {
       const data = await startOAuth({ provider, customerKey, customerName, loginHint });
       if (data.requiresSettings || !data.authorizeUrl) {
-        tenantStatus.textContent = data.message || "Not configured — set SalesBasic:* in appsettings.json and restart the API.";
+        if (tenantStatus) {
+          tenantStatus.textContent = data.message || "Not configured — set SalesBasic:* in appsettings.json and restart the API.";
+        }
         return;
       }
-      tenantStatus.textContent = "Consent window opened — finish Allow in Salesforce/Planview.";
+      if (tenantStatus) tenantStatus.textContent = "Consent window opened — finish Allow on the vendor page.";
       setTimeout(() => connectDialog?.close(), 800);
       appendMessage("assistant", data.message || `Started **${provider}** admin consent for \`${customerKey}\`.`, "tenant");
     } catch (err) {
       console.error(err);
-      tenantStatus.textContent = "Could not start OAuth.";
+      if (tenantStatus) tenantStatus.textContent = "Could not start OAuth.";
     }
   });
 
   async function startOAuth({ provider, customerKey, customerName, loginHint }) {
-    const path = provider === "Planview" ? "/api/connections/planview/start"
+    const path = provider === "Planview"
+      ? "/api/connections/planview/start"
       : "/api/connections/salesforce/start";
     const res = await fetch(path, {
       method: "POST",
@@ -110,7 +97,6 @@
     if (data.authorizeUrl) {
       window.open(data.authorizeUrl, "_blank", "noopener,width=720,height=780");
     }
-    setTimeout(refreshTenantList, 1600);
     return data;
   }
 
@@ -141,20 +127,29 @@
   async function sendMessage(text, extras = {}) {
     if (!started) await boot();
 
-    if (text.toLowerCase() === "open settings") {
+    const lower = text.toLowerCase();
+    if (lower === "open settings") {
       appendMessage("user", text);
       appendMessage(
         "assistant",
-        "There is no Settings UI. Put Salesforce / Planview / Azure OpenAI values in `SalesBasic/src/SalesBasic.Api/appsettings.json` under the **SalesBasic** section, then restart the API. See `/connect-guide.html`.",
+        "There is no Settings UI. Put Salesforce / Planview / Azure OpenAI / Graph values in `SalesBasic/src/SalesBasic.Api/appsettings.json` under the **SalesBasic** section, then restart the API. See [/connect-guide.html](/connect-guide.html).",
         "tenant"
       );
-      renderQuickReplies(["Connect Salesforce", "Connect Planview", "Open connect guide"]);
+      renderQuickReplies(["Book a meeting", "Talk to sales", "What is Agentforce?"]);
       return;
     }
-    if (text.toLowerCase() === "open connect guide") {
+    if (lower === "open connect guide") {
       window.open("/connect-guide.html", "_blank", "noopener");
       appendMessage("user", text);
       appendMessage("assistant", "Opened the production connect guide.", "tenant", { guideUrl: "/connect-guide.html" });
+      return;
+    }
+    if (isConnectChip(lower)) {
+      appendMessage("user", text);
+      openConnectDialog(
+        lower.includes("planview") ? "Planview" : "Salesforce",
+        { customerKey: boundCustomerKey || "my-org" }
+      );
       return;
     }
 
@@ -188,7 +183,7 @@
       const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
       const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
       renderQuickReplies(chips);
-      if (text.toLowerCase().includes("start over")) {
+      if (lower.includes("start over")) {
         localStorage.removeItem("salesbasic.sessionId");
         sessionId = null;
         started = false;
@@ -201,11 +196,18 @@
     }
   }
 
+  function isConnectChip(lower) {
+    return lower === "connect salesforce"
+      || lower === "connect planview"
+      || lower === "connect your salesforce"
+      || lower === "connect your planview";
+  }
+
   function updateStatus(data) {
     if (!statusPill) return;
-    const goal = enumLabel(data.activeGoal, ["Engage","Qualify","Recommend","BookMeeting","LiveHandoff","Nurture","Deflect","ClosedWonPath"]);
+    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "BookMeeting", "LiveHandoff", "Nurture", "Deflect", "ClosedWonPath"]);
     const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
-    const qual = enumLabel(rawQual, ["Unknown","Gathering","Qualified","Nurture","Disqualified"]);
+    const qual = enumLabel(rawQual, ["Unknown", "Gathering", "Qualified", "Nurture", "Disqualified"]);
     statusPill.textContent = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
   }
 
@@ -242,6 +244,7 @@
       el.appendChild(slotWrap);
     }
 
+    // Connect buttons only when the agent returns ConnectActions (tenant needed)
     const actions = data?.connectActions || data?.ConnectActions;
     if (actions?.length) {
       const wrap = document.createElement("div");
@@ -250,7 +253,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "connect-card";
-        btn.innerHTML = `<strong>${escapeHtml(action.label || `Connect ${action.provider}`)}</strong><span>${escapeHtml(action.provider)} · key ${escapeHtml(action.customerKey || "")}</span>`;
+        btn.innerHTML = `<strong>${escapeHtml(action.label || `Connect your ${action.provider}`)}</strong><span>${escapeHtml(action.provider)} · ${escapeHtml(action.customerKey || "")}</span>`;
         btn.addEventListener("click", () => openConnectDialog(action.provider || "Salesforce", {
           customerKey: action.customerKey,
           customerName: action.customerName,
@@ -274,24 +277,18 @@
 
   function renderQuickReplies(items) {
     quickReplies.innerHTML = "";
-    items.forEach((label) => {
+    (items || []).forEach((label) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = label;
       btn.addEventListener("click", () => {
         const lower = label.toLowerCase();
-        if (lower === "connect salesforce") return openConnectDialog("Salesforce");
-        if (lower === "connect planview") return openConnectDialog("Planview");
-        if (lower === "open settings") {
-          sendMessage("Open settings");
+        if (isConnectChip(lower)) {
+          openConnectDialog(lower.includes("planview") ? "Planview" : "Salesforce", {
+            customerKey: boundCustomerKey || "my-org"
+          });
           return;
         }
-        if (lower === "run sf health check") return runSalesforceProbe("health");
-        if (lower === "fetch accounts") return runSalesforceProbe("accounts");
-        if (lower === "fetch contacts") return runSalesforceProbe("contacts");
-        if (lower === "fetch opportunities") return runSalesforceProbe("opportunities");
-        if (lower === "fetch leads") return runSalesforceProbe("leads");
-        if (lower === "full snapshot") return runSalesforceProbe("snapshot");
         sendMessage(label);
       });
       quickReplies.appendChild(btn);
@@ -302,7 +299,10 @@
   function scrollMessagesToEnd() {
     requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
   }
-  function setTyping(on) { typing.hidden = !on; }
+
+  function setTyping(on) {
+    typing.hidden = !on;
+  }
 
   function formatMarkdown(text) {
     return escapeHtml(text || "")
@@ -317,150 +317,21 @@
     return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   }
 
-  async function refreshIntegrationStatus() {
-    try {
-      const res = await fetch("/api/settings/integrations");
-      const data = await res.json();
-      const line = `SF app ${data.salesforceConfigured ? "configured" : "not configured"} · Planview ${data.planviewConfigured ? "configured" : "not configured"} · demo tokens off · base ${data.publicBaseUrl}`;
-      if (integrationStatus) integrationStatus.textContent = line;
-    } catch {
-      if (integrationStatus) integrationStatus.textContent = "Status unavailable.";
-    }
-  }
-
-  async function refreshTenantList() {
-    if (!tenantList) return;
-    try {
-      const res = await fetch("/api/connections");
-      const data = await res.json();
-      tenantList.innerHTML = "";
-      const live = (data || []).filter((c) => c.authMode !== "Demo" && c.authMode !== 1);
-      live.forEach((c) => {
-        const li = document.createElement("li");
-        li.textContent = `${c.provider} · ${c.customerName || c.customerKey} · ${c.status || "connected"}`;
-        tenantList.appendChild(li);
-      });
-      if (!live.length) tenantList.innerHTML = "<li>None yet — connect from chat.</li>";
-      updateSfProbePanel(live);
-    } catch {
-      tenantList.innerHTML = "<li>Could not load connections.</li>";
-      updateSfProbePanel([]);
-    }
-  }
-
-  function updateSfProbePanel(connections) {
-    const panel = document.getElementById("sfProbePanel");
-    const select = document.getElementById("sfProbeCustomer");
-    if (!panel || !select) return;
-    const sf = (connections || []).filter((c) => String(c.provider) === "Salesforce" || c.provider === 0);
-    panel.hidden = sf.length === 0;
-    const previous = select.value;
-    select.innerHTML = "";
-    sf.forEach((c) => {
-      const opt = document.createElement("option");
-      opt.value = c.customerKey;
-      opt.textContent = c.customerName || c.customerKey;
-      select.appendChild(opt);
-    });
-    if (previous && [...select.options].some((o) => o.value === previous)) {
-      select.value = previous;
-    }
-  }
-
-  async function runSalesforceProbe(kind) {
-    const customerKey = document.getElementById("sfProbeCustomer")?.value?.trim();
-    if (!customerKey) {
-      appendMessage("assistant", "Connect a Salesforce tenant first, then run the live check.", "tenant");
-      return;
-    }
-
-    const path = kind === "health" || kind === "snapshot"
-      ? `/api/connections/${encodeURIComponent(customerKey)}/salesforce/${kind}`
-      : `/api/connections/${encodeURIComponent(customerKey)}/salesforce/${encodeURIComponent(kind)}?limit=10`;
-
-    appendMessage("user", `Salesforce ${kind} for ${customerKey}`);
-    setTyping(true);
-    try {
-      const res = await fetch(path);
-      const data = await res.json();
-      appendMessage("assistant", formatSfProbe(kind, data), "tenant");
-      renderQuickReplies([
-        "Run SF health check",
-        "Fetch Accounts",
-        "Fetch Opportunities",
-        "What is Agentforce?"
-      ]);
-    } catch (err) {
-      console.error(err);
-      appendMessage("assistant", `Could not reach Salesforce probe API: ${err.message || err}`, "tenant");
-    } finally {
-      setTyping(false);
-    }
-  }
-
-  function formatSfProbe(kind, data) {
-    if (kind === "health") {
-      if (!data.healthy) {
-        return `**Salesforce health failed** for \`${data.customerKey || "?"}\`\nStatus: ${data.status}\n${data.error || ""}\nChecks: ${(data.checks || []).join("; ")}`;
-      }
-      const counts = data.recordCounts || {};
-      const countLine = Object.keys(counts).map((k) => `${k}=${counts[k]}`).join(" · ") || "n/a";
-      return `**Salesforce live health OK** (\`${data.source}\`)\n` +
-        `Org: ${data.organizationName || data.organizationId || "n/a"}\n` +
-        `User: ${data.userName || "n/a"} · ${data.userEmail || ""}\n` +
-        `Instance: \`${data.instanceUrl}\`\n` +
-        `Latency: ${data.latencyMs}ms\n` +
-        `Record counts: ${countLine}\n` +
-        `Checks: ${(data.checks || []).join("; ")}`;
-    }
-
-    if (kind === "snapshot") {
-      if (!data.found) {
-        return `**Salesforce snapshot** — not ready.\n${data.summary || data.health?.error || ""}`;
-      }
-      const lines = [
-        `**${data.summary}**`,
-        formatRecordBlock("Accounts", data.accounts),
-        formatRecordBlock("Contacts", data.contacts),
-        formatRecordBlock("Opportunities", data.opportunities),
-        formatRecordBlock("Leads", data.leads)
-      ];
-      return lines.filter(Boolean).join("\n\n");
-    }
-
-    if (!data.ok) {
-      return `**Salesforce ${kind} failed**\n${data.error || data.summary || ""}\n${data.soql ? `SOQL: \`${data.soql}\`` : ""}`;
-    }
-    const rows = (data.records || []).map((r, i) =>
-      `${i + 1}. **${r.name || r.id}**${r.extra ? ` — ${r.extra}` : ""}`
-    );
-    return `**${data.summary}**\n${data.soql ? `SOQL: \`${data.soql}\`\n` : ""}${rows.length ? rows.join("\n") : "(no rows)"}`;
-  }
-
-  function formatRecordBlock(title, rows) {
-    if (!rows?.length) return `**${title}:** (none returned)`;
-    return `**${title}:**\n` + rows.map((r, i) => `${i + 1}. ${r.name || r.id}${r.extra ? ` — ${r.extra}` : ""}`).join("\n");
-  }
-
   window.addEventListener("message", (ev) => {
-    if (ev.data?.type === "salesbasic-connected") {
-      const key = ev.data.customerKey || boundCustomerKey;
-      const provider = ev.data.provider || "Salesforce";
-      persistBoundTenant(key, provider);
-      refreshTenantList();
-      appendMessage(
-        "assistant",
-        `**${provider}** connected for \`${key || "org"}\`. You signed in on ${provider}'s page (password never stored here). Binding this tenant to chat — ask “show my accounts”, “list opportunities”, or “run SF health check”.`,
-        "tenant"
-      );
-      renderQuickReplies(["Show my Accounts", "Show Opportunities", "Run SF health check", "What is Agentforce?"]);
-      if (key) {
-        sendMessage(`Use connected tenant ${key}`, { boundCustomerKey: key, boundProvider: provider });
-      }
+    if (ev.data?.type !== "salesbasic-connected") return;
+    const key = ev.data.customerKey || boundCustomerKey;
+    const provider = ev.data.provider || "Salesforce";
+    persistBoundTenant(key, provider);
+    appendMessage(
+      "assistant",
+      `**${provider}** connected for \`${key || "org"}\`. You signed in on ${provider}'s page (password never stored here). Ask about Accounts, Opportunities, health, or usage — answers go MCP → LLM (or MCP-only if LLM is unavailable).`,
+      "tenant"
+    );
+    renderQuickReplies(["Show my Accounts", "Show Opportunities", "Book a meeting", "Talk to sales"]);
+    if (key) {
+      sendMessage(`Use connected tenant ${key}`, { boundCustomerKey: key, boundProvider: provider });
     }
   });
 
-  refreshIntegrationStatus();
-  refreshTenantList();
   boot();
 })();

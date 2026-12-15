@@ -80,44 +80,68 @@ public sealed class TenantInsightsAgent(
             return await AdvisoryWithConnectPromptAsync(session, userMessage, key, sf, pv, view, ct);
         }
 
-        // Core production path: question → Salesforce/Planview MCP → company LLM → reply
+        // Core path: MCP → company LLM; if MCP can't help → RAG sales-agent answer
         var preferred = session.Prospect.BoundProvider
                         ?? session.Metadata.GetValueOrDefault("boundProvider");
         var bridge = await mcpBridge.AnswerViaMcpAsync(key, userMessage, preferred, ct);
 
+        var mcpUseful = bridge.Connected
+                        && bridge.ToolResults.Count > 0
+                        && bridge.ToolResults.Any(t => t.Ok)
+                        && !string.IsNullOrWhiteSpace(bridge.Answer);
+
         var sb = new StringBuilder();
-        sb.AppendLine(bridge.Answer);
-        sb.AppendLine();
-        if (bridge.ToolsUsed.Count > 0)
+        if (mcpUseful)
         {
+            sb.AppendLine(bridge.Answer);
+            sb.AppendLine();
             var llmNote = bridge.UsedLlm
                 ? "answered by company LLM"
                 : $"MCP tool result only — {bridge.LlmSkipReason ?? "company LLM was not used"}";
             sb.AppendLine($"_MCP tools: {string.Join(", ", bridge.ToolsUsed.Select(t => $"`{t}`"))} · {llmNote}_");
-        }
-
-        if (bridge.ToolResults.Any(t => !t.Ok))
-        {
-            sb.AppendLine();
-            sb.AppendLine("**MCP errors:**");
-            foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
+            if (bridge.ToolResults.Any(t => !t.Ok))
             {
-                sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
+                sb.AppendLine();
+                sb.AppendLine("**MCP errors (partial):**");
+                foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
+                {
+                    sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
+                }
             }
         }
-
-        sb.AppendLine();
-        sb.AppendLine("**Also available:** product questions still use RAG knowledge alongside this MCP bridge.");
-
-        var actions = new List<TenantConnectAction>();
-        if (!sfLive)
+        else
         {
-            actions.Add(ConnectAction("Salesforce", key, session));
-        }
+            var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+            sb.AppendLine($"**Sales advisor (RAG)** — MCP did not return usable tenant data for `{key}`.");
+            if (!string.IsNullOrWhiteSpace(bridge.LlmSkipReason))
+            {
+                sb.AppendLine($"_LLM note: {bridge.LlmSkipReason}_");
+            }
 
-        if (!pvLive)
-        {
-            actions.Add(ConnectAction("Planview", key, session));
+            if (bridge.ToolResults.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("**What went wrong with MCP:**");
+                foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
+                {
+                    sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
+                }
+
+                if (bridge.ToolResults.All(t => t.Ok))
+                {
+                    sb.AppendLine("• Tools ran but produced no answer the bridge could use.");
+                }
+            }
+            else if (!bridge.Connected)
+            {
+                sb.AppendLine();
+                sb.AppendLine("_No MCP connection for this customer key — Connect your Salesforce / Planview when you need live org data._");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine(ragAnswer.Answer);
+            sb.AppendLine();
+            sb.AppendLine("I can still **book a meeting**, **email you a summary**, or **hand you to our sales team** (creates a Salesforce Lead/Contact).");
         }
 
         return new AgentResult
@@ -128,13 +152,13 @@ public sealed class TenantInsightsAgent(
             Reply = sb.ToString().Trim(),
             QuickReplies =
             [
-                "Show my Accounts",
-                "Show Opportunities",
-                "Run SF health check",
-                "What licenses do we have?"
+                "Book a meeting",
+                "Email me a summary",
+                "Talk to sales",
+                "Show my Accounts"
             ],
-            ConnectActions = actions,
-            GuideUrl = "/connect-guide.html"
+            ConnectActions = [],
+            GuideUrl = null
         };
     }
 
@@ -169,7 +193,7 @@ public sealed class TenantInsightsAgent(
             NextStage = ConversationStage.Knowledge,
             ActiveGoal = SdrGoal.Engage,
             Reply = sb.ToString().Trim(),
-            QuickReplies = ["Connect Salesforce", "Connect Planview", "Open connect guide", "Ask another question"],
+            QuickReplies = ["Connect your Salesforce", "Connect your Planview", "Book a meeting", "Talk to sales"],
             ConnectActions =
             [
                 ConnectAction("Salesforce", key, session),
@@ -183,12 +207,16 @@ public sealed class TenantInsightsAgent(
     {
         var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
         var sb = new StringBuilder();
-        sb.AppendLine("**Advisory mode** — answering from RAG knowledge only.");
-        sb.AppendLine("No customer MCP connection is linked yet, so I will not invent Salesforce/Planview org data.");
+        sb.AppendLine("**Sales advisor (RAG)**");
+        sb.AppendLine("No customer tenant is linked for live MCP yet — answering from approved knowledge.");
         sb.AppendLine();
         sb.AppendLine(ragAnswer.Answer);
         sb.AppendLine();
-        sb.AppendLine("**To use the MCP bridge:** Connect Salesforce or Planview → admin signs in on the vendor page → Allow → ask in chat.");
+        sb.AppendLine("Need live org data? Tap **Connect your Salesforce** or **Connect your Planview**. Or I can book a meeting / hand off to sales.");
+
+        var needsConnect = LooksLikeNeedsConnect(userMessage.ToLowerInvariant())
+                           || IsOrgInsightIntent(userMessage.ToLowerInvariant())
+                           || IsLiveCrmQuestion(userMessage.ToLowerInvariant());
 
         return new AgentResult
         {
@@ -196,13 +224,17 @@ public sealed class TenantInsightsAgent(
             NextStage = ConversationStage.Knowledge,
             ActiveGoal = SdrGoal.Engage,
             Reply = sb.ToString().Trim(),
-            QuickReplies = ["Connect Salesforce", "Connect Planview", "What is Agentforce?", "Open connect guide"],
-            ConnectActions =
-            [
-                ConnectAction("Salesforce", "my-org", session),
-                ConnectAction("Planview", "my-org", session)
-            ],
-            GuideUrl = "/connect-guide.html"
+            QuickReplies = needsConnect
+                ? ["Connect your Salesforce", "Connect your Planview", "Book a meeting", "Talk to sales"]
+                : ["Book a meeting", "Talk to sales", "What is Agentforce?", "Email me a summary"],
+            ConnectActions = needsConnect
+                ?
+                [
+                    ConnectAction("Salesforce", "my-org", session),
+                    ConnectAction("Planview", "my-org", session)
+                ]
+                : [],
+            GuideUrl = needsConnect ? "/connect-guide.html" : null
         };
     }
 
@@ -259,7 +291,7 @@ public sealed class TenantInsightsAgent(
             NextStage = ConversationStage.Knowledge,
             ActiveGoal = SdrGoal.Engage,
             Reply = sb.ToString().Trim(),
-            QuickReplies = ["Connect Salesforce", "Connect Planview", "Open connect guide"],
+            QuickReplies = ["Connect your Salesforce", "Connect your Planview", "Book a meeting", "Talk to sales"],
             ConnectActions =
             [
                 ConnectAction("Salesforce", inferredKey, session, email),
@@ -272,7 +304,7 @@ public sealed class TenantInsightsAgent(
     private static TenantConnectAction ConnectAction(string provider, string key, ConversationSession session, string? email = null) => new()
     {
         Provider = provider,
-        Label = $"Connect {provider} (sign in on {provider}, then Allow → MCP)",
+        Label = provider == "Planview" ? "Connect your Planview" : "Connect your Salesforce",
         CustomerKey = key,
         CustomerName = session.Prospect.Company ?? key,
         LoginHint = email ?? session.Prospect.Email,

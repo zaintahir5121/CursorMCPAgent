@@ -17,6 +17,7 @@ public sealed class SalesCoordinator(
     ICostMonitor costMonitor,
     ICrmConnector crmConnector,
     ISalesNotifier notifier,
+    IOutboundEmailService email,
     IAnalyticsSink analytics,
     IIcpQualifier icp,
     IAccountGuideService guides,
@@ -40,46 +41,27 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **{_options.ProductName}**, your production AI advisor for {_options.CompanyName}.\n\n" +
-                      "**Advisory mode:** ask anything about Salesforce or Planview — I answer from RAG knowledge.\n\n" +
-                      "**Connected mode:** after real admin-consent OAuth (no passwords, no demo tokens), I also use that customer’s live CRM / Planview health, purchased SKUs, and usage.\n\n" +
+            Content = $"Hi — I'm **{_options.ProductName}**, your AI sales agent for {_options.CompanyName}.\n\n" +
+                      "Ask product questions (RAG), **book a meeting**, **email a summary**, or **talk to sales** (creates a Salesforce Lead/Contact for our team).\n\n" +
+                      "Need live customer org data? Ask about your Accounts / usage — I'll show **Connect your Salesforce** or **Connect your Planview** only then.\n\n" +
                       (afterHours
-                          ? "_Human SDRs are offline — I can still advise and book slots._\n\n"
+                          ? "_Human SDRs are offline — I can still advise, email, and book slots._\n\n"
                           : string.Empty) +
-                      "Configure OAuth in `appsettings.json`, then Connect. Guide: [/connect-guide.html](/connect-guide.html)",
+                      "OAuth apps: `appsettings.json`. Guide: [/connect-guide.html](/connect-guide.html)",
             QuickReplies =
             [
-                "Connect Salesforce",
-                "Connect Planview",
                 "What is Agentforce?",
-                "Open connect guide",
-                "Book a meeting"
+                "Book a meeting",
+                "Talk to sales",
+                "Email me a summary"
             ]
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
         await sessions.SaveAsync(session, ct);
         var start = ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
-        start.GuideUrl = "/connect-guide.html";
-        start.ConnectActions =
-        [
-            new TenantConnectAction
-            {
-                Provider = "Salesforce",
-                Label = "Connect Salesforce (real admin consent)",
-                CustomerKey = "my-org",
-                CustomerName = "Customer Salesforce org",
-                StartPath = "/api/connections/salesforce/start"
-            },
-            new TenantConnectAction
-            {
-                Provider = "Planview",
-                Label = "Connect Planview (real admin consent)",
-                CustomerKey = "my-org",
-                CustomerName = "Customer Planview tenant",
-                StartPath = "/api/connections/planview/start"
-            }
-        ];
+        start.GuideUrl = null;
+        start.ConnectActions = [];
         return start;
     }
 
@@ -140,6 +122,12 @@ public sealed class SalesCoordinator(
             return deflect;
         }
 
+        // Real-time email (Graph Mail.Send when configured; otherwise archived with clear reason)
+        if (IsEmailIntent(request.Message))
+        {
+            return await SendSalesEmailAsync(session, request.Message, ct);
+        }
+
         // Meeting booking / recovery
         if (IsMeetingIntent(request.Message) || session.Stage == ConversationStage.BookMeeting ||
             (session.OfferedSlots.Count > 0 && IsSlotChoice(session, request.Message)))
@@ -149,7 +137,7 @@ public sealed class SalesCoordinator(
             return await FinalizeAgentResultAsync(session, meetingResult, ct);
         }
 
-        // Live handoff / talk to sales / AM
+        // Live handoff / talk to sales / AM → Salesforce Lead + Contact for sales team
         if (IsHandoffIntent(request.Message))
         {
             if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
@@ -162,10 +150,10 @@ public sealed class SalesCoordinator(
                 return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-precheck", 30, 40));
             }
 
-            // Prefer book-meeting path for qualified ICP (Piper primary goal)
-            if (qualification.Status == QualificationStatus.Qualified && session.Meeting is null &&
-                !request.Message.Contains("account manager", StringComparison.OrdinalIgnoreCase) &&
-                !request.Message.Contains("talk to sales instead", StringComparison.OrdinalIgnoreCase))
+            // Prefer book-meeting for soft handoff intents when ICP-qualified; explicit sales handoff always creates SF Lead/Contact
+            if (qualification.Status == QualificationStatus.Qualified
+                && session.Meeting is null
+                && !IsExplicitSalesHandoff(request.Message))
             {
                 var meetingAgent = agents.First(a => a.Name == "meeting");
                 var offer = await meetingAgent.HandleAsync(session, "book a meeting", ct);
@@ -565,6 +553,10 @@ public sealed class SalesCoordinator(
         var crm = await crmConnector.UpsertProspectAsync(session, ct);
         session.CrmLeadId = crm.LeadId;
         session.CrmOpportunityId = crm.OpportunityId;
+        if (!string.IsNullOrWhiteSpace(crm.ContactId))
+        {
+            session.Prospect.SalesforceContactId = crm.ContactId;
+        }
 
         var slack = BuildSlackBriefing(session);
         session.SlackBriefing = slack;
@@ -616,13 +608,14 @@ public sealed class SalesCoordinator(
         var meeting = packet.Meeting is null
             ? string.Empty
             : $"• Meeting: **{packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}** with {packet.Meeting.Owner}\n";
-        return $"You're connected with our sales path.\n\n" +
+        return $"You're handed to our sales team — they can pick this up in **Salesforce**.\n\n" +
                $"Salesforce records for **{packet.Prospect.Company}**:\n" +
-               $"• Lead: `{crm?.LeadId}`\n" +
+               $"• Lead: `{crm?.LeadId}`" + (crm?.Source is { Length: > 0 } ? $" ({crm.Source})" : "") + "\n" +
+               (string.IsNullOrWhiteSpace(crm?.ContactId) ? string.Empty : $"• Contact: `{crm.ContactId}`\n") +
                (string.IsNullOrWhiteSpace(crm?.OpportunityId) ? string.Empty : $"• Opportunity: `{crm.OpportunityId}`\n") +
                meeting +
                $"• Portal: {crm?.PortalUrl}\n" +
-               $"• Slack briefing → `{packet.Slack?.Channel}` {(packet.Slack?.VipAlert == true ? "(VIP alert)" : "")}\n\n" +
+               $"• Sales alert → `{packet.Slack?.Channel}` {(packet.Slack?.VipAlert == true ? "(VIP)" : "")}\n\n" +
                $"**Briefing**\n{packet.Summary}";
     }
 
@@ -657,6 +650,7 @@ public sealed class SalesCoordinator(
         var lower = message.ToLowerInvariant();
         // Tenant/org connect is not a sales handoff
         if (lower.Contains("connect salesforce") || lower.Contains("connect planview") ||
+            lower.Contains("connect your salesforce") || lower.Contains("connect your planview") ||
             lower.Contains("connect my org") || lower.Contains("connect my tenant") ||
             lower.Contains("connect tenant") || lower.Contains("admin consent") ||
             lower.Contains("link salesforce") || lower.Contains("link planview") ||
@@ -674,7 +668,78 @@ public sealed class SalesCoordinator(
                || lower.Contains("handoff")
                || lower.Contains("account manager")
                || lower.Contains("talk to my account manager")
-               || lower.Contains("talk to sales instead");
+               || lower.Contains("talk to sales instead")
+               || lower.Contains("revert to sales")
+               || lower.Contains("hand off");
+    }
+
+    private static bool IsEmailIntent(string message)
+    {
+        var lower = message.ToLowerInvariant();
+        return lower.Contains("email me")
+               || lower.Contains("send me an email")
+               || lower.Contains("email a summary")
+               || lower.Contains("email summary")
+               || lower.Contains("send email")
+               || lower.Contains("email our sales")
+               || lower.Contains("email sales");
+    }
+
+    private static bool IsExplicitSalesHandoff(string message)
+    {
+        var lower = message.ToLowerInvariant();
+        return lower.Contains("talk to sales")
+               || lower.Contains("talk to sales instead")
+               || lower.Contains("account manager")
+               || lower.Contains("handoff")
+               || lower.Contains("hand off")
+               || lower.Contains("revert to sales")
+               || lower.Contains("contact sales")
+               || lower.Contains("speak to sales")
+               || lower.Contains("speak to a human")
+               || lower.Contains("connect me with sales")
+               || lower.Contains("connect me to sales");
+    }
+
+    private async Task<ChatResponse> SendSalesEmailAsync(ConversationSession session, string userMessage, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email))
+        {
+            var need = "I can email a summary in real time. Please share your **work email** (and company if you haven't).";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, need, "sdr", ["Book a meeting", "Talk to sales"], costMonitor.Record("email-precheck", 20, 30));
+        }
+
+        var summary = BuildSummary(session);
+        var to = session.Prospect.Email!;
+        var cc = string.IsNullOrWhiteSpace(_options.SalesTeamNotifyEmail) ? null : _options.SalesTeamNotifyEmail;
+        var result = await email.SendAsync(new OutboundEmailMessage
+        {
+            To = to,
+            Cc = cc,
+            Subject = $"SalesBasic follow-up — {session.Prospect.Company ?? "your conversation"}",
+            BodyText = $"""
+                Hi {(session.Prospect.FullName ?? "there")},
+
+                Here's a summary from your SalesBasic conversation:
+
+                {summary}
+
+                Next steps: reply to this email, or ask me in chat to book a meeting / talk to sales.
+
+                — {_options.ProductName}
+                """
+        }, ct);
+
+        var reply = result.Sent
+            ? $"**Email sent.** {result.Summary}"
+            : $"**Email not delivered via Graph** — {result.Summary}\n\nI can still **book a meeting** or **talk to sales** (Salesforce Lead/Contact).";
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "sdr",
+            ["Book a meeting", "Talk to sales", "What is Agentforce?"],
+            costMonitor.Record("email", 40, 60));
     }
 
     private static bool IsMeetingIntent(string message)

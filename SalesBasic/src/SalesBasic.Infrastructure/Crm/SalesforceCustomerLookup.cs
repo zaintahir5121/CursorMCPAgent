@@ -315,16 +315,43 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
 
         if (conn.AuthMode == ConnectionAuthMode.Demo)
         {
+            if (!_options.AllowDemoIntegrations)
+            {
+                return new SalesforceHealthReport
+                {
+                    Healthy = false,
+                    CustomerKey = key,
+                    CustomerName = conn.CustomerName,
+                    Status = "DemoOnly",
+                    Source = "none",
+                    Error = "Demo connection cannot call the real Salesforce REST API.",
+                    LatencyMs = (int)sw.ElapsedMilliseconds,
+                    Checks = ["demo token blocked for live REST"]
+                };
+            }
+
+            var sample = FindSampleForKey(key, conn.CustomerName);
             return new SalesforceHealthReport
             {
-                Healthy = false,
+                Healthy = true,
                 CustomerKey = key,
-                CustomerName = conn.CustomerName,
-                Status = "DemoOnly",
-                Source = "none",
-                Error = "Demo connection cannot call the real Salesforce REST API.",
+                CustomerName = conn.CustomerName ?? sample?.AccountName ?? key,
+                OrganizationName = sample?.AccountName ?? conn.CustomerName ?? key,
+                OrganizationId = sample?.AccountId ?? $"demo-{key}",
+                UserName = "Demo Admin",
+                UserEmail = conn.LoginHint ?? "demo@example.com",
+                InstanceUrl = conn.InstanceUrl ?? $"https://{key}.my.salesforce.com",
+                Status = "DemoHealthy",
+                Source = "demo",
                 LatencyMs = (int)sw.ElapsedMilliseconds,
-                Checks = ["demo token blocked for live REST"]
+                RecordCounts = new Dictionary<string, int>
+                {
+                    ["Account"] = sample is null ? 1 : 1,
+                    ["Contact"] = sample is null ? 0 : 1,
+                    ["Opportunity"] = sample?.OpenOpportunityCount ?? 0,
+                    ["Lead"] = 0
+                },
+                Checks = ["AllowDemoIntegrations sample health (not live REST)"]
             };
         }
 
@@ -420,7 +447,38 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
         var resourceKey = (resource ?? "accounts").Trim().ToLowerInvariant();
 
         var conn = await _connections.FindAsync(TenantProvider.Salesforce, key, ct);
-        if (conn is null || conn.AuthMode != ConnectionAuthMode.AdminConsentOAuth)
+        if (conn is null)
+        {
+            return new SalesforceFetchResult
+            {
+                Ok = false,
+                CustomerKey = key,
+                Resource = resourceKey,
+                Source = "none",
+                Error = "Salesforce is not connected with a real admin-consent token for this customer.",
+                Summary = "Not connected — open Connect Salesforce first."
+            };
+        }
+
+        if (conn.AuthMode == ConnectionAuthMode.Demo)
+        {
+            if (!_options.AllowDemoIntegrations)
+            {
+                return new SalesforceFetchResult
+                {
+                    Ok = false,
+                    CustomerKey = key,
+                    Resource = resourceKey,
+                    Source = "none",
+                    Error = "Demo connection blocked — set AllowDemoIntegrations or use real admin consent.",
+                    Summary = "Demo not allowed for live CRM fetch."
+                };
+            }
+
+            return BuildDemoFetch(key, resourceKey, take, conn);
+        }
+
+        if (conn.AuthMode != ConnectionAuthMode.AdminConsentOAuth)
         {
             return new SalesforceFetchResult
             {
@@ -646,52 +704,96 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
 
     public async Task<CrmUpsertResult?> TryUpsertLiveAsync(ConversationSession session, CancellationToken ct = default)
     {
-        if (!_options.HasSalesforce)
-        {
-            return null;
-        }
-
         try
         {
-            await EnsureTokenAsync(ct);
             var client = _httpClientFactory.CreateClient(nameof(SalesforceCustomerLookup));
-            var lead = new Dictionary<string, object?>
+            string? token = null;
+            string? instance = null;
+
+            // Prefer per-customer admin-consent connection (bound tenant)
+            var customerKey = session.Prospect.BoundCustomerKey
+                              ?? session.Prospect.PlanviewCustomerKey
+                              ?? session.Metadata.GetValueOrDefault("boundCustomerKey");
+            if (!string.IsNullOrWhiteSpace(customerKey))
             {
-                ["LastName"] = session.Prospect.FullName?.Split(' ').LastOrDefault() ?? "Prospect",
-                ["FirstName"] = session.Prospect.FullName?.Split(' ').FirstOrDefault(),
-                ["Company"] = session.Prospect.Company ?? "Unknown",
-                ["Email"] = session.Prospect.Email,
-                ["LeadSource"] = "SalesBasic AI SDR",
-                ["Description"] = session.HandoffSummary ?? session.Prospect.SalesforceContextSummary
-            };
-            if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
-            {
-                // Keep description linkage when account already known
-                lead["Description"] = (lead["Description"] ?? "") + $"\nAccountId={session.Prospect.SalesforceAccountId}";
+                var conn = await _connections.FindAsync(TenantProvider.Salesforce, customerKey, ct);
+                if (conn is { AuthMode: ConnectionAuthMode.AdminConsentOAuth })
+                {
+                    token = await _oauth.GetAccessTokenAsync(conn, ct);
+                    instance = (conn.InstanceUrl ?? _options.SalesforceInstanceUrl).TrimEnd('/');
+                }
             }
 
-            using var create = new HttpRequestMessage(HttpMethod.Post, $"{InstanceUrl}/services/data/v59.0/sobjects/Lead")
+            // Fallback: global Connected App refresh token
+            if (string.IsNullOrWhiteSpace(token) && _options.HasSalesforce)
             {
-                Content = new StringContent(JsonSerializer.Serialize(lead), Encoding.UTF8, "application/json")
-            };
-            create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            using var res = await client.SendAsync(create, ct);
-            if (!res.IsSuccessStatusCode)
+                await EnsureTokenAsync(ct);
+                token = _accessToken;
+                instance = InstanceUrl;
+            }
+
+            if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(instance))
             {
-                var body = await res.Content.ReadAsStringAsync(ct);
-                _logger.LogWarning("Salesforce Lead create failed: {Status} {Body}", res.StatusCode, body);
                 return null;
             }
 
-            var created = await JsonSerializer.DeserializeAsync<CreateResponse>(await res.Content.ReadAsStreamAsync(ct), JsonOpts, ct);
-            var leadId = created?.Id ?? session.CrmLeadId ?? "unknown";
+            var last = session.Prospect.FullName?.Split(' ').LastOrDefault() ?? "Prospect";
+            var first = session.Prospect.FullName?.Split(' ').FirstOrDefault();
+            var company = session.Prospect.Company ?? "Unknown";
+            var email = session.Prospect.Email;
+            var description = session.HandoffSummary ?? session.Prospect.SalesforceContextSummary ?? "SalesBasic AI SDR handoff";
+
+            var lead = new Dictionary<string, object?>
+            {
+                ["LastName"] = last,
+                ["FirstName"] = first,
+                ["Company"] = company,
+                ["Email"] = email,
+                ["LeadSource"] = "SalesBasic AI SDR",
+                ["Description"] = description
+            };
+            if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+            {
+                lead["Description"] = description + $"\nAccountId={session.Prospect.SalesforceAccountId}";
+            }
+
+            var leadId = await CreateSObjectAsync(client, instance, token, "Lead", lead, ct);
+            if (string.IsNullOrWhiteSpace(leadId))
+            {
+                return null;
+            }
+
+            session.Prospect.SalesforceAccountId ??= session.Prospect.SalesforceAccountId;
+            string? contactId = session.Prospect.SalesforceContactId;
+            if (string.IsNullOrWhiteSpace(contactId) && !string.IsNullOrWhiteSpace(email))
+            {
+                var contact = new Dictionary<string, object?>
+                {
+                    ["LastName"] = last,
+                    ["FirstName"] = first,
+                    ["Email"] = email,
+                    ["Description"] = "Created by SalesBasic AI SDR for sales follow-up.\n" + description
+                };
+                if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+                {
+                    contact["AccountId"] = session.Prospect.SalesforceAccountId;
+                }
+
+                contactId = await CreateSObjectAsync(client, instance, token, "Contact", contact, ct);
+                if (!string.IsNullOrWhiteSpace(contactId))
+                {
+                    session.Prospect.SalesforceContactId = contactId;
+                }
+            }
+
             return new CrmUpsertResult
             {
                 LeadId = leadId,
-                ContactId = session.Prospect.SalesforceContactId,
+                ContactId = contactId,
                 OpportunityId = session.CrmOpportunityId,
                 Status = "Synced",
-                PortalUrl = $"{InstanceUrl}/lightning/r/Lead/{leadId}/view"
+                Source = "salesforce-api",
+                PortalUrl = $"{instance}/lightning/r/Lead/{leadId}/view"
             };
         }
         catch (Exception ex)
@@ -699,6 +801,103 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
             _logger.LogWarning(ex, "Salesforce live upsert failed");
             return null;
         }
+    }
+
+    private SampleCustomer? FindSampleForKey(string key, string? customerName)
+    {
+        var lower = key.ToLowerInvariant();
+        return _samples.FirstOrDefault(s =>
+                   (!string.IsNullOrWhiteSpace(s.Domain) && s.Domain.Equals(lower, StringComparison.OrdinalIgnoreCase))
+                   || (!string.IsNullOrWhiteSpace(customerName) && s.AccountName.Equals(customerName, StringComparison.OrdinalIgnoreCase))
+                   || s.AccountName.Contains(lower.Split('.')[0], StringComparison.OrdinalIgnoreCase))
+               ?? _samples.FirstOrDefault();
+    }
+
+    private SalesforceFetchResult BuildDemoFetch(string key, string resourceKey, int take, CustomerTenantConnection conn)
+    {
+        var sample = FindSampleForKey(key, conn.CustomerName);
+        var rows = new List<SalesforceRecordRow>();
+        switch (resourceKey)
+        {
+            case "accounts" or "account":
+                rows.Add(new SalesforceRecordRow
+                {
+                    Id = sample?.AccountId ?? $"001DEMO{key.GetHashCode():X}",
+                    Name = sample?.AccountName ?? conn.CustomerName ?? key,
+                    Extra = $"{sample?.AccountType ?? "Customer"} · {sample?.Industry ?? "n/a"}"
+                });
+                break;
+            case "contacts" or "contact":
+                if (sample is not null)
+                {
+                    rows.Add(new SalesforceRecordRow
+                    {
+                        Id = sample.ContactId,
+                        Name = sample.ContactName,
+                        Extra = sample.ContactEmail
+                    });
+                }
+                break;
+            case "opportunities" or "opportunity" or "opps":
+                foreach (var name in (sample?.RecentOpportunityNames ?? []).Take(take))
+                {
+                    rows.Add(new SalesforceRecordRow
+                    {
+                        Id = $"006DEMO{Math.Abs(name.GetHashCode()):X}",
+                        Name = name,
+                        Extra = $"Open · {sample?.OpenPipelineAmount:C0}"
+                    });
+                }
+                break;
+            case "leads" or "lead":
+                rows.Add(new SalesforceRecordRow
+                {
+                    Id = $"00QDEMO{key.GetHashCode():X}",
+                    Name = sample?.ContactName ?? "Demo Lead",
+                    Extra = $"{sample?.AccountName ?? key} · SalesBasic demo"
+                });
+                break;
+            default:
+                rows.Add(new SalesforceRecordRow { Id = "demo", Name = "Demo record", Extra = resourceKey });
+                break;
+        }
+
+        return new SalesforceFetchResult
+        {
+            Ok = true,
+            CustomerKey = key,
+            Resource = resourceKey,
+            Source = "demo",
+            InstanceUrl = conn.InstanceUrl ?? $"https://{key}.my.salesforce.com",
+            TotalSize = rows.Count,
+            Records = rows,
+            Summary = $"Demo Salesforce {resourceKey} for `{key}`: {rows.Count} sample row(s) (AllowDemoIntegrations)."
+        };
+    }
+
+    private async Task<string?> CreateSObjectAsync(
+        HttpClient client,
+        string instance,
+        string token,
+        string sobject,
+        Dictionary<string, object?> fields,
+        CancellationToken ct)
+    {
+        using var create = new HttpRequestMessage(HttpMethod.Post, $"{instance}/services/data/v59.0/sobjects/{sobject}")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(fields), Encoding.UTF8, "application/json")
+        };
+        create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var res = await client.SendAsync(create, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var body = await res.Content.ReadAsStringAsync(ct);
+            _logger.LogWarning("Salesforce {SObject} create failed: {Status} {Body}", sobject, res.StatusCode, body);
+            return null;
+        }
+
+        var created = await JsonSerializer.DeserializeAsync<CreateResponse>(await res.Content.ReadAsStreamAsync(ct), JsonOpts, ct);
+        return created?.Id;
     }
 
     private static SalesforceCustomerContext ToContext(SampleCustomer hit, string source)
@@ -818,13 +1017,15 @@ public sealed class HybridSalesforceConnector(
             return local;
         }
 
-        logger.LogInformation("Salesforce live sync lead={LeadId}", live.LeadId);
+        logger.LogInformation("Salesforce live sync lead={LeadId} contact={ContactId} source={Source}",
+            live.LeadId, live.ContactId, live.Source);
         return new CrmUpsertResult
         {
             LeadId = live.LeadId,
             ContactId = live.ContactId ?? local.ContactId,
             OpportunityId = live.OpportunityId ?? local.OpportunityId,
             Status = "Synced",
+            Source = live.Source,
             PortalUrl = live.PortalUrl
         };
     }

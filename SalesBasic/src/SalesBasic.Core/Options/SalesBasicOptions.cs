@@ -24,6 +24,10 @@ public sealed class SalesBasicOptions
     public decimal OutputTokenCostPer1K { get; set; } = 0.0015m;
     public int HandoffFitScoreThreshold { get; set; } = 60;
     public string TeamsWebhookUrl { get; set; } = string.Empty;
+    /// <summary>From address for Graph Mail.Send (must be a mailbox the app can send as).</summary>
+    public string SalesOutboundFromEmail { get; set; } = string.Empty;
+    /// <summary>Optional sales inbox CC on prospect emails / handoff digests.</summary>
+    public string SalesTeamNotifyEmail { get; set; } = string.Empty;
     public string SalesforcePortalBaseUrl { get; set; } = "https://login.salesforce.com";
     public bool EnableSwagger { get; set; } = true;
     public string AdminApiKey { get; set; } = string.Empty; // protects session list + uploads when set

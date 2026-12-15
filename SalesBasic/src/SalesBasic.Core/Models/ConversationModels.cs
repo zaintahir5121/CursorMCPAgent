@@ -186,6 +186,8 @@ public sealed class CrmUpsertResult
     public string? OpportunityId { get; set; }
     public string Status { get; set; } = "Created";
     public string PortalUrl { get; set; } = string.Empty;
+    /// <summary>salesforce-api | local-file</summary>
+    public string Source { get; set; } = "local-file";
 }
 
 public sealed class HandoffPacket

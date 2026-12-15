@@ -3,59 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SalesBasic — AI advisor for Salesforce &amp; Planview</title>
-  <meta name="description" content="SalesBasic production AI chat — advisory RAG until a customer connects with real admin-consent OAuth. No passwords. No demo tokens." />
+  <title>SalesBasic — AI sales advisor</title>
+  <meta name="description" content="SalesBasic production AI sales agent — chat for Salesforce & Planview. Connect tenant only when needed. Book meetings, email, hand off leads to Salesforce." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body class="chat-home">
-  <div class="app-shell" id="chatShell">
+<body class="chat-home chat-only">
+  <div class="app-shell app-shell-chat-only" id="chatShell">
     <div class="shell-atmosphere" aria-hidden="true">
       <img class="shell-photo" src="/assets/brand-gradient.png" alt="" />
       <div class="shell-orb shell-orb-a"></div>
       <div class="shell-orb shell-orb-b"></div>
     </div>
-
-    <aside class="chat-rail">
-      <div class="rail-brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <strong>SalesBasic</strong>
-          <span>Avantra Partners</span>
-        </div>
-      </div>
-
-      <p class="rail-tagline">Advise with knowledge. Act with the live tenant.</p>
-
-      <button type="button" class="btn-primary" id="btnConnectSf">Connect Salesforce</button>
-      <button type="button" class="btn-ghost" id="btnConnectPv">Connect Planview</button>
-      <a class="btn-ghost" href="/connect-guide.html" target="_blank" rel="noopener">Setup guide</a>
-
-      <div class="rail-status" id="integrationStatus">Checking integrations…</div>
-
-      <div class="rail-connections">
-        <h3>Connected tenants</h3>
-        <ul id="tenantList"><li>None yet</li></ul>
-        <button type="button" class="linkish" id="tenantRefreshListBtn">Refresh</button>
-      </div>
-
-      <div class="rail-probe" id="sfProbePanel" hidden>
-        <h3>Salesforce live check</h3>
-        <select id="sfProbeCustomer" aria-label="Salesforce customer"></select>
-        <button type="button" class="btn-primary" id="btnSfHealth">Run SF health check</button>
-        <button type="button" class="btn-ghost" id="btnSfAccounts">Fetch Accounts</button>
-        <button type="button" class="btn-ghost" id="btnSfContacts">Fetch Contacts</button>
-        <button type="button" class="btn-ghost" id="btnSfOpps">Fetch Opportunities</button>
-        <button type="button" class="btn-ghost" id="btnSfLeads">Fetch Leads</button>
-        <button type="button" class="btn-ghost" id="btnSfSnapshot">Full snapshot</button>
-        <p class="rail-probe-hint">Calls the real Salesforce REST API with your admin-consent token.</p>
-      </div>
-
-      <p class="rail-foot">Advisory RAG · live APIs after consent · demo tokens off</p>
-    </aside>
 
     <section class="chat-main" aria-label="SalesBasic chat">
       <header class="chat-header">
@@ -67,13 +29,14 @@
           </div>
         </div>
         <div class="chat-header-actions">
+          <a class="icon-btn" href="/connect-guide.html" target="_blank" rel="noopener" title="Setup guide" aria-label="Setup guide">?</a>
           <button type="button" class="icon-btn" id="newChat" title="New chat" aria-label="New chat">↻</button>
         </div>
       </header>
 
       <div class="chat-brand-bar">
         <p class="brand-lockup">SalesBasic</p>
-        <p class="chat-brand-sub">Production AI advisor · advisory RAG until a tenant connects</p>
+        <p class="chat-brand-sub">AI sales agent · MCP + RAG · book · email · Salesforce handoff</p>
       </div>
       <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
 
@@ -81,22 +44,21 @@
       <div class="typing" id="typing" hidden><span></span><span></span><span></span></div>
 
       <form class="composer" id="chatForm">
-        <input id="chatInput" type="text" autocomplete="off" placeholder="Ask about Agentforce, licenses, health… or connect a tenant" required />
+        <input id="chatInput" type="text" autocomplete="off" placeholder="Ask a product question, book a meeting, email a summary, or talk to sales…" required />
         <button type="submit" aria-label="Send">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
-      <p class="widget-footnote">No passwords · OAuth apps configured in appsettings.json · MCP + company LLM</p>
+      <p class="widget-footnote">Connect Salesforce / Planview only appears in chat when you need a customer tenant · credentials in appsettings.json</p>
     </section>
   </div>
 
   <dialog class="connect-dialog" id="connectDialog">
     <form method="dialog" id="connectForm" class="connect-panel">
-      <h2 id="connectDialogTitle">Connect tenant</h2>
+      <h2 id="connectDialogTitle">Connect your tenant</h2>
       <p class="lede-sm">
-        Any Salesforce or Planview customer: admin signs in with <strong>email/password (or SSO) on Salesforce or Planview</strong>, then Allow.
-        That connects the tenant to SalesBasic MCP. Chat questions go to MCP → your company LLM → reply (or MCP result if LLM is unavailable).
-        Configure Connected App credentials in <code>appsettings.json</code> (SalesBasic section), then restart the API.
+        Sign in with admin email/password (or SSO) on <strong>Salesforce or Planview</strong>, then Allow.
+        SalesBasic never stores that password — only the OAuth token for MCP. OAuth apps are configured in <code>appsettings.json</code>.
       </p>
       <label class="upload-field"><span>Provider</span>
         <select id="tenantProvider">
@@ -110,7 +72,7 @@
       <label class="upload-field"><span>Display name</span>
         <input type="text" id="tenantCustomerName" placeholder="Acme Corp" />
       </label>
-      <label class="upload-field"><span>Admin email (login hint only — password is entered on Salesforce/Planview)</span>
+      <label class="upload-field"><span>Admin email (login hint — password on vendor page)</span>
         <input type="email" id="tenantLoginHint" placeholder="admin@customer.com" />
       </label>
       <p class="upload-status" id="tenantStatus" aria-live="polite"></p>

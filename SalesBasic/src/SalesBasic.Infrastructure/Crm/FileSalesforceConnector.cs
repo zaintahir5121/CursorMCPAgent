@@ -62,6 +62,7 @@ public sealed class FileSalesforceConnector : ICrmConnector
             ContactId = contactId,
             OpportunityId = opportunityId,
             Status = "Created",
+            Source = "local-file",
             PortalUrl = $"{_options.SalesforcePortalBaseUrl.TrimEnd('/')}/lightning/r/Lead/{leadId}/view"
         };
     }
