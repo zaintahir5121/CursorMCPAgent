@@ -36,7 +36,7 @@ dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 
-Open `http://localhost:5088` — production landing + chat overlay. Use **Settings** for Connected App / Planview OAuth (demo tokens off by default). Connect Salesforce/Planview from chat after credentials are saved. Full OAuth walkthrough (including **Gmail Salesforce trial**): [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md).
+Open `http://localhost:5088` — the home page **is** the chatbot (attractive full-page shell). Use **Settings** for Connected App / Planview OAuth (demo tokens off by default). Connect Salesforce/Planview from the sidebar or in-chat. Full OAuth walkthrough (including **Gmail Salesforce trial**): [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md).
 
 ### Useful endpoints
 

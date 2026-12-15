@@ -1,5 +1,4 @@
 (() => {
-  const overlay = document.getElementById("chatOverlay");
   const form = document.getElementById("chatForm");
   const input = document.getElementById("chatInput");
   const messages = document.getElementById("messages");
@@ -7,7 +6,6 @@
   const typing = document.getElementById("typing");
   const statusPill = document.getElementById("sdrStatus");
   const integrationStatus = document.getElementById("integrationStatus");
-  const stripStatus = document.getElementById("stripStatus");
   const tenantList = document.getElementById("tenantList");
   const connectDialog = document.getElementById("connectDialog");
   const connectForm = document.getElementById("connectForm");
@@ -20,47 +18,19 @@
   let started = false;
   const params = new URLSearchParams(window.location.search);
 
-  function openChat() {
-    if (!overlay) return;
-    overlay.hidden = false;
-    document.body.style.overflow = "hidden";
-    input?.focus();
-    if (!started) boot();
-  }
-
-  function closeChat() {
-    if (!overlay) return;
-    overlay.hidden = true;
-    document.body.style.overflow = "";
-  }
-
-  ["btnOpenChatHero", "btnOpenChatNav", "btnOpenChatStrip"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("click", openChat);
-  });
-  document.getElementById("closeChat")?.addEventListener("click", closeChat);
-  document.getElementById("closeChatRail")?.addEventListener("click", closeChat);
-
-  document.getElementById("btnConnectSfHero")?.addEventListener("click", () => {
-    openChat();
-    openConnectDialog("Salesforce");
-  });
   document.getElementById("btnConnectSf")?.addEventListener("click", () => openConnectDialog("Salesforce"));
   document.getElementById("btnConnectPv")?.addEventListener("click", () => openConnectDialog("Planview"));
   document.getElementById("tenantRefreshListBtn")?.addEventListener("click", refreshTenantList);
 
-  ["btnOpenSettings", "btnOpenSettingsStrip", "btnOpenSettingsRail"].forEach((id) => {
+  ["btnOpenSettings", "btnOpenSettingsHeader"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", openSettings);
   });
 
-  if (params.get("chat") === "1" || location.hash === "#chat") {
-    openChat();
-  }
   if (location.hash === "#settings") {
     openSettings();
   }
   window.addEventListener("hashchange", () => {
     if (location.hash === "#settings") openSettings();
-    if (location.hash === "#chat") openChat();
   });
 
   form?.addEventListener("submit", async (e) => {
@@ -175,7 +145,6 @@
       }
       tenantStatus.textContent = "Consent window opened — finish Allow in Salesforce/Planview.";
       setTimeout(() => connectDialog?.close(), 800);
-      openChat();
       appendMessage("assistant", data.message || `Started **${provider}** admin consent for \`${customerKey}\`.`, "tenant");
     } catch (err) {
       console.error(err);
@@ -193,7 +162,7 @@
         customerKey,
         customerName: customerName || customerKey,
         loginHint,
-        returnUrl: "/?chat=1"
+        returnUrl: "/"
       })
     });
     const data = await res.json();
@@ -229,7 +198,6 @@
   }
 
   async function sendMessage(text, extras = {}) {
-    openChat();
     if (!started) await boot();
 
     if (text.toLowerCase() === "open settings") {
@@ -256,7 +224,7 @@
         channel: "web",
         campaignSource: extras.campaignSource || params.get("campaign") || undefined,
         companyDomainHint: extras.companyDomainHint || params.get("domain") || undefined,
-        formSubmitted: !!extras.formSubmitted,
+        formSubmitted: !!extras.formSubmitted || params.get("form") === "1",
         isTrialUser: params.get("trial") === "1",
         isExistingCustomer: params.get("customer") === "1"
       };
@@ -400,16 +368,8 @@
       const data = await res.json();
       const line = `SF app ${data.salesforceConfigured ? "configured" : "not configured"} · Planview ${data.planviewConfigured ? "configured" : "not configured"} · demo tokens off · base ${data.publicBaseUrl}`;
       if (integrationStatus) integrationStatus.textContent = line;
-      if (stripStatus) {
-        if (data.salesforceConfigured || data.planviewConfigured) {
-          stripStatus.textContent = "Integrations ready — connect customer tenants from chat. Demo tokens off.";
-        } else {
-          stripStatus.textContent = "Not configured — add Salesforce / Planview OAuth in Settings. Demo tokens off.";
-        }
-      }
     } catch {
       if (integrationStatus) integrationStatus.textContent = "Status unavailable.";
-      if (stripStatus) stripStatus.textContent = "Could not load integration status.";
     }
   }
 
@@ -434,7 +394,6 @@
   window.addEventListener("message", (ev) => {
     if (ev.data?.type === "salesbasic-connected") {
       refreshTenantList();
-      openChat();
       appendMessage(
         "assistant",
         `**${ev.data.provider || "Tenant"}** connected for \`${ev.data.customerKey || "org"}\` with real admin consent. Ask about accounts, licenses, health, or products — live tenant data is used when available; otherwise advisory RAG.`,
@@ -446,4 +405,5 @@
 
   refreshIntegrationStatus();
   refreshTenantList();
+  boot();
 })();
