@@ -57,6 +57,9 @@ public sealed class ProspectProfile
     public string? CampaignSource { get; set; }
     public bool IsTrialUser { get; set; }
     public bool IsExistingCustomer { get; set; }
+    public string? SalesforceAccountId { get; set; }
+    public string? SalesforceContactId { get; set; }
+    public string? SalesforceContextSummary { get; set; }
 }
 
 public sealed class RecommendationResult

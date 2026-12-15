@@ -7,6 +7,26 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Flat App Secrets / env vars → SalesBasic:* (Cursor Apps > App Secrets)
+MapSecret(builder.Configuration, "AZURE_OPENAI_ENDPOINT", "SalesBasic:AzureOpenAiEndpoint");
+MapSecret(builder.Configuration, "AZURE_OPENAI_API_KEY", "SalesBasic:AzureOpenAiApiKey");
+MapSecret(builder.Configuration, "AZURE_OPENAI_CHAT_DEPLOYMENT", "SalesBasic:ChatDeployment");
+MapSecret(builder.Configuration, "AZURE_OPENAI_EMBEDDING_DEPLOYMENT", "SalesBasic:EmbeddingDeployment");
+MapSecret(builder.Configuration, "AZURE_SEARCH_ENDPOINT", "SalesBasic:AzureSearchEndpoint");
+MapSecret(builder.Configuration, "AZURE_SEARCH_API_KEY", "SalesBasic:AzureSearchApiKey");
+MapSecret(builder.Configuration, "AZURE_SEARCH_INDEX_NAME", "SalesBasic:AzureSearchIndexName");
+MapSecret(builder.Configuration, "SALESFORCE_CLIENT_ID", "SalesBasic:SalesforceClientId");
+MapSecret(builder.Configuration, "SALESFORCE_CLIENT_SECRET", "SalesBasic:SalesforceClientSecret");
+MapSecret(builder.Configuration, "SALESFORCE_REFRESH_TOKEN", "SalesBasic:SalesforceRefreshToken");
+MapSecret(builder.Configuration, "SALESFORCE_LOGIN_URL", "SalesBasic:SalesforceLoginUrl");
+MapSecret(builder.Configuration, "SALESFORCE_INSTANCE_URL", "SalesBasic:SalesforceInstanceUrl");
+MapSecret(builder.Configuration, "GRAPH_TENANT_ID", "SalesBasic:GraphTenantId");
+MapSecret(builder.Configuration, "GRAPH_CLIENT_ID", "SalesBasic:GraphClientId");
+MapSecret(builder.Configuration, "GRAPH_CLIENT_SECRET", "SalesBasic:GraphClientSecret");
+MapSecret(builder.Configuration, "GRAPH_MAILBOX_USER", "SalesBasic:GraphMailboxUser");
+MapSecret(builder.Configuration, "TEAMS_WEBHOOK_URL", "SalesBasic:TeamsWebhookUrl");
+MapSecret(builder.Configuration, "ADMIN_API_KEY", "SalesBasic:AdminApiKey");
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -19,7 +39,7 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "SalesBasic API",
         Version = "v1",
-        Description = "Inbound Salesforce + Planview sales advisor (REST + MCP)."
+        Description = "Inbound Salesforce + Planview sales advisor with Azure AI Search RAG, Graph calendar, and Salesforce sync (REST + MCP)."
     });
 });
 
@@ -43,6 +63,8 @@ var options = app.Configuration.GetSection(SalesBasicOptions.SectionName).Get<Sa
 Directory.CreateDirectory(Path.GetFullPath(options.SessionStorePath));
 Directory.CreateDirectory(Path.GetFullPath(options.CrmStorePath));
 Directory.CreateDirectory(Path.GetFullPath(options.AnalyticsPath));
+Directory.CreateDirectory(Path.GetFullPath(options.UploadsPath));
+Directory.CreateDirectory(Path.GetFullPath(options.LocalVectorPath));
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:EnableSwagger", true))
 {
@@ -61,17 +83,35 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "healthy",
     product = options.ProductName,
+    integrations = new
+    {
+        azureOpenAi = options.HasAzureOpenAi,
+        azureSearch = options.HasAzureSearch,
+        salesforce = options.HasSalesforce,
+        graphCalendar = options.HasGraphCalendar,
+        chatDeployment = options.EffectiveChatDeployment,
+        embeddingDeployment = options.EmbeddingDeployment
+    },
     layers = new[]
     {
         "channels-edge-identity",
-        "orchestration-ai",
+        "orchestration-ai-rag",
         "mcp-server",
-        "knowledge-handoff"
+        "knowledge-handoff-crm-calendar"
     }
 }));
 
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+static void MapSecret(ConfigurationManager configuration, string envName, string configKey)
+{
+    var value = Environment.GetEnvironmentVariable(envName);
+    if (!string.IsNullOrWhiteSpace(value))
+    {
+        configuration[configKey] = value;
+    }
+}
 
 public partial class Program;

@@ -15,6 +15,22 @@ public interface IKnowledgeSearch
     Task<IReadOnlyList<KnowledgeHit>> SearchAsync(string query, string? vendor = null, int top = 5, CancellationToken ct = default);
 }
 
+public interface IRagAnswerer
+{
+    Task<RagAnswer> AnswerAsync(string question, string? vendor = null, CancellationToken ct = default);
+}
+
+public interface IDocumentIngester
+{
+    Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default);
+    Task<IReadOnlyList<DocumentIngestResult>> ListAsync(CancellationToken ct = default);
+}
+
+public interface ISalesforceCustomerLookup
+{
+    Task<SalesforceCustomerContext> LookupAsync(string? email, string? company, string? domainHint = null, CancellationToken ct = default);
+}
+
 public interface ICatalogueService
 {
     Task<IReadOnlyList<CatalogueSku>> GetAllAsync(CancellationToken ct = default);
@@ -71,9 +87,9 @@ public interface ITargetAccountDirectory
 
 public interface IMeetingScheduler
 {
-    IReadOnlyList<MeetingSlot> OfferSlots(ProspectProfile prospect, int count = 3);
-    BookedMeeting? Book(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered);
-    IReadOnlyList<MeetingSlot> RecoverAbandoned(ProspectProfile prospect);
+    Task<IReadOnlyList<MeetingSlot>> OfferSlotsAsync(ProspectProfile prospect, int count = 3, CancellationToken ct = default);
+    Task<BookedMeeting?> BookAsync(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered, CancellationToken ct = default);
+    Task<IReadOnlyList<MeetingSlot>> RecoverAbandonedAsync(ProspectProfile prospect, CancellationToken ct = default);
 }
 
 public interface IAgent

@@ -10,6 +10,8 @@ namespace SalesBasic.Api.Mcp;
 public sealed class SalesBasicMcpTools(
     ICoordinator coordinator,
     IKnowledgeSearch knowledge,
+    IRagAnswerer rag,
+    ISalesforceCustomerLookup salesforceLookup,
     ICatalogueService catalogue,
     ISessionStore sessions)
 {
@@ -34,11 +36,25 @@ public sealed class SalesBasicMcpTools(
         return JsonSerializer.Serialize(response, JsonOptions);
     }
 
-    [McpServerTool(Name = "knowledge_search"), Description("Search the public Salesforce/Planview knowledge indexes.")]
+    [McpServerTool(Name = "knowledge_search"), Description("Search the hybrid RAG index (file knowledge + uploaded handbooks + Azure AI Search when configured).")]
     public async Task<string> KnowledgeSearch(string query, string? vendor = null, int top = 5, CancellationToken ct = default)
     {
         var hits = await knowledge.SearchAsync(query, vendor, top, ct);
         return JsonSerializer.Serialize(hits, JsonOptions);
+    }
+
+    [McpServerTool(Name = "knowledge_rag_answer"), Description("Answer a question with hybrid RAG (embeddings + GPT-4.2 when Azure OpenAI is configured).")]
+    public async Task<string> KnowledgeRagAnswer(string question, string? vendor = null, CancellationToken ct = default)
+    {
+        var answer = await rag.AnswerAsync(question, vendor, ct);
+        return JsonSerializer.Serialize(answer, JsonOptions);
+    }
+
+    [McpServerTool(Name = "salesforce_lookup_customer"), Description("Look up an existing Salesforce account/contact/opportunities by email, company, or domain.")]
+    public async Task<string> SalesforceLookupCustomer(string? email = null, string? company = null, string? domain = null, CancellationToken ct = default)
+    {
+        var ctx = await salesforceLookup.LookupAsync(email, company, domain, ct);
+        return JsonSerializer.Serialize(ctx, JsonOptions);
     }
 
     [McpServerTool(Name = "advisory_recommend"), Description("Recommend catalogue packages for a prospect profile JSON payload.")]

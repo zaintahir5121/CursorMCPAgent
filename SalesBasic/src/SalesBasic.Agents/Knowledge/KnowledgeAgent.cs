@@ -1,23 +1,23 @@
-using System.Text;
 using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 
 namespace SalesBasic.Agents.Knowledge;
 
-public sealed class KnowledgeAgent(IKnowledgeSearch search, ILogger<KnowledgeAgent> logger) : IAgent
+public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> logger) : IAgent
 {
     public string Name => "knowledge";
 
     public bool CanHandle(ConversationSession session, string userMessage)
     {
         var lower = userMessage.ToLowerInvariant();
-        if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me"))
+        if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me")
+            || lower.Contains("book a meeting") || lower.Contains("my name is") || lower.Contains("@"))
         {
             return false;
         }
 
-        return session.Stage is ConversationStage.Knowledge or ConversationStage.Discovery or ConversationStage.Greeting
+        return session.Stage is ConversationStage.Knowledge
                || lower.Contains('?')
                || lower.Contains("what is")
                || lower.Contains("how does")
@@ -25,6 +25,8 @@ public sealed class KnowledgeAgent(IKnowledgeSearch search, ILogger<KnowledgeAge
                || lower.Contains("license")
                || lower.Contains("agentforce")
                || lower.Contains("adaptivework")
+               || lower.Contains("handbook")
+               || lower.Contains("manual")
                || lower.Contains("ask about");
     }
 
@@ -38,32 +40,9 @@ public sealed class KnowledgeAgent(IKnowledgeSearch search, ILogger<KnowledgeAge
             _ => DetectVendor(userMessage)
         };
 
-        var hits = await search.SearchAsync(userMessage, vendor, top: 3, ct);
-        logger.LogInformation("Knowledge search for {SessionId} returned {Count} hits", session.SessionId, hits.Count);
-
-        if (hits.Count == 0)
-        {
-            return new AgentResult
-            {
-                Agent = Name,
-                NextStage = ConversationStage.Knowledge,
-                Reply = "I don't have a public-source answer for that yet. I can recommend a partner package or connect you with our sales team for a deeper walkthrough.",
-                QuickReplies = ["Recommend a package", "Talk to sales", "Ask about Salesforce", "Ask about Planview"]
-            };
-        }
-
-        var sb = new StringBuilder();
-        sb.AppendLine("Here's what I found from our approved public knowledge base:");
-        sb.AppendLine();
-        foreach (var hit in hits)
-        {
-            sb.AppendLine($"**{hit.Title}** ({hit.Vendor})");
-            sb.AppendLine(hit.Snippet);
-            sb.AppendLine($"_Source: {hit.Source}_");
-            sb.AppendLine();
-        }
-
-        sb.Append("Want me to turn this into a tailored package recommendation for your team?");
+        var answer = await rag.AnswerAsync(userMessage, vendor, ct);
+        logger.LogInformation("RAG mode={Mode} llm={Llm} citations={Count} session={SessionId}",
+            answer.Mode, answer.UsedLlm, answer.Citations.Count, session.SessionId);
 
         if (session.Prospect.Interest == VendorFocus.Unknown && vendor is not null)
         {
@@ -75,12 +54,20 @@ public sealed class KnowledgeAgent(IKnowledgeSearch search, ILogger<KnowledgeAge
             };
         }
 
+        var reply = answer.Answer;
+        if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceContextSummary))
+        {
+            reply += $"\n\n_Using your Salesforce account context: {session.Prospect.SalesforceContextSummary}_";
+        }
+
+        reply += "\n\nWant me to turn this into a tailored package recommendation for your team?";
+
         return new AgentResult
         {
             Agent = Name,
             NextStage = ConversationStage.Knowledge,
-            Reply = sb.ToString().Trim(),
-            QuickReplies = ["Recommend a package", "Ask another question", "Talk to sales"]
+            Reply = reply.Trim(),
+            QuickReplies = ["Recommend a package", "Ask another question", "Talk to sales", "Book a meeting"]
         };
     }
 

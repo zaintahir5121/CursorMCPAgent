@@ -228,7 +228,7 @@ public sealed class FileTargetAccountDirectory : ITargetAccountDirectory
 
 public sealed class InMemoryMeetingScheduler : IMeetingScheduler
 {
-    public IReadOnlyList<MeetingSlot> OfferSlots(ProspectProfile prospect, int count = 3)
+    public Task<IReadOnlyList<MeetingSlot>> OfferSlotsAsync(ProspectProfile prospect, int count = 3, CancellationToken ct = default)
     {
         var owner = prospect.TargetAccountOwner ?? (prospect.IsVipTargetAccount ? "Named AE" : "Inbound SDR");
         var start = DateTimeOffset.UtcNow.Date.AddDays(1).AddHours(15); // ~10:00 ET-ish demo slots
@@ -246,10 +246,10 @@ public sealed class InMemoryMeetingScheduler : IMeetingScheduler
             });
         }
 
-        return slots;
+        return Task.FromResult<IReadOnlyList<MeetingSlot>>(slots);
     }
 
-    public BookedMeeting? Book(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered)
+    public Task<BookedMeeting?> BookAsync(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered, CancellationToken ct = default)
     {
         var slot = offered.FirstOrDefault(s => s.Id.Equals(slotId, StringComparison.OrdinalIgnoreCase))
                    ?? offered.FirstOrDefault(s => slotId.Contains(s.Id, StringComparison.OrdinalIgnoreCase));
@@ -266,10 +266,10 @@ public sealed class InMemoryMeetingScheduler : IMeetingScheduler
 
         if (slot is null)
         {
-            return null;
+            return Task.FromResult<BookedMeeting?>(null);
         }
 
-        return new BookedMeeting
+        return Task.FromResult<BookedMeeting?>(new BookedMeeting
         {
             SlotId = slot.Id,
             StartUtc = slot.StartUtc,
@@ -277,15 +277,18 @@ public sealed class InMemoryMeetingScheduler : IMeetingScheduler
             Owner = slot.Owner,
             CalendarUrl = $"https://calendar.example.com/book/{slot.Id}?company={Uri.EscapeDataString(prospect.Company ?? "prospect")}",
             Status = "Booked"
-        };
+        });
     }
 
-    public IReadOnlyList<MeetingSlot> RecoverAbandoned(ProspectProfile prospect) =>
-        OfferSlots(prospect, 2)
+    public async Task<IReadOnlyList<MeetingSlot>> RecoverAbandonedAsync(ProspectProfile prospect, CancellationToken ct = default)
+    {
+        var slots = await OfferSlotsAsync(prospect, 2, ct);
+        return slots
             .Select(s =>
             {
                 s.Label = $"(Recovered) {s.Label}";
                 return s;
             })
             .ToList();
+    }
 }

@@ -76,10 +76,41 @@
         <h2>Architecture in this build</h2>
         <ol class="arch-list">
           <li><strong>Channels</strong> — Web chat widget, REST, MCP <code>/mcp</code> for Copilot Studio / Nexa</li>
-          <li><strong>Orchestration</strong> — .NET 10 coordinator → Discovery · Knowledge · Recommendation · Licensing</li>
+          <li><strong>RAG</strong> — Azure AI Search + embeddings (<code>text-embedding-3-large</code>) + GPT-4.2 answers, with local hybrid fallback</li>
+          <li><strong>Calendar</strong> — Microsoft Graph mailbox booking (Entra app) with local slot fallback</li>
+          <li><strong>CRM</strong> — Salesforce account/contact/opportunity lookup + lead sync (OAuth refresh)</li>
           <li><strong>MCP tools</strong> — <code>discovery_*</code>, <code>knowledge_*</code>, <code>advisory_*</code>, <code>ask_advisor</code></li>
-          <li><strong>Knowledge &amp; hand-off</strong> — vendor indexes + catalogue → CRM · Teams · Power BI JSONL</li>
         </ol>
+      </section>
+
+      <section id="knowledge" class="section">
+        <h2>Upload handbook / PDF manuals into the RAG index</h2>
+        <p class="lede" style="max-width:40rem">Drop partner handbooks, PDF manuals, or DOCX playbooks. Chunks are embedded and indexed locally (and into Azure AI Search when secrets are bound).</p>
+        <form class="upload-panel" id="uploadForm">
+          <label class="upload-field">
+            <span>File (PDF, DOCX, TXT, MD)</span>
+            <input type="file" id="uploadFile" accept=".pdf,.docx,.txt,.md,.markdown,.csv" required />
+          </label>
+          <label class="upload-field">
+            <span>Vendor tag</span>
+            <select id="uploadVendor">
+              <option value="handbook">Handbook / general</option>
+              <option value="salesforce">Salesforce</option>
+              <option value="planview">Planview</option>
+            </select>
+          </label>
+          <label class="upload-field">
+            <span>Title (optional)</span>
+            <input type="text" id="uploadTitle" placeholder="Q1 partner handbook" />
+          </label>
+          <label class="upload-field">
+            <span>Admin key (if configured)</span>
+            <input type="password" id="uploadAdminKey" placeholder="X-Admin-Key" autocomplete="off" />
+          </label>
+          <button type="submit" class="btn-primary">Index into RAG</button>
+          <p class="upload-status" id="uploadStatus" aria-live="polite"></p>
+        </form>
+        <p class="integration-status" id="integrationStatus">Checking integrations…</p>
       </section>
     </main>
 
@@ -119,7 +150,7 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </form>
-    <p class="widget-footnote">AI SDR · ICP qualify · book meetings · Salesforce sync · public sources only</p>
+    <p class="widget-footnote">AI SDR · RAG handbooks · Graph calendar · Salesforce account sync</p>
   </section>
 
   <script src="/js/salesbasic.js"></script>

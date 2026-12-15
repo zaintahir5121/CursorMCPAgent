@@ -55,9 +55,24 @@ public sealed class TeamsSalesNotifier(
             return;
         }
 
-        var client = httpClientFactory.CreateClient(nameof(TeamsSalesNotifier));
-        var response = await client.PostAsJsonAsync(webhook, payload, ct);
-        logger.LogInformation("Teams notify status={Status} session={SessionId}", response.StatusCode, packet.SessionId);
+        try
+        {
+            var client = httpClientFactory.CreateClient(nameof(TeamsSalesNotifier));
+            var response = await client.PostAsJsonAsync(webhook, payload, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(ct);
+                logger.LogWarning("Teams notify failed status={Status} session={SessionId} body={Body}",
+                    response.StatusCode, packet.SessionId, body);
+                return;
+            }
+
+            logger.LogInformation("Teams notify status={Status} session={SessionId}", response.StatusCode, packet.SessionId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Teams notify threw for session={SessionId}; archived payload retained", packet.SessionId);
+        }
     }
 }
 

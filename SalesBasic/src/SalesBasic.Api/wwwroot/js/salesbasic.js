@@ -191,4 +191,51 @@
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
   }
+
+  const uploadForm = document.getElementById("uploadForm");
+  const uploadStatus = document.getElementById("uploadStatus");
+  const integrationStatus = document.getElementById("integrationStatus");
+
+  async function refreshIntegrationStatus() {
+    if (!integrationStatus) return;
+    try {
+      const res = await fetch("/api/documents/status");
+      const data = await res.json();
+      integrationStatus.textContent =
+        `Integrations — OpenAI: ${data.azureOpenAi ? "on" : "local fallback"} · Search: ${data.azureSearch ? "on" : "local vectors"} · Salesforce: ${data.salesforce ? "on" : "sample CRM"} · Graph calendar: ${data.graphCalendar ? "on" : "local slots"} · model ${data.chatDeployment} / ${data.embeddingDeployment}`;
+    } catch {
+      integrationStatus.textContent = "Integration status unavailable.";
+    }
+  }
+
+  uploadForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("uploadFile");
+    const file = fileInput?.files?.[0];
+    if (!file) return;
+    const body = new FormData();
+    body.append("file", file);
+    body.append("vendor", document.getElementById("uploadVendor")?.value || "handbook");
+    const title = document.getElementById("uploadTitle")?.value?.trim();
+    if (title) body.append("title", title);
+    const headers = {};
+    const adminKey = document.getElementById("uploadAdminKey")?.value?.trim();
+    if (adminKey) headers["X-Admin-Key"] = adminKey;
+    uploadStatus.textContent = "Indexing…";
+    try {
+      const res = await fetch("/api/documents/upload", { method: "POST", body, headers });
+      const data = await res.json();
+      if (!res.ok) {
+        uploadStatus.textContent = data.message || "Upload failed.";
+        return;
+      }
+      uploadStatus.textContent = data.message || `Indexed ${data.chunkCount} chunks (${data.indexMode}).`;
+      fileInput.value = "";
+    } catch (err) {
+      console.error(err);
+      uploadStatus.textContent = "Upload failed — check the API is running.";
+    }
+  });
+
+  refreshIntegrationStatus();
 })();

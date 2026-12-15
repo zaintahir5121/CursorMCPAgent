@@ -23,15 +23,15 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
                    || lower.Contains(s.Label.Split('·')[0].Trim().ToLowerInvariant())));
     }
 
-    public Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
+    public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
     {
         var lower = userMessage.ToLowerInvariant();
 
         if (lower.Contains("recover"))
         {
-            var recovered = scheduler.RecoverAbandoned(session.Prospect);
+            var recovered = await scheduler.RecoverAbandonedAsync(session.Prospect, ct);
             session.OfferedSlots = recovered;
-            return Task.FromResult(new AgentResult
+            return new AgentResult
             {
                 Agent = Name,
                 ActiveGoal = SdrGoal.BookMeeting,
@@ -39,18 +39,18 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
                 MeetingSlots = recovered,
                 Reply = "Looks like the earlier booking didn't finish — here are fresh times. Pick one and I'll lock it and notify sales.",
                 QuickReplies = recovered.Select(s => s.Label).ToList()
-            });
+            };
         }
 
         // Try book against offered slots
         if (session.OfferedSlots.Count > 0)
         {
-            var booked = scheduler.Book(userMessage, session.Prospect, session.OfferedSlots);
+            var booked = await scheduler.BookAsync(userMessage, session.Prospect, session.OfferedSlots, ct);
             if (booked is not null)
             {
                 session.Meeting = booked;
                 session.ActiveGoal = SdrGoal.ClosedWonPath;
-                return Task.FromResult(new AgentResult
+                return new AgentResult
                 {
                     Agent = Name,
                     ActiveGoal = SdrGoal.ClosedWonPath,
@@ -60,42 +60,43 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
                     TriggerHandoff = true,
                     Reply = $"Booked **{booked.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}** with **{booked.Owner}**.\n\n" +
                             $"Calendar link: `{booked.CalendarUrl}`\n" +
+                            $"Status: {booked.Status}\n" +
                             "I'll create/update the Salesforce lead and send a Slack-style briefing to the owner.",
                     QuickReplies = ["Ask another question", "Start over"]
-                });
+                };
             }
         }
 
         if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
         {
-            return Task.FromResult(new AgentResult
+            return new AgentResult
             {
                 Agent = Name,
                 ActiveGoal = SdrGoal.Qualify,
                 NextStage = ConversationStage.Qualify,
                 Reply = "I can book a meeting in a few seconds — please share your **work email** and **company name** first.",
                 QuickReplies = []
-            });
+            };
         }
 
         if (session.Prospect.Qualification is QualificationStatus.Disqualified)
         {
-            return Task.FromResult(new AgentResult
+            return new AgentResult
             {
                 Agent = Name,
                 ActiveGoal = SdrGoal.Deflect,
                 NextStage = ConversationStage.Deflected,
                 Reply = "I can't put non-ICP visitors on the sales calendar, but I can still answer product questions from our public knowledge base.",
                 QuickReplies = ["Ask about Salesforce", "Ask about Planview", "Browse knowledge"]
-            });
+            };
         }
 
-        var slots = scheduler.OfferSlots(session.Prospect);
+        var slots = await scheduler.OfferSlotsAsync(session.Prospect, 3, ct);
         session.OfferedSlots = slots;
         session.ActiveGoal = SdrGoal.BookMeeting;
 
         var sb = new StringBuilder();
-        sb.AppendLine("Here are the next open times with our sales team:");
+        sb.AppendLine("Here are the next open times with our sales team (Microsoft Graph calendar when configured):");
         sb.AppendLine();
         foreach (var slot in slots)
         {
@@ -105,7 +106,7 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
         sb.AppendLine();
         sb.Append("Pick a slot to book instantly (Piper-style inbound conversion).");
 
-        return Task.FromResult(new AgentResult
+        return new AgentResult
         {
             Agent = Name,
             ActiveGoal = SdrGoal.BookMeeting,
@@ -113,6 +114,6 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
             MeetingSlots = slots,
             Reply = sb.ToString().Trim(),
             QuickReplies = slots.Select(s => s.Label).Append("Talk to sales instead").ToList()
-        });
+        };
     }
 }

@@ -21,6 +21,7 @@ public sealed class SalesCoordinator(
     IIcpQualifier icp,
     IAccountGuideService guides,
     ITargetAccountDirectory targets,
+    ISalesforceCustomerLookup salesforceLookup,
     IOptions<SalesBasicOptions> options,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
@@ -82,6 +83,7 @@ public sealed class SalesCoordinator(
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
+        await EnrichFromSalesforceAsync(session, ct);
 
         // Instant form follow-up play
         if (request.FormSubmitted || LooksLikeFormFollowUp(request.Message))
@@ -325,7 +327,14 @@ public sealed class SalesCoordinator(
             return agents.First(a => a.Name == "recommendation");
         }
 
-        if (lower.Contains("licensing") || lower.Contains("compare options") || lower.Contains("edition"))
+        // Knowledge / RAG before licensing so handbook & "what does X say" questions retrieve indexed content
+        if (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual"))
+        {
+            return agents.First(a => a.Name == "knowledge");
+        }
+
+        if (lower.Contains("compare editions") || lower.Contains("compare options") ||
+            lower.Equals("licensing") || lower.StartsWith("licensing "))
         {
             return agents.First(a => a.Name == "licensing");
         }
@@ -341,6 +350,14 @@ public sealed class SalesCoordinator(
             .ThenBy(a => Priority(a.Name))
             .First();
     }
+
+    private static bool LooksLikeKnowledgeQuestion(string lower) =>
+        lower.Contains('?')
+        || lower.StartsWith("what ")
+        || lower.StartsWith("how ")
+        || lower.Contains("what does")
+        || lower.Contains("tell me about")
+        || lower.Contains("ask about");
 
     private void ApplyRequestContext(ConversationSession session, ChatRequest request)
     {
@@ -386,6 +403,49 @@ public sealed class SalesCoordinator(
         session.Prospect.Company ??= hit.Company;
         session.Metadata["slackChannel"] = hit.SlackChannel;
         session.Metadata["targetTier"] = hit.Tier;
+    }
+
+    private async Task EnrichFromSalesforceAsync(ConversationSession session, CancellationToken ct)
+    {
+        if (session.Metadata.ContainsKey("sf-enriched"))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) && string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            return;
+        }
+
+        var ctx = await salesforceLookup.LookupAsync(
+            session.Prospect.Email,
+            session.Prospect.Company,
+            session.Metadata.GetValueOrDefault("domainHint"),
+            ct);
+        if (!ctx.Found)
+        {
+            return;
+        }
+
+        session.Metadata["sf-enriched"] = ctx.Source;
+        session.Prospect.SalesforceAccountId = ctx.AccountId;
+        session.Prospect.SalesforceContactId = ctx.ContactId;
+        session.Prospect.SalesforceContextSummary = ctx.Summary;
+        session.Prospect.Company ??= ctx.AccountName;
+        session.Prospect.Email ??= ctx.ContactEmail;
+        session.Prospect.FullName ??= ctx.ContactName;
+        if (ctx.IsExistingCustomer)
+        {
+            session.Prospect.IsExistingCustomer = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(ctx.OwnerName))
+        {
+            session.Prospect.TargetAccountOwner ??= ctx.OwnerName;
+        }
+
+        logger.LogInformation("Salesforce enrich session={SessionId} account={Account} source={Source}",
+            session.SessionId, ctx.AccountId, ctx.Source);
     }
 
     private async Task<HandoffPacket> CompleteHandoffAsync(ConversationSession session, CancellationToken ct)
