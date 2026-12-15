@@ -96,9 +96,9 @@
     <form method="dialog" id="connectForm" class="connect-panel">
       <h2 id="connectDialogTitle">Connect tenant</h2>
       <p class="lede-sm">
-        Bridge pattern: you sign in with your admin <strong>email/password (or SSO) on Salesforce or Planview</strong>, then click Allow.
-        SalesBasic never sees or stores that password — only the OAuth refresh token for this customer.
-        Configure the Connected App in Settings first if Connect says “not configured”.
+        Any Salesforce or Planview customer: admin signs in with <strong>email/password (or SSO) on Salesforce or Planview</strong>, then Allow.
+        That connects the tenant to SalesBasic MCP. Chat questions go to MCP → your company LLM → reply.
+        SalesBasic never stores the password — only the OAuth refresh token. Configure the Connected App in Settings first if needed.
       </p>
       <label class="upload-field"><span>Provider</span>
         <select id="tenantProvider">

@@ -272,7 +272,30 @@ public class TenantConnectionTests
         Assert.Equal("tenant", reply.Agent);
         Assert.Equal("northwind.example", reply.Prospect.BoundCustomerKey);
         Assert.Contains("northwind.example", reply.Reply, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Salesforce", reply.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("MCP", reply.Reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Mcp_bridge_invokes_salesforce_health_tool()
+    {
+        await using var sp = BuildProvider();
+        var oauth = sp.GetRequiredService<ITenantOAuthService>();
+        await oauth.ConnectDemoAsync(new DemoConnectRequest
+        {
+            Provider = TenantProvider.Salesforce,
+            CustomerKey = "northwind.example",
+            CustomerName = "Northwind"
+        });
+
+        var bridge = sp.GetRequiredService<ITenantMcpBridge>();
+        var tool = await bridge.InvokeToolAsync("salesforce_health", "northwind.example");
+        Assert.Equal("salesforce_health", tool.ToolName);
+        Assert.False(string.IsNullOrWhiteSpace(tool.PayloadJson));
+
+        var ask = await bridge.AnswerViaMcpAsync("northwind.example", "Run SF health check", "Salesforce");
+        Assert.True(ask.Connected);
+        Assert.Contains("salesforce_health", ask.ToolsUsed);
+        Assert.False(string.IsNullOrWhiteSpace(ask.Answer));
     }
 
     [Fact]

@@ -1,188 +1,167 @@
-# SalesBasic — Production-ready bridge guide
+# SalesBasic — Production MCP bridge guide
 
-This is the **production** path for SalesBasic as a multi-customer Salesforce + Planview chat bridge: any customer admin signs in on the vendor login page, grants consent, and chat can read that org’s live data. SalesBasic never collects or stores Salesforce/Planview passwords.
+SalesBasic is your company’s **multi-customer agent** for Salesforce and Planview:
+
+1. Any existing or new customer admin signs in with username/password (or SSO) **on Salesforce or Planview** and grants admin consent  
+2. That connects their tenant to **SalesBasic MCP** (OAuth refresh token stored — **never** the password)  
+3. Whatever the user asks in chat is routed to the right **Salesforce / Planview MCP tool**  
+4. MCP returns data → your **company LLM** (Azure OpenAI) processes it → answer shown in chat  
 
 ---
 
-## 1. What “bridge” means
+## 1. Architecture
 
 ```text
-Customer admin                    Salesforce / Planview              SalesBasic
-───────────────                   ─────────────────────              ──────────
-Opens Connect  ──authorize──►     Login (email/password or SSO)  ──►
-                                  Click Allow (admin consent)    ──►  Stores refresh token
-                                                                      per CustomerKey only
-Chat: “show my accounts”  ─────────────────────────────────────────►  REST with that token
+Customer admin                 Salesforce / Planview              SalesBasic
+──────────────                 ─────────────────────              ──────────
+Connect  ──authorize──►        Login (email/password or SSO)
+                               Allow (admin consent)        ──►  Store refresh token
+                                                                   for CustomerKey
+
+End user chat question
+        │
+        ▼
+┌───────────────────┐     ┌──────────────────────────┐     ┌─────────────────┐
+│ SalesBasic agent  │────►│ Salesforce / Planview MCP│────►│ Company LLM     │
+│ (tenant bridge)   │     │ tools (/mcp + internal)  │     │ (Azure OpenAI)  │
+└───────────────────┘     └──────────────────────────┘     └────────┬────────┘
+                                                                    │
+                                                                    ▼
+                                                              Chat reply
 ```
 
 | Do | Don’t |
 |----|--------|
-| Sign in on **Salesforce’s / Planview’s** hosted login | Paste passwords into SalesBasic Settings or chat |
-| Store OAuth Client ID/Secret for *your* Connected App | Store customer passwords |
-| One Connected App + many customers (each Connect = new refresh token) | Invent CRM rows when not connected |
-| Use PKCE (S256) for Salesforce | Disable PKCE if the Connected App requires it |
+| Sign in on **Salesforce’s / Planview’s** hosted login | Paste passwords into SalesBasic |
+| One Connected App + many customers | Invent CRM rows when not connected |
+| Route live org Q&A through **MCP tools** then **LLM** | Dump raw API JSON to end users without synthesis |
+| PKCE S256 for Salesforce Connected Apps | Disable PKCE if the app requires it |
 
-Until a tenant is connected with **AdminConsentOAuth**, chat stays in **advisory (RAG)** mode and clearly says *not connected*.
-
----
-
-## 2. Prerequisites
-
-1. **.NET 9 SDK** (or compatible runtime for the published build)
-2. A reachable **Public Base URL** (local: `http://localhost:5283` or `http://localhost:5088`; production: `https://salesbasic.yourdomain.com`)
-3. Salesforce **Connected App** (Consumer Key + Secret) with OAuth scopes `api`, `refresh_token`, `offline_access`
-4. Optional: Planview OAuth Client ID/Secret + Auth/Token/API URLs
-5. Optional Azure: OpenAI, AI Search, Graph, Key Vault (see swap map in README)
+Until connected: **advisory RAG** only.
 
 ---
 
-## 3. One-time app setup (your team)
+## 2. MCP tools (Salesforce & Planview)
 
-### 3.1 Salesforce Connected App
+Exposed at `http(s)://{host}/mcp` and used internally by chat:
 
-1. In any Salesforce org you control (or a partner hub org): Setup → App Manager → **New Connected App**
-2. Enable OAuth; Callback URL = `{Public Base URL}/api/connections/salesforce/callback`
-3. Selected OAuth Scopes: **Full access (api)** or API, **Perform requests at any time (refresh_token, offline_access)**
-4. Enable **Require Proof Key for Code Exchange (PKCE)** if offered — SalesBasic always sends `code_challenge` / `code_verifier`
-5. Copy **Consumer Key** and **Consumer Secret**
+| Tool | Purpose |
+|------|---------|
+| `salesforce_health` | Live userinfo + object counts |
+| `salesforce_fetch` | accounts / contacts / opportunities / leads / users |
+| `salesforce_snapshot` | health + sample CRM rows |
+| `salesforce_lookup_customer` | Match account/contact by email/company |
+| `planview_tenant_health` | Tenant health |
+| `planview_tenant_snapshot` | Purchased + usage |
+| `tenant_mcp_ask` | Question → MCP tool(s) → company LLM answer |
+| `tenant_list_connections` | List connected customers (no secrets) |
 
-### 3.2 Paste into SalesBasic Settings (or secrets)
-
-Open chat → **Settings**, or set environment / App Secrets:
-
-| Setting / secret | Example |
-|------------------|---------|
-| Public Base URL | `https://salesbasic.yourdomain.com` |
-| Salesforce Login URL | `https://login.salesforce.com` (prod/trial) or `https://test.salesforce.com` (sandbox) |
-| Salesforce Client ID | Connected App Consumer Key |
-| Salesforce Client Secret | Connected App Consumer Secret |
-| AllowDemoIntegrations | **false** in production |
-
-Callback shown in Settings must match the Connected App exactly (scheme, host, port, path).
-
-### 3.3 Planview (optional)
-
-Register redirect `{Public Base URL}/api/connections/planview/callback`, paste Client ID/Secret and Auth/Token/API base into Settings.
+SDR tools (`discovery_*`, `knowledge_*`, `advisory_*`) remain available for Copilot Studio / Nexa.
 
 ---
 
-## 4. Per-customer connect (any Salesforce / Planview customer)
+## 3. Prerequisites
 
-1. In SalesBasic chat, click **Connect Salesforce** (or ask “Connect Salesforce”)
-2. Enter:
-   - **Customer key** — usually Salesforce **My Domain** prefix (e.g. `acme-dev-ed`)
-   - **Display name** — human label
-   - **Admin email** — login *hint* only (password is entered on Salesforce)
-3. Click **Open vendor login → Allow**
-4. Popup opens Salesforce → customer admin enters **email + password (or SSO)** → **Allow**
-5. Success page posts `salesbasic-connected` to the chat window; SalesBasic:
-   - Saves the refresh token under that `CustomerKey`
-   - Binds `BoundCustomerKey` into the chat session / browser
-6. Ask live questions (examples below)
-
-Repeat Connect for each customer org. Tokens are isolated by `CustomerKey`.
-
-**Same flow for Planview**, using Planview’s authorize page.
+1. .NET 9 SDK  
+2. Public Base URL (e.g. `https://salesbasic.yourdomain.com` or `http://localhost:5283`)  
+3. Salesforce Connected App (Consumer Key/Secret), scopes `api`, `refresh_token`, `offline_access`  
+4. Optional Planview OAuth Client ID/Secret + Auth/Token/API URLs  
+5. **Azure OpenAI** (recommended) — company LLM that turns MCP JSON into answers  
+6. Optional: Azure AI Search, Graph, Key Vault  
 
 ---
 
-## 5. Chat after connect (live Q&A)
+## 4. One-time setup (your company)
 
-With a bound connected tenant, the **tenant** agent uses live REST:
+### Salesforce Connected App
+1. Setup → App Manager → New Connected App → Enable OAuth  
+2. Callback: `{Public Base URL}/api/connections/salesforce/callback`  
+3. Scopes: api + refresh_token / offline_access; enable PKCE if offered  
+4. Paste Consumer Key/Secret into SalesBasic **Settings** (or App Secrets)
 
-| Say in chat | What happens |
-|-------------|--------------|
-| `Show my Accounts` / `list contacts` / `Show Opportunities` / `list leads` | `FetchAsync` against that org |
-| `Run SF health check` | Userinfo + object counts |
-| `What did we buy` / Planview usage | Planview snapshot if connected |
-| `What is Agentforce?` | Still RAG knowledge |
+### Planview
+Register `{Public Base URL}/api/connections/planview/callback`, paste Client ID/Secret + URLs into Settings.
 
-Sidebar **Salesforce live check** and REST:
+### Company LLM
+Set Azure OpenAI endpoint + API key + chat deployment. Without it, the bridge still runs MCP tools and uses a clear local synthesis (label shown in chat).
 
-- `GET /api/connections/{customerKey}/salesforce/health`
-- `GET /api/connections/{customerKey}/salesforce/accounts` (also contacts, opportunities, leads, users, snapshot)
-
-Healthy live responses use `source: "salesforce-api"`.
+Keep **`AllowDemoIntegrations=false`** in production.
 
 ---
 
-## 6. Security model (production)
+## 5. Per-customer connect (any SF / PV customer)
 
-- **Passwords**: only on Salesforce/Planview; never POSTed to SalesBasic APIs
-- **Stored secrets**: your Connected App client secret + per-customer **refresh tokens** (encrypt at rest / Key Vault in Azure)
-- **Scopes**: least privilege (`api` + refresh); review Connected App policies
-- **Multi-tenant**: each `CustomerKey` has its own connection file; chat binds one key per session via `boundCustomerKey`
-- **Demo**: `AllowDemoIntegrations=false` blocks demo tokens and sample Planview SKUs for unconnected orgs
-- **PKCE**: required for public/native-style Connected Apps; SalesBasic always uses S256
+1. Chat → **Connect Salesforce** or **Connect Planview**  
+2. Customer key (My Domain prefix) + admin email as **login hint only**  
+3. Admin enters password on the **vendor page** → Allow  
+4. Browser binds `boundCustomerKey`; chat now uses MCP for that org  
+
+Repeat for each customer. Tokens are isolated by `CustomerKey`.
 
 ---
 
-## 7. Run locally (verify 100%)
+## 6. Chat examples (after connect)
+
+| User says | MCP path |
+|-----------|----------|
+| Show my Accounts | `salesforce_fetch` → LLM |
+| Show Opportunities / Contacts / Leads | `salesforce_fetch` → LLM |
+| Run SF health check | `salesforce_health` → LLM |
+| What did we buy / usage | `planview_tenant_snapshot` → LLM |
+| What is Agentforce? | RAG knowledge (not CRM MCP) |
+
+External clients can call `tenant_mcp_ask` on `/mcp` with the same flow.
+
+---
+
+## 7. Security
+
+- Passwords: only on Salesforce/Planview  
+- Stored: your Connected App secret + per-customer refresh tokens (Key Vault in Azure)  
+- MCP payloads: processed by your LLM; do not log tokens  
+- Demo tokens: blocked when `AllowDemoIntegrations=false`  
+
+---
+
+## 8. Run locally
 
 ```bash
-export PATH="$HOME/.dotnet:$PATH"
 cd SalesBasic
 dotnet restore SalesBasic.sln
 dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5283
 ```
 
-1. Open `http://localhost:5283`
-2. Settings → set Public Base URL to `http://localhost:5283` + Salesforce Client ID/Secret → Save
-3. Connected App callback = `http://localhost:5283/api/connections/salesforce/callback`
-4. Connect → sign in on Salesforce → Allow
-5. Chat: `Run SF health check` then `Show my Accounts`
-6. Optional: sidebar SF probe → Health / Fetch Accounts
+1. Open `http://localhost:5283` → Settings → Public Base URL + Client ID/Secret  
+2. Connected App callback = `http://localhost:5283/api/connections/salesforce/callback`  
+3. Connect → vendor login → Allow  
+4. Ask `Show my Accounts` (MCP + LLM)  
+5. Optional: Copilot / MCP client → `http://localhost:5283/mcp`  
 
-In-product walkthrough: [`/connect-guide.html`](../src/SalesBasic.Api/wwwroot/connect-guide.html)  
-Architecture & credential map: [`HOW_IT_WORKS.md`](HOW_IT_WORKS.md)
-
----
-
-## 8. Deploy checklist
-
-- [ ] `AllowDemoIntegrations=false`
-- [ ] Public Base URL = production HTTPS origin
-- [ ] Connected App callback matches production callback
-- [ ] Client secrets in Key Vault / App Secrets (not committed)
-- [ ] HTTPS only; cookies / CORS locked to your origin if you front the API
-- [ ] Persist `App_Data/connections` (or swap to Azure SQL / Blob) across deploys
-- [ ] Health: `GET /api/health`
-- [ ] Smoke: Connect one trial org → health → fetch accounts via chat
+In-product: [`/connect-guide.html`](../src/SalesBasic.Api/wwwroot/connect-guide.html)  
+Flows & credentials: [`HOW_IT_WORKS.md`](HOW_IT_WORKS.md)
 
 ---
 
-## 9. Troubleshooting
+## 9. Deploy checklist
+
+- [ ] `AllowDemoIntegrations=false`  
+- [ ] Public Base URL = production HTTPS  
+- [ ] Connected App callback matches production  
+- [ ] Secrets in Key Vault / App Secrets  
+- [ ] Azure OpenAI configured for company LLM  
+- [ ] Persist connections store across deploys  
+- [ ] Smoke: Connect trial org → chat “Show my Accounts” → MCP tools footnote in reply  
+- [ ] `/mcp` reachable for approved clients  
+
+---
+
+## 10. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| `missing required code challenge` | Use current SalesBasic build (PKCE); restart; start Connect again |
-| Connect says not configured | Save Client ID/Secret + Public Base URL in Settings |
-| Callback mismatch | Public Base URL port/host must match Connected App callback |
-| Chat still advisory | Complete Allow; confirm connection in sidebar list; ask “show my accounts” |
-| Empty Accounts | Live API OK but org has no rows — create sample Account in Salesforce |
-| Planview empty | Not connected or API returned no entitlements — Connect Planview with real OAuth |
-
----
-
-## 10. API surface (bridge)
-
-| Endpoint | Purpose |
-|----------|---------|
-| `POST /api/connections/salesforce/start` | Begin OAuth (returns authorize URL) |
-| `GET /api/connections/salesforce/callback` | OAuth code exchange + store token |
-| `POST /api/connections/planview/start` · `.../callback` | Same for Planview |
-| `GET /api/connections` | List connected tenants (no secrets) |
-| `GET /api/connections/{key}/salesforce/health` · `.../{resource}` · `.../snapshot` | Prove live REST |
-| `POST /api/chat/message` with `boundCustomerKey` | Chat bound to that customer |
-
-Chat payload (browser sends automatically after connect):
-
-```json
-{
-  "sessionId": "...",
-  "message": "Show my Accounts",
-  "boundCustomerKey": "acme-dev-ed",
-  "boundProvider": "Salesforce"
-}
-```
+| `missing required code challenge` | Current build + PKCE; restart; Connect again |
+| Connect not configured | Save Client ID/Secret + Public Base URL |
+| Chat still advisory | Complete Allow; confirm connection list |
+| “local synthesis” in reply | Configure Azure OpenAI for company LLM |
+| Empty Accounts | MCP OK but org empty — create sample data in Salesforce |

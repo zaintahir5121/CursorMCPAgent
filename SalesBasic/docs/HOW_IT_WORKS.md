@@ -7,7 +7,7 @@ This guide explains the **end-to-end flow**, what each integration does, and **w
 ## 1. Big picture
 
 ```text
-Visitor (web chat / REST / MCP)
+Visitor (web chat / REST / Copilot via /mcp)
         │
         ▼
 ┌───────────────────┐
@@ -17,11 +17,14 @@ Visitor (web chat / REST / MCP)
    ┌──────┼──────┬──────────┬──────────┬──────────┐
    ▼      ▼      ▼          ▼          ▼          ▼
 Discovery Knowledge Tenant   Meeting  Recommend  Handoff
-          (RAG)   insights   (Graph)   / Pitch    (CRM)
-          │         │
-          ▼         ▼
-   Azure AI Search  Per-customer OAuth tokens
-   + handbook PDFs  (Salesforce / Planview / Entra)
+          (RAG)   MCP bridge (Graph)   / Pitch    (CRM)
+                    │
+                    ▼
+           Salesforce / Planview MCP tools
+                    │
+                    ▼
+           Company LLM (Azure OpenAI) → chat reply
+           (tokens from admin-consent OAuth; no passwords stored)
 ```
 
 | Piece | What it does | Works without secrets? |

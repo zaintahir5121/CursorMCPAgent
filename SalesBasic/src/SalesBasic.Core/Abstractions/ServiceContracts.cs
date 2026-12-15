@@ -62,6 +62,32 @@ public interface IPlanviewTenantClient
     Task<PlanviewTenantSnapshot> GetSnapshotAsync(string customerKey, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Chat ↔ Salesforce/Planview MCP bridge: invoke tenant MCP tools, then synthesize with the company LLM.
+/// </summary>
+public interface ITenantMcpBridge
+{
+    /// <summary>Invoke a single named MCP tool against a connected customer tenant.</summary>
+    Task<TenantMcpToolResult> InvokeToolAsync(
+        string toolName,
+        string customerKey,
+        IReadOnlyDictionary<string, string?>? arguments = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Route the user question to the right Salesforce/Planview MCP tool(s),
+    /// then process the MCP JSON with the company LLM and return a chat-ready answer.
+    /// </summary>
+    Task<TenantMcpBridgeReply> AnswerViaMcpAsync(
+        string customerKey,
+        string userQuestion,
+        string? preferredProvider = null,
+        CancellationToken ct = default);
+
+    IReadOnlyList<string> ListSalesforceTools();
+    IReadOnlyList<string> ListPlanviewTools();
+}
+
 public interface ICatalogueService
 {
     Task<IReadOnlyList<CatalogueSku>> GetAllAsync(CancellationToken ct = default);

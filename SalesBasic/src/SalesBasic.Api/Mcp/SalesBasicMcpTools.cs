@@ -11,12 +11,11 @@ public sealed class SalesBasicMcpTools(
     ICoordinator coordinator,
     IKnowledgeSearch knowledge,
     IRagAnswerer rag,
-    ISalesforceCustomerLookup salesforceLookup,
-    IPlanviewTenantClient planview,
     ITenantOAuthService oauth,
     ICustomerConnectionStore connections,
     ICatalogueService catalogue,
-    ISessionStore sessions)
+    ISessionStore sessions,
+    ITenantMcpBridge mcpBridge)
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -53,25 +52,55 @@ public sealed class SalesBasicMcpTools(
         return JsonSerializer.Serialize(answer, JsonOptions);
     }
 
-    [McpServerTool(Name = "salesforce_lookup_customer"), Description("Look up an existing Salesforce account/contact/opportunities by email, company, or domain.")]
+    [McpServerTool(Name = "salesforce_lookup_customer"), Description("Look up an existing Salesforce account/contact/opportunities by email, company, or domain (connected customer MCP).")]
     public async Task<string> SalesforceLookupCustomer(string? email = null, string? company = null, string? domain = null, CancellationToken ct = default)
     {
-        var ctx = await salesforceLookup.LookupAsync(email, company, domain, ct);
-        return JsonSerializer.Serialize(ctx, JsonOptions);
+        var result = await mcpBridge.InvokeToolAsync("salesforce_lookup_customer", domain ?? company ?? "default",
+            new Dictionary<string, string?> { ["email"] = email, ["company"] = company }, ct);
+        return result.PayloadJson;
     }
 
-    [McpServerTool(Name = "planview_tenant_health"), Description("Run a Planview customer-tenant health check (uses admin-consent connection when present).")]
+    [McpServerTool(Name = "salesforce_health"), Description("Salesforce MCP: live health/userinfo/object counts for a connected customerKey after admin consent.")]
+    public async Task<string> SalesforceHealth(string customerKey, CancellationToken ct = default)
+    {
+        var result = await mcpBridge.InvokeToolAsync("salesforce_health", customerKey, null, ct);
+        return result.PayloadJson;
+    }
+
+    [McpServerTool(Name = "salesforce_fetch"), Description("Salesforce MCP: fetch accounts|contacts|opportunities|leads|users for a connected customerKey.")]
+    public async Task<string> SalesforceFetch(string customerKey, string resource = "accounts", int limit = 10, CancellationToken ct = default)
+    {
+        var result = await mcpBridge.InvokeToolAsync("salesforce_fetch", customerKey,
+            new Dictionary<string, string?> { ["resource"] = resource, ["limit"] = limit.ToString() }, ct);
+        return result.PayloadJson;
+    }
+
+    [McpServerTool(Name = "salesforce_snapshot"), Description("Salesforce MCP: health + sample CRM rows for a connected customerKey.")]
+    public async Task<string> SalesforceSnapshot(string customerKey, CancellationToken ct = default)
+    {
+        var result = await mcpBridge.InvokeToolAsync("salesforce_snapshot", customerKey, null, ct);
+        return result.PayloadJson;
+    }
+
+    [McpServerTool(Name = "planview_tenant_health"), Description("Planview MCP: customer-tenant health check (admin-consent connection).")]
     public async Task<string> PlanviewTenantHealth(string customerKey, CancellationToken ct = default)
     {
-        var report = await planview.HealthCheckAsync(customerKey, ct);
-        return JsonSerializer.Serialize(report, JsonOptions);
+        var result = await mcpBridge.InvokeToolAsync("planview_tenant_health", customerKey, null, ct);
+        return result.PayloadJson;
     }
 
-    [McpServerTool(Name = "planview_tenant_snapshot"), Description("Fetch Planview purchased entitlements + usage for a customer tenant.")]
+    [McpServerTool(Name = "planview_tenant_snapshot"), Description("Planview MCP: purchased entitlements + usage for a connected customer tenant.")]
     public async Task<string> PlanviewTenantSnapshot(string customerKey, CancellationToken ct = default)
     {
-        var snapshot = await planview.GetSnapshotAsync(customerKey, ct);
-        return JsonSerializer.Serialize(snapshot, JsonOptions);
+        var result = await mcpBridge.InvokeToolAsync("planview_tenant_snapshot", customerKey, null, ct);
+        return result.PayloadJson;
+    }
+
+    [McpServerTool(Name = "tenant_mcp_ask"), Description("Bridge: route a user question to Salesforce/Planview MCP tools for customerKey, then synthesize with the company LLM.")]
+    public async Task<string> TenantMcpAsk(string customerKey, string question, string? provider = null, CancellationToken ct = default)
+    {
+        var reply = await mcpBridge.AnswerViaMcpAsync(customerKey, question, provider, ct);
+        return JsonSerializer.Serialize(reply, JsonOptions);
     }
 
     [McpServerTool(Name = "tenant_connect_demo"), Description("Demo admin-consent connect for Salesforce/Planview/Entra without username/password (multi-customer).")]

@@ -10,6 +10,7 @@ using SalesBasic.Infrastructure.Crm;
 using SalesBasic.Infrastructure.Governance;
 using SalesBasic.Infrastructure.Handoff;
 using SalesBasic.Infrastructure.Knowledge;
+using SalesBasic.Infrastructure.Mcp;
 using SalesBasic.Infrastructure.Persistence;
 using SalesBasic.Infrastructure.Planview;
 using SalesBasic.Infrastructure.Sdr;
@@ -43,6 +44,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ICrmConnector, HybridSalesforceConnector>();
         services.AddSingleton<IMeetingScheduler, GraphMeetingScheduler>();
         services.AddSingleton<IPlanviewTenantClient, PlanviewTenantClient>();
+        services.AddSingleton<ITenantMcpBridge, TenantMcpBridgeService>();
 
         services.AddSingleton<ISessionStore, FileSessionStore>();
         services.AddSingleton<ICatalogueService, FileCatalogueService>();

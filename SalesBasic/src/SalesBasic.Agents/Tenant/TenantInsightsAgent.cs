@@ -6,14 +6,12 @@ using SalesBasic.Core.Models;
 namespace SalesBasic.Agents.Tenant;
 
 /// <summary>
-/// Tenant connect + live org Q&amp;A bridge.
-/// Admins authenticate on Salesforce/Planview (email/password or SSO there) — SalesBasic never stores passwords.
-/// After admin-consent OAuth, chat uses that customer's live REST APIs.
+/// Customer bridge agent: admin consent on Salesforce/Planview → MCP tools → company LLM → chat reply.
+/// Passwords are entered only on the vendor login page; SalesBasic stores OAuth refresh tokens for MCP.
 /// </summary>
 public sealed class TenantInsightsAgent(
-    IPlanviewTenantClient planview,
     ICustomerConnectionStore connections,
-    ISalesforceCustomerLookup salesforceLookup,
+    ITenantMcpBridge mcpBridge,
     IRagAnswerer rag,
     IIntegrationSettings settings) : IAgent
 {
@@ -23,18 +21,18 @@ public sealed class TenantInsightsAgent(
     {
         var lower = userMessage.ToLowerInvariant();
 
-        if (IsConnectIntent(lower) || IsOrgInsightIntent(lower) || IsLiveCrmQuestion(lower))
+        if (IsConnectIntent(lower) || IsOrgInsightIntent(lower) || IsLiveCrmQuestion(lower) || IsMcpBridgeIntent(lower))
         {
             return true;
         }
 
-        // Once a tenant is bound, prefer live org answers over generic product RAG for CRM-ish asks
         if (HasBoundTenant(session) && (
                 lower.Contains("account") || lower.Contains("contact") || lower.Contains("lead")
                 || lower.Contains("opportunit") || lower.Contains("pipeline") || lower.Contains("org")
                 || lower.Contains("crm") || lower.Contains("salesforce") || lower.Contains("planview")
                 || lower.Contains("health") || lower.Contains("usage") || lower.Contains("license")
-                || lower.Contains("show me") || lower.Contains("list ") || lower.Contains("how many")))
+                || lower.Contains("show me") || lower.Contains("list ") || lower.Contains("how many")
+                || lower.Contains("mcp")))
         {
             return true;
         }
@@ -43,16 +41,9 @@ public sealed class TenantInsightsAgent(
                || lower.Contains("healthcheck")
                || lower.Contains("what they bought")
                || lower.Contains("what we bought")
-               || lower.Contains("what they use")
-               || lower.Contains("what we use")
                || lower.Contains("entitlement")
                || lower.Contains("connected tenant")
-               || lower.Contains("customer tenant")
-               || lower.Contains("my domain")
                || lower.Contains("admin consent")
-               || lower.Contains("not connected")
-               || lower.Contains("advisory")
-               || lower.Contains("bind tenant")
                || lower.Contains("use connected");
     }
 
@@ -86,51 +77,22 @@ public sealed class TenantInsightsAgent(
             return await AdvisoryWithConnectPromptAsync(session, userMessage, key, sf, pv, view, ct);
         }
 
+        // Core production path: question → Salesforce/Planview MCP → company LLM → reply
+        var preferred = session.Prospect.BoundProvider
+                        ?? session.Metadata.GetValueOrDefault("boundProvider");
+        var bridge = await mcpBridge.AnswerViaMcpAsync(key, userMessage, preferred, ct);
+
         var sb = new StringBuilder();
-        sb.AppendLine($"**Connected tenant bridge** for `{key}` — APIs via admin-consent OAuth (SalesBasic never stores your Salesforce/Planview password).");
-        if (allowDemo && (sf?.AuthMode == ConnectionAuthMode.Demo || pv?.AuthMode == ConnectionAuthMode.Demo))
+        sb.AppendLine(bridge.Answer);
+        sb.AppendLine();
+        if (bridge.ToolsUsed.Count > 0)
         {
-            sb.AppendLine("_Demo integrations are enabled in this environment (tests/local only)._");
+            sb.AppendLine($"_MCP tools: {string.Join(", ", bridge.ToolsUsed.Select(t => $"`{t}`"))}" +
+                          (bridge.UsedLlm ? " · answered by company LLM" : " · local synthesis (set Azure OpenAI for LLM)") + "_");
         }
 
         sb.AppendLine();
-        sb.AppendLine($"• **Salesforce:** {(sfLive ? $"{sf!.Status} · `{sf.InstanceUrl}`" : "**not connected**")}");
-        sb.AppendLine($"• **Planview:** {(pvLive ? $"{pv!.Status}" : "**not connected**")}");
-        sb.AppendLine();
-
-        if (sfLive && (WantsSalesforceInsight(lower) || IsLiveCrmQuestion(lower) || !WantsPlanviewInsight(lower)))
-        {
-            await AppendSalesforceLiveAsync(sb, session, key, lower, ct);
-        }
-        else if (WantsSalesforceInsight(lower) && !sfLive)
-        {
-            sb.AppendLine("_Salesforce is not connected for this customer — CRM fields unavailable._");
-            sb.AppendLine();
-        }
-
-        if (pvLive && (WantsPlanviewInsight(lower) || !WantsSalesforceInsight(lower)))
-        {
-            await AppendPlanviewLiveAsync(sb, session, key, ct);
-        }
-        else if (WantsPlanviewInsight(lower) && !pvLive)
-        {
-            sb.AppendLine("_Planview is not connected for this customer — health/purchased/usage unavailable._");
-            sb.AppendLine();
-        }
-
-        // If neither intent matched but something is live, show a compact snapshot
-        if (sfLive && !WantsSalesforceInsight(lower) && !IsLiveCrmQuestion(lower) && WantsPlanviewInsight(lower) == false)
-        {
-            // already covered by SF default above when !WantsPlanviewInsight
-        }
-
-        sb.AppendLine("**Also available:** product/licensing questions still use RAG knowledge alongside this live tenant data.");
-        sb.AppendLine();
-        sb.AppendLine("**With this tenant you can:**");
-        foreach (var cap in view.CapabilitiesWhenConnected.Take(6))
-        {
-            sb.AppendLine($"• {cap}");
-        }
+        sb.AppendLine("**Also available:** product questions still use RAG knowledge alongside this MCP bridge.");
 
         var actions = new List<TenantConnectAction>();
         if (!sfLive)
@@ -161,151 +123,6 @@ public sealed class TenantInsightsAgent(
         };
     }
 
-    private async Task AppendSalesforceLiveAsync(
-        StringBuilder sb,
-        ConversationSession session,
-        string key,
-        string lower,
-        CancellationToken ct)
-    {
-        if (lower.Contains("health"))
-        {
-            var health = await salesforceLookup.HealthCheckAsync(key, ct);
-            sb.AppendLine("**Salesforce health (live REST)**");
-            if (!health.Healthy)
-            {
-                sb.AppendLine($"Status: {health.Status} — {health.Error}");
-            }
-            else
-            {
-                sb.AppendLine($"OK · user **{health.UserName ?? health.UserEmail}** · org {health.OrganizationName ?? health.OrganizationId}");
-                sb.AppendLine($"Instance: `{health.InstanceUrl}` · {health.LatencyMs}ms");
-                if (health.RecordCounts.Count > 0)
-                {
-                    sb.AppendLine("Counts: " + string.Join(" · ", health.RecordCounts.Select(kv => $"{kv.Key}={kv.Value}")));
-                }
-            }
-
-            sb.AppendLine();
-            return;
-        }
-
-        var resource =
-            lower.Contains("contact") ? "contacts"
-            : lower.Contains("opportunit") || lower.Contains("pipeline") ? "opportunities"
-            : lower.Contains("lead") ? "leads"
-            : lower.Contains("user") ? "users"
-            : lower.Contains("account") || lower.Contains("crm") || lower.Contains("show me") || lower.Contains("list ")
-              || lower.Contains("how many") || lower.Contains("salesforce") || IsLiveCrmQuestion(lower)
-                ? "accounts"
-                : null;
-
-        if (resource is not null)
-        {
-            var fetch = await salesforceLookup.FetchAsync(key, resource, 10, ct);
-            sb.AppendLine($"**Salesforce {resource} (live REST)**");
-            if (!fetch.Ok)
-            {
-                sb.AppendLine(fetch.Error ?? fetch.Summary);
-            }
-            else
-            {
-                sb.AppendLine(fetch.Summary);
-                var i = 1;
-                foreach (var row in fetch.Records.Take(10))
-                {
-                    sb.AppendLine($"{i++}. **{row.Name}**{(string.IsNullOrWhiteSpace(row.Extra) ? "" : $" — {row.Extra}")}");
-                }
-
-                if (fetch.Records.Count == 0)
-                {
-                    sb.AppendLine("_No rows returned (org may be empty for this object)._");
-                }
-            }
-
-            sb.AppendLine();
-            return;
-        }
-
-        // Default connected SF: health counts + account lookup by email/company if known
-        var snap = await salesforceLookup.GetSnapshotAsync(key, ct);
-        sb.AppendLine("**Salesforce snapshot (live REST)**");
-        sb.AppendLine(snap.Summary);
-        if (snap.Health.Healthy && snap.Health.RecordCounts.Count > 0)
-        {
-            sb.AppendLine("Counts: " + string.Join(" · ", snap.Health.RecordCounts.Select(kv => $"{kv.Key}={kv.Value}")));
-        }
-
-        if (snap.Accounts.Count > 0)
-        {
-            sb.AppendLine("Sample accounts: " + string.Join(", ", snap.Accounts.Take(5).Select(a => a.Name)));
-        }
-
-        var sfCtx = await salesforceLookup.LookupAsync(session.Prospect.Email, session.Prospect.Company, key, ct);
-        if (sfCtx.Found)
-        {
-            session.Prospect.SalesforceContextSummary = sfCtx.Summary;
-            session.Prospect.SalesforceAccountId = sfCtx.AccountId;
-            session.Prospect.Company ??= sfCtx.AccountName;
-            sb.AppendLine();
-            sb.AppendLine("**Matched CRM context:** " + sfCtx.Summary);
-        }
-
-        sb.AppendLine();
-    }
-
-    private async Task AppendPlanviewLiveAsync(StringBuilder sb, ConversationSession session, string key, CancellationToken ct)
-    {
-        var snapshot = await planview.GetSnapshotAsync(key, ct);
-        session.Prospect.PlanviewCustomerKey = snapshot.CustomerKey;
-        session.Prospect.PlanviewContextSummary = snapshot.Summary;
-        session.Prospect.PlanviewTenantHealthy = snapshot.Health.Healthy;
-
-        if (snapshot.Source == "none")
-        {
-            sb.AppendLine("**Planview:** not connected — no dummy SKUs/usage.");
-            sb.AppendLine();
-            return;
-        }
-
-        sb.AppendLine($"**Planview health:** {(snapshot.Health.Healthy ? "Healthy" : snapshot.Health.Status)} · {snapshot.Health.LatencyMs}ms · `{snapshot.Health.Source}`");
-        foreach (var check in snapshot.Health.Checks.Take(4))
-        {
-            sb.AppendLine($"  – {check}");
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("**Purchased**");
-        if (snapshot.Purchased.Count == 0)
-        {
-            sb.AppendLine("_No entitlements returned from the live API._");
-        }
-        else
-        {
-            foreach (var e in snapshot.Purchased)
-            {
-                sb.AppendLine($"• {e.ProductName} (`{e.Sku}`) — {e.QuantityAssigned}/{e.QuantityPurchased} assigned · {e.Term}" +
-                              (e.RenewalDate is null ? "" : $" · renews {e.RenewalDate:yyyy-MM-dd}"));
-            }
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("**Usage (last 30 days)**");
-        if (snapshot.Usage.Count == 0)
-        {
-            sb.AppendLine("_No usage metrics returned from the live API._");
-        }
-        else
-        {
-            foreach (var u in snapshot.Usage)
-            {
-                sb.AppendLine($"• {u.ProductName}: {u.Metric} = **{u.Value:0.##}** {u.Unit}");
-            }
-        }
-
-        sb.AppendLine();
-    }
-
     private async Task<AgentResult> AdvisoryWithConnectPromptAsync(
         ConversationSession session,
         string userMessage,
@@ -317,7 +134,8 @@ public sealed class TenantInsightsAgent(
     {
         var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
         var sb = new StringBuilder();
-        sb.AppendLine($"**Advisory mode** for `{key}` — Salesforce/Planview tenants are **not connected** (no passwords stored here, no demo tokens).");
+        sb.AppendLine($"**Advisory mode** for `{key}` — Salesforce/Planview MCP not connected yet.");
+        sb.AppendLine("Admin signs in with email/password (or SSO) **on Salesforce/Planview**, clicks Allow, then chat routes questions through MCP + your LLM.");
         sb.AppendLine();
         if (sf is { AuthMode: ConnectionAuthMode.Demo } || pv is { AuthMode: ConnectionAuthMode.Demo })
         {
@@ -328,7 +146,6 @@ public sealed class TenantInsightsAgent(
         sb.AppendLine("**From approved knowledge (RAG):**");
         sb.AppendLine(ragAnswer.Answer);
         sb.AppendLine();
-        sb.AppendLine("Click **Connect Salesforce** → you’ll sign in with your email/password (or SSO) **on Salesforce’s page**, then click Allow. SalesBasic only stores the OAuth refresh token.");
         sb.AppendLine($"Settings callback: `{view.SalesforceCallbackUrl}`");
 
         return new AgentResult
@@ -352,11 +169,11 @@ public sealed class TenantInsightsAgent(
         var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
         var sb = new StringBuilder();
         sb.AppendLine("**Advisory mode** — answering from RAG knowledge only.");
-        sb.AppendLine("No customer tenant is linked yet, so I will not invent Salesforce/Planview org data.");
+        sb.AppendLine("No customer MCP connection is linked yet, so I will not invent Salesforce/Planview org data.");
         sb.AppendLine();
         sb.AppendLine(ragAnswer.Answer);
         sb.AppendLine();
-        sb.AppendLine("**To bridge your org:** Connect Salesforce → sign in with your admin email/password on Salesforce → Allow. Then ask “show my accounts” or “run SF health check”.");
+        sb.AppendLine("**To use the MCP bridge:** Connect Salesforce or Planview → admin signs in on the vendor page → Allow → ask in chat.");
 
         return new AgentResult
         {
@@ -397,15 +214,17 @@ public sealed class TenantInsightsAgent(
         BindKey(session, inferredKey);
 
         var sb = new StringBuilder();
-        sb.AppendLine("**Connect as an org bridge (recommended production path)**");
-        sb.AppendLine("SalesBasic never collects or stores your Salesforce/Planview **password**.");
-        sb.AppendLine("You sign in with email/password (or SSO) on **Salesforce’s / Planview’s secure login page**, then click **Allow** (admin consent). We keep only the OAuth refresh token for that customer.");
+        sb.AppendLine("**SalesBasic MCP bridge — connect a customer**");
+        sb.AppendLine("1. Configure your Connected App / Planview OAuth in **Settings** (once).");
+        sb.AppendLine("2. Customer admin clicks Connect → signs in with **email/password or SSO on Salesforce/Planview** → **Allow** (admin consent).");
+        sb.AppendLine("3. SalesBasic stores only the OAuth refresh token (never the password).");
+        sb.AppendLine("4. Chat questions go to **Salesforce/Planview MCP tools** → your **company LLM** formats the answer.");
         sb.AppendLine();
         if (!view.SalesforceConfigured && !view.PlanviewConfigured)
         {
-            sb.AppendLine("**First:** open **Settings** and paste your Salesforce Connected App / Planview OAuth Client ID & Secret.");
-            sb.AppendLine($"Salesforce callback to register: `{view.SalesforceCallbackUrl}`");
-            sb.AppendLine($"Planview callback to register: `{view.PlanviewCallbackUrl}`");
+            sb.AppendLine("**First:** open **Settings** and paste Salesforce Connected App / Planview Client ID & Secret.");
+            sb.AppendLine($"Salesforce callback: `{view.SalesforceCallbackUrl}`");
+            sb.AppendLine($"Planview callback: `{view.PlanviewCallbackUrl}`");
             sb.AppendLine();
         }
         else
@@ -415,16 +234,10 @@ public sealed class TenantInsightsAgent(
             sb.AppendLine();
         }
 
-        sb.AppendLine("**Then** click Connect → enter your admin email/password on the vendor login → Allow.");
         sb.AppendLine($"Customer key: **`{inferredKey}`**" + (string.IsNullOrWhiteSpace(email) ? "" : $" · login hint `{email}`"));
         sb.AppendLine();
-        sb.AppendLine("After connect, ask in chat: *show my accounts*, *list opportunities*, *run SF health check*, *what did we buy* (Planview).");
-        sb.AppendLine();
-        sb.AppendLine("**Once connected you can:**");
-        foreach (var cap in view.CapabilitiesWhenConnected)
-        {
-            sb.AppendLine($"• {cap}");
-        }
+        sb.AppendLine("**MCP tools after connect:** `salesforce_health`, `salesforce_fetch`, `salesforce_snapshot`, `planview_tenant_health`, `planview_tenant_snapshot`, `tenant_mcp_ask`");
+        sb.AppendLine("Also exposed at `/mcp` for Copilot Studio / external clients.");
 
         return new AgentResult
         {
@@ -445,7 +258,7 @@ public sealed class TenantInsightsAgent(
     private static TenantConnectAction ConnectAction(string provider, string key, ConversationSession session, string? email = null) => new()
     {
         Provider = provider,
-        Label = $"Connect {provider} (sign in on {provider}, then Allow)",
+        Label = $"Connect {provider} (sign in on {provider}, then Allow → MCP)",
         CustomerKey = key,
         CustomerName = session.Prospect.Company ?? key,
         LoginHint = email ?? session.Prospect.Email,
@@ -504,7 +317,6 @@ public sealed class TenantInsightsAgent(
             return fromEmail;
         }
 
-        // Auto-pick the most recent connected tenant (prefer real OAuth; allow demo when enabled)
         var allowDemo = settings.GetPublicView().AllowDemoIntegrations;
         var listed = (await connections.ListAsync(null, ct)).OrderByDescending(c => c.ConnectedAt).ToList();
         var live = listed.Where(c => c.AuthMode == ConnectionAuthMode.AdminConsentOAuth).ToList();
@@ -544,13 +356,15 @@ public sealed class TenantInsightsAgent(
         || lower.Contains("connect customer")
         || lower.Contains("link salesforce")
         || lower.Contains("link planview")
-        || lower.Contains("link my org")
         || lower.Contains("admin consent")
         || lower.Contains("how do i connect")
         || lower.Contains("how to connect")
         || lower.Contains("open settings")
         || lower.Contains("open connect guide")
-        || (lower.Contains("connect") && (lower.Contains("salesforce") || lower.Contains("planview") || lower.Contains("tenant") || lower.Contains("org") || lower.Contains("gmail")));
+        || (lower.Contains("connect") && (lower.Contains("salesforce") || lower.Contains("planview") || lower.Contains("tenant") || lower.Contains("org") || lower.Contains("mcp") || lower.Contains("gmail")));
+
+    private static bool IsMcpBridgeIntent(string lower) =>
+        lower.Contains("mcp") || lower.Contains("bridge") || lower.Contains("tenant_mcp");
 
     private static bool IsOrgInsightIntent(string lower) =>
         lower.Contains("what we bought")
@@ -568,7 +382,6 @@ public sealed class TenantInsightsAgent(
         || lower.Contains("my org")
         || lower.Contains("my salesforce")
         || lower.Contains("my planview")
-        || (lower.Contains("opportunity") && (lower.Contains("account") || lower.Contains("salesforce") || lower.Contains("crm")))
         || (lower.Contains("license") && (lower.Contains("we") || lower.Contains("our") || lower.Contains("bought") || lower.Contains("have")));
 
     private static bool IsLiveCrmQuestion(string lower) =>
@@ -593,25 +406,6 @@ public sealed class TenantInsightsAgent(
 
     private static bool LooksLikeNeedsConnect(string lower) =>
         lower.Contains("connect") || lower.Contains("link ") || lower.Contains("admin consent");
-
-    private static bool WantsSalesforceInsight(string lower) =>
-        lower.Contains("salesforce") || lower.Contains("crm") || lower.Contains("account")
-        || lower.Contains("opportunity") || lower.Contains("lead") || lower.Contains("contact")
-        || lower.Contains("pipeline") || lower.Contains("sf health") || IsLiveCrmQuestion(lower);
-
-    private static bool WantsPlanviewInsight(string lower)
-    {
-        // Do not treat bare "SF health" as Planview
-        if (lower.Contains("sf health") || lower.Contains("salesforce health") || lower.Contains("run sf health"))
-        {
-            return false;
-        }
-
-        return lower.Contains("planview") || lower.Contains("adaptivework") || lower.Contains("purchased")
-               || lower.Contains("usage") || lower.Contains("entitlement")
-               || lower.Contains("planview health") || lower.Contains("tenant health")
-               || lower.Contains("seat") || lower.Contains("ppm") || lower.Contains("bought") || lower.Contains("license");
-    }
 
     private static bool LooksLikeGmailTrial(string lower) =>
         lower.Contains("gmail") || lower.Contains("trial account") || lower.Contains("developer edition") || lower.Contains("salesforce trial");

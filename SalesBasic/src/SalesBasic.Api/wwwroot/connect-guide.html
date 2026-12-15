@@ -116,12 +116,13 @@
     </section>
 
     <section id="bridge" class="guide-card">
-      <h2>Bridge pattern — any customer via chat</h2>
+      <h2>MCP bridge — any customer via chat</h2>
       <ol>
         <li>Your team configures <strong>one</strong> Connected App (Client ID/Secret) in Settings</li>
-        <li>Each customer admin Connects once → their org’s refresh token is stored under their <code>CustomerKey</code></li>
-        <li>After Allow, the browser keeps <code>boundCustomerKey</code> and every chat message includes it</li>
+        <li>Each customer admin Connects once → refresh token stored under their <code>CustomerKey</code> (password never stored)</li>
+        <li>Chat routes questions to <strong>Salesforce / Planview MCP tools</strong>, then your <strong>company LLM</strong> formats the answer</li>
         <li>Ask: <em>Show my Accounts</em>, <em>Show Opportunities</em>, <em>Run SF health check</em>, Planview <em>what we bought</em></li>
+        <li>Same MCP surface is available at <code>/mcp</code> for Copilot Studio / external clients</li>
       </ol>
       <p class="note">Full production checklist: see <code>docs/PRODUCTION_READY.md</code> in the repo.</p>
     </section>
