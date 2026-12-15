@@ -12,6 +12,8 @@ Production-shaped **inbound AI SDR chatbot** for Salesforce + Planview partners 
 
 Prospects chat on the website → qualify → recommend → **book a meeting** or live handoff.
 
+**Full guide (flows + where to get every credential):** [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md)
+
 ## Architecture (as designed)
 
 | Layer | What SalesBasic implements |
@@ -70,12 +72,13 @@ Reply.io-inspired floating widget using the platform gradient:
 
 | Local now | Azure production |
 |---|---|
-| File knowledge JSON | Azure AI Search indexes per vendor |
-| File catalogue | Azure SQL / Cosmos catalogue + Key Vault |
-| File session store | Azure SQL session tables |
-| File Salesforce connector | Salesforce Connected App REST |
+| File knowledge JSON + local vectors | Azure AI Search + OpenAI embeddings |
+| Demo admin-consent connections | Live Salesforce / Planview / Entra OAuth apps |
+| Sample Planview entitlements/usage | Customer Planview tenant APIs |
+| Local meeting slots | Microsoft Graph calendar mailbox |
+| File Salesforce connector | Per-customer Connected App tokens + lead sync |
 | Archived Teams payload | Incoming webhook / Graph |
-| Rule-based replies | Azure AI Foundry deployment (`SalesBasic:UseFoundryModels`) |
+| Rule-based / retrieval replies | GPT-4.2 chat deployment |
 
 ## Solution layout
 
