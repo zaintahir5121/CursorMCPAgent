@@ -136,15 +136,17 @@ public sealed class TenantMcpBridgeService(
             CustomerKey = key,
             Provider = provider,
             Connected = true,
-            Mode = "mcp-bridge",
+            Mode = synthesized.UsedLlm ? "mcp-llm" : "mcp-tool-result",
             ToolsUsed = tools,
             ToolResults = results,
             Answer = synthesized.Text,
-            UsedLlm = synthesized.UsedLlm
+            UsedLlm = synthesized.UsedLlm,
+            ReturnedMcpToolResultDirectly = !synthesized.UsedLlm,
+            LlmSkipReason = synthesized.LlmSkipReason
         };
     }
 
-    private async Task<(string Text, bool UsedLlm)> SynthesizeAsync(
+    private async Task<(string Text, bool UsedLlm, string? LlmSkipReason)> SynthesizeAsync(
         string question,
         string customerKey,
         string provider,
@@ -165,39 +167,60 @@ public sealed class TenantMcpBridgeService(
             })
         }, JsonOpts);
 
-        var system = """
-            You are SalesBasic, a company AI bridge for Salesforce and Planview customers.
-            You receive MCP tool JSON from the customer's connected tenant (admin-consent OAuth).
-            Answer the user's question clearly using ONLY that MCP data.
-            Be concise, factual, and helpful. Use short bullet lists for records.
-            If a tool failed or returned empty, say so and suggest Connect or a more specific ask.
-            Never invent CRM rows. Never ask for or repeat passwords.
-            """;
+        string? llmSkipReason = null;
 
-        var user = $"CustomerKey: {customerKey}\nProvider: {provider}\nQuestion: {question}\n\nMCP tool results:\n{payload}";
-
-        if (openAi.IsConfigured)
+        if (!openAi.IsConfigured)
         {
+            llmSkipReason =
+                "Company LLM is not configured. Set Azure OpenAI endpoint + API key + chat deployment in Settings / App Secrets (AZURE_OPENAI_*). Showing MCP tool result below.";
+        }
+        else
+        {
+            var system = """
+                You are SalesBasic, a company AI bridge for Salesforce and Planview customers.
+                You receive MCP tool JSON from the customer's connected tenant (admin-consent OAuth).
+                Answer the user's question clearly using ONLY that MCP data.
+                Be concise, factual, and helpful. Use short bullet lists for records.
+                If a tool failed or returned empty, say so and suggest Connect or a more specific ask.
+                Never invent CRM rows. Never ask for or repeat passwords.
+                """;
+
+            var user = $"CustomerKey: {customerKey}\nProvider: {provider}\nQuestion: {question}\n\nMCP tool results:\n{payload}";
             var llm = await openAi.ChatAsync(system, user, ct);
             if (!string.IsNullOrWhiteSpace(llm))
             {
-                return (llm.Trim(), true);
+                return (llm.Trim(), true, null);
             }
+
+            llmSkipReason =
+                "Company LLM is configured but returned no answer (empty response or Azure OpenAI call failed). Check deployment name, API key, and logs. Showing MCP tool result below.";
         }
 
-        // Deterministic local synthesis when Azure OpenAI is not configured
+        // LLM not hit → return MCP tool results directly, with exact reason shown first
         var sb = new StringBuilder();
-        sb.AppendLine($"**MCP bridge** · `{customerKey}` · {provider}" + (openAi.IsConfigured ? "" : " · _(local synthesis — configure Azure OpenAI for company LLM)_"));
+        sb.AppendLine("⚠️ **Company LLM not used**");
+        sb.AppendLine(llmSkipReason);
         sb.AppendLine();
+        sb.AppendLine($"**MCP tool result** · `{customerKey}` · {provider}");
+        sb.AppendLine();
+
+        var anyOk = false;
+        var anyFail = false;
         foreach (var r in results)
         {
-            sb.AppendLine($"### `{r.ToolName}`");
+            sb.AppendLine($"### MCP `{r.ToolName}` — {(r.Ok ? "OK" : "FAILED")}");
             if (!r.Ok)
             {
-                sb.AppendLine(r.Error ?? r.Summary);
+                anyFail = true;
+                sb.AppendLine($"**What is wrong:** {r.Error ?? r.Summary}");
+                if (!string.IsNullOrWhiteSpace(r.Summary) && !string.Equals(r.Summary, r.Error, StringComparison.Ordinal))
+                {
+                    sb.AppendLine(r.Summary);
+                }
             }
             else
             {
+                anyOk = true;
                 sb.AppendLine(r.Summary);
                 AppendReadablePayload(sb, r);
             }
@@ -205,8 +228,17 @@ public sealed class TenantMcpBridgeService(
             sb.AppendLine();
         }
 
-        sb.AppendLine("_Ask follow-ups like “show opportunities” or “Planview usage” — each question routes through MCP again._");
-        return (sb.ToString().Trim(), false);
+        if (!anyOk && anyFail)
+        {
+            sb.AppendLine("**Nothing usable returned from MCP.** Fix the connection or tool error above, then ask again.");
+        }
+        else if (!anyOk && !anyFail)
+        {
+            sb.AppendLine("**No MCP tools ran.** Reconnect the tenant or ask a more specific Salesforce/Planview question.");
+        }
+
+        sb.AppendLine("_MCP data above is unprocessed by the company LLM. Configure Azure OpenAI to get a natural-language answer._");
+        return (sb.ToString().Trim(), false, llmSkipReason);
     }
 
     private static void AppendReadablePayload(StringBuilder sb, TenantMcpToolResult result)

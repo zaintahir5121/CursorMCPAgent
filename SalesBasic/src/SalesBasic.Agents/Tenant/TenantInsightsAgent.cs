@@ -87,8 +87,20 @@ public sealed class TenantInsightsAgent(
         sb.AppendLine();
         if (bridge.ToolsUsed.Count > 0)
         {
-            sb.AppendLine($"_MCP tools: {string.Join(", ", bridge.ToolsUsed.Select(t => $"`{t}`"))}" +
-                          (bridge.UsedLlm ? " · answered by company LLM" : " · local synthesis (set Azure OpenAI for LLM)") + "_");
+            var llmNote = bridge.UsedLlm
+                ? "answered by company LLM"
+                : $"MCP tool result only — {bridge.LlmSkipReason ?? "company LLM was not used"}";
+            sb.AppendLine($"_MCP tools: {string.Join(", ", bridge.ToolsUsed.Select(t => $"`{t}`"))} · {llmNote}_");
+        }
+
+        if (bridge.ToolResults.Any(t => !t.Ok))
+        {
+            sb.AppendLine();
+            sb.AppendLine("**MCP errors:**");
+            foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
+            {
+                sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
+            }
         }
 
         sb.AppendLine();

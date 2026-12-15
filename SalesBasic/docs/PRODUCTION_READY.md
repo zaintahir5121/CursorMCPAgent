@@ -83,7 +83,7 @@ SDR tools (`discovery_*`, `knowledge_*`, `advisory_*`) remain available for Copi
 Register `{Public Base URL}/api/connections/planview/callback`, paste Client ID/Secret + URLs into Settings.
 
 ### Company LLM
-Set Azure OpenAI endpoint + API key + chat deployment. Without it, the bridge still runs MCP tools and uses a clear local synthesis (label shown in chat).
+Set Azure OpenAI endpoint + API key + chat deployment. If the company LLM is **not configured** or the call **fails**, chat still returns the **MCP tool result** and shows exactly why the LLM was skipped (no silent failure).
 
 Keep **`AllowDemoIntegrations=false`** in production.
 
@@ -163,5 +163,6 @@ Flows & credentials: [`HOW_IT_WORKS.md`](HOW_IT_WORKS.md)
 | `missing required code challenge` | Current build + PKCE; restart; Connect again |
 | Connect not configured | Save Client ID/Secret + Public Base URL |
 | Chat still advisory | Complete Allow; confirm connection list |
-| “local synthesis” in reply | Configure Azure OpenAI for company LLM |
+| “Company LLM not used” / MCP tool result only | Configure Azure OpenAI (endpoint, key, chat deployment) or fix failed LLM call |
+| MCP tool FAILED in reply | Read **What is wrong** in the reply — reconnect tenant or fix OAuth/scopes |
 | Empty Accounts | MCP OK but org empty — create sample data in Salesforce |

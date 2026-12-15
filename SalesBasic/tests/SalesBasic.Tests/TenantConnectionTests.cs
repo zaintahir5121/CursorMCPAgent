@@ -296,6 +296,13 @@ public class TenantConnectionTests
         Assert.True(ask.Connected);
         Assert.Contains("salesforce_health", ask.ToolsUsed);
         Assert.False(string.IsNullOrWhiteSpace(ask.Answer));
+        // Tests run without Azure OpenAI → must return MCP tool result and say LLM was skipped
+        Assert.False(ask.UsedLlm);
+        Assert.True(ask.ReturnedMcpToolResultDirectly);
+        Assert.Equal("mcp-tool-result", ask.Mode);
+        Assert.Contains("Company LLM is not configured", ask.LlmSkipReason);
+        Assert.Contains("Company LLM not used", ask.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("MCP tool result", ask.Answer, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

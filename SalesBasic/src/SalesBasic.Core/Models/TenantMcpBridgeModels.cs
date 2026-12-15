@@ -15,7 +15,8 @@ public sealed class TenantMcpToolResult
 }
 
 /// <summary>
-/// Final bridge answer: MCP tool data processed by the company's LLM (or deterministic fallback).
+/// Final bridge answer: MCP tool data processed by the company's LLM when available;
+/// otherwise the raw MCP tool result with an explicit reason the LLM was skipped.
 /// </summary>
 public sealed class TenantMcpBridgeReply
 {
@@ -23,9 +24,14 @@ public sealed class TenantMcpBridgeReply
     public string Provider { get; set; } = string.Empty;
     public IReadOnlyList<string> ToolsUsed { get; set; } = [];
     public IReadOnlyList<TenantMcpToolResult> ToolResults { get; set; } = [];
-    /// <summary>User-facing answer after LLM (or local) synthesis of MCP payloads.</summary>
+    /// <summary>User-facing answer (LLM prose when UsedLlm; otherwise MCP tool result text).</summary>
     public string Answer { get; set; } = string.Empty;
     public bool UsedLlm { get; set; }
+    /// <summary>True when MCP tools ran but company LLM was not used.</summary>
+    public bool ReturnedMcpToolResultDirectly { get; set; }
+    /// <summary>Exact reason LLM was skipped, e.g. not configured or call failed.</summary>
+    public string? LlmSkipReason { get; set; }
     public bool Connected { get; set; }
+    /// <summary>mcp-llm | mcp-tool-result | not-connected</summary>
     public string Mode { get; set; } = "mcp-bridge";
 }
