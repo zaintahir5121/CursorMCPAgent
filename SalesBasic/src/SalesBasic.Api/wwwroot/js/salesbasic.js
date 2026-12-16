@@ -47,11 +47,18 @@
   const signInLink = document.getElementById("signInLink");
   if (signInLink) {
     fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
-      if (!res.ok) return;
-      const me = await res.json();
-      signInLink.textContent = me.email || "Sales desk";
-      signInLink.href = "/";
-      signInLink.title = "You are on Sales Basic";
+      if (!res.ok) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      signInLink.textContent = "Sign out";
+      signInLink.href = "/login.html";
+      signInLink.title = "Sign out";
+      signInLink.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+        location.href = "/login.html";
+      });
     }).catch(() => {});
   }
 
@@ -149,6 +156,10 @@
     setBusy(true, "Starting…");
     try {
       const res = await fetch("/api/chat/start", { method: "POST", credentials: "include" });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
@@ -204,6 +215,8 @@
     if (!quiet) {
       appendMessage("user", extras.display || text);
       renderQuickReplies([]);
+    } else if (extras.display) {
+      appendMessage("user", extras.display);
     }
     setBusy(true, quiet ? "Saving…" : "Thinking…");
     try {
@@ -225,6 +238,10 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
@@ -233,7 +250,7 @@
       paintDeal(data);
       paintPlay(data);
       paintSurvey(data);
-      if (!quiet || (data.reply && data.reply.trim() && !data.survey)) {
+      if (!quiet || (data.reply && data.reply.trim())) {
         appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
       }
       if (!quiet) {
@@ -317,26 +334,17 @@
       paintSurveyEditor(card, survey);
       return;
     }
-    const title = document.createElement("h2");
-    title.textContent = survey.title || "A few questions";
-    const progress = document.createElement("p");
-    progress.className = "survey-progress";
-    progress.textContent = `Step ${(survey.step || 0) + 1} of ${survey.total || 1}`;
     const prompt = document.createElement("p");
     prompt.className = "survey-prompt";
     prompt.textContent = question.prompt;
     const options = document.createElement("div");
     options.className = "survey-options";
-    let picked = question.answer || "";
     (question.options || []).forEach((option) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = option;
-      if (picked && picked.toLowerCase() === option.toLowerCase()) btn.className = "picked";
       btn.addEventListener("click", () => {
-        picked = option;
-        options.querySelectorAll("button").forEach((el) => el.classList.remove("picked"));
-        btn.classList.add("picked");
+        sendMessage(`survey-next:${survey.id}:${question.id}:${option}`, { quiet: true, display: option });
       });
       options.appendChild(btn);
     });
@@ -344,22 +352,14 @@
     actions.className = "survey-actions";
     const skip = document.createElement("button");
     skip.type = "button";
-    skip.textContent = "Skip";
-    skip.addEventListener("click", () => sendMessage("skip survey", { display: "Skip" }));
+    skip.textContent = "Not now";
+    skip.addEventListener("click", () => sendMessage("skip survey", { display: "Not now" }));
     const edit = document.createElement("button");
     edit.type = "button";
     edit.textContent = "Edit questions";
     edit.addEventListener("click", () => sendMessage("edit survey", { display: "Edit questions" }));
-    const next = document.createElement("button");
-    next.type = "button";
-    next.className = "survey-save";
-    next.textContent = survey.last ? "Finish" : "Next";
-    next.addEventListener("click", () => {
-      if (!picked) return;
-      sendMessage(`survey-next:${survey.id}:${question.id}:${picked}`, { quiet: true, display: picked });
-    });
-    actions.append(skip, edit, next);
-    card.append(title, progress, prompt, options, actions);
+    actions.append(skip, edit);
+    card.append(prompt, options, actions);
   }
 
   function paintSurveyEditor(card, survey) {
@@ -725,6 +725,7 @@
     let rec = null;
     let voice = null;
     let speakGen = 0;
+    let speakStartedAt = 0;
     let speakTimer = null;
     let micBlocked = false;
     let loopOn = false;
@@ -834,16 +835,37 @@
       if (face && text) face.setAttribute("aria-label", text);
     }
 
+    function voiceScore(item) {
+      const name = item?.name || "";
+      const lang = item?.lang || "";
+      let score = 0;
+      if (/^en/i.test(lang)) score += 4;
+      if (/en[-_]GB|en[-_]US/i.test(lang)) score += 2;
+      if (/natural|neural|premium|enhanced|online/i.test(name)) score += 10;
+      if (/aria|jenny|samantha|libby|sara|natasha|serena|fiona|karen|moira|zira|female|woman/i.test(name)) score += 5;
+      if (/\bmale\b|david|mark/i.test(name)) score -= 4;
+      if (/espeak|compact/i.test(name)) score -= 6;
+      return score;
+    }
+
     function pickVoice() {
       const synth = window.speechSynthesis;
       if (!synth) return null;
       const voices = synth.getVoices() || [];
-      const female = /aria|jenny|samantha|zira|libby|sara|natasha|female|woman|karen|moira|serena/i;
-      voice = voices.find((item) => female.test(item.name) && /^en/i.test(item.lang))
-        || voices.find((item) => female.test(item.name))
-        || voices.find((item) => /^en/i.test(item.lang))
-        || null;
+      voice = voices.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
       return voice;
+    }
+
+    function looksLikeEcho(said) {
+      const stop = new Set(["what", "about", "the", "and", "for", "you", "your", "how", "can", "does", "with", "that", "this", "from", "just", "please"]);
+      const words = (value) => value.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 3 && !stop.has(word));
+      const heard = words(said);
+      const spoken = new Set(words(lips.text || ""));
+      if (!heard.length) {
+        const plain = said.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        return (lips.text || "").toLowerCase().includes(plain);
+      }
+      return heard.every((word) => spoken.has(word));
     }
 
     function stopListen() {
@@ -852,7 +874,7 @@
     }
 
     function startListen() {
-      if (!open || muted || speaking || busy) return;
+      if (!open || muted || busy) return;
       const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!Rec) {
         setMode("idle");
@@ -875,7 +897,7 @@
         rec.onend = () => {
           if (!listening) return;
           setTimeout(() => {
-            if (!listening || speaking || muted || busy) return;
+            if (!listening || muted || busy) return;
             try { rec.start(); } catch { /* already running */ }
           }, 250);
         };
@@ -887,7 +909,7 @@
     }
 
     function onHeard(ev) {
-      if (!listening || speaking || busy) return;
+      if (!listening || busy) return;
       let interim = "";
       let finalText = "";
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -896,9 +918,14 @@
         else interim += piece;
       }
       const live = (interim || finalText).trim();
-      if (live) setCaption(live);
+      if (live && !speaking) setCaption(live);
       const said = finalText.trim().replace(/\s+/g, " ");
       if (said.length < 2) return;
+      if (speaking) {
+        if (Date.now() - speakStartedAt < 800 || looksLikeEcho(said) || said.split(/\s+/).length < 2) return;
+        sendMessage(said, { display: said });
+        return;
+      }
       const key = said.toLowerCase();
       const now = Date.now();
       if (key === lastSent && now - lastSentAt < 4000) return;
@@ -961,8 +988,8 @@
       const chosen = pickVoice();
       if (chosen) utter.voice = chosen;
       utter.lang = chosen?.lang || "en-US";
-      utter.rate = 0.96;
-      utter.pitch = 1.05;
+      utter.rate = 0.9;
+      utter.pitch = 1;
       utter.onboundary = (ev) => {
         if (gen !== speakGen || typeof ev.charIndex !== "number") return;
         lips.index = ev.charIndex;
@@ -979,8 +1006,9 @@
       if (!plain || !open) return;
       const gen = ++speakGen;
       if (speakTimer) clearTimeout(speakTimer);
-      stopListen();
+      speakStartedAt = Date.now();
       speaking = true;
+      if (!listening) startListen();
       sayNext(gen, sentences(plain));
     }
 

@@ -22,14 +22,14 @@ public static class AgOneInsight
 
         if (salesforce && planview)
         {
-            return "AG ONE can help on both. On Salesforce that is the pipeline and the seller follow-up. On Planview that is the delivery work behind the deal. Sales Basic is the AG ONE agent, and it will use AG ONE notes from the knowledge base as soon as they are there.";
+            return "AG ONE can help on the Salesforce pipeline and the Planview delivery behind it.";
         }
 
         if (planview)
         {
-            return "Your Planview work is where AG ONE can help: delivery dates, resources, and the portfolio view. Sales Basic is the AG ONE agent for that, and it will use AG ONE notes from the knowledge base as soon as they are there.";
+            return "AG ONE can help with Planview delivery.";
         }
 
-        return "Your Salesforce work is where AG ONE can help: the pipeline, the forecast, and the follow-up sellers already do in Salesforce. Sales Basic is the AG ONE agent for that, and it will use AG ONE notes from the knowledge base as soon as they are there.";
+        return "AG ONE can help with the Salesforce pipeline.";
     }
 }

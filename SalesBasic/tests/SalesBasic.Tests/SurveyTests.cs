@@ -15,10 +15,12 @@ public class SurveyTests
     [Fact]
     public void Different_questions_match_different_surveys()
     {
-        Assert.Equal(CustomerSurvey.Salesforce, CustomerSurvey.Match("What is Agentforce?"));
-        Assert.Equal(CustomerSurvey.Planview, CustomerSurvey.Match("How does AdaptiveWork handle resources?"));
+        Assert.Null(CustomerSurvey.Match("What is Agentforce?"));
+        Assert.Null(CustomerSurvey.Match("How does AdaptiveWork handle resources?"));
+        Assert.Null(CustomerSurvey.Match("How does Planview work with Salesforce?"));
         Assert.Equal(CustomerSurvey.Buying, CustomerSurvey.Match("What should we buy for a new team?"));
-        Assert.Equal(CustomerSurvey.Together, CustomerSurvey.Match("How does Planview work with Salesforce?"));
+        Assert.Equal(CustomerSurvey.Planview, CustomerSurvey.Match("Help us choose Planview for our team"));
+        Assert.Equal(CustomerSurvey.Together, CustomerSurvey.Match("Help us choose Salesforce and Planview for our team"));
         Assert.Null(CustomerSurvey.Match("Book a meeting"));
     }
 
@@ -44,11 +46,9 @@ public class SurveyTests
             SessionId = start.SessionId,
             Message = "What is Agentforce?"
         });
-        Assert.Equal(CustomerSurvey.Salesforce, salesforce.Survey?.Id);
-        Assert.Equal(0, salesforce.Survey!.Step);
-        Assert.NotNull(salesforce.Survey.Current);
-        Assert.Single(salesforce.Survey.Questions);
-        Assert.False(salesforce.Survey.Last);
+        Assert.Null(salesforce.Survey);
+        Assert.InRange(salesforce.Reply.Length, 1, 200);
+        Assert.Empty(salesforce.ConnectActions);
 
         var meeting = await coordinator.StartAsync();
         var booked = await coordinator.HandleAsync(new ChatRequest
@@ -80,7 +80,8 @@ public class SurveyTests
             Message = $"survey-next:buying:{first.Id}:Salesforce"
         });
         Assert.Equal(1, next.Survey?.Step);
-        Assert.Equal("", next.Reply);
+        Assert.False(string.IsNullOrWhiteSpace(next.Reply));
+        Assert.DoesNotContain("Step", next.Reply, StringComparison.OrdinalIgnoreCase);
 
         var denied = await coordinator.HandleAsync(new ChatRequest
         {
@@ -106,9 +107,10 @@ public class SurveyTests
         var pv = await coordinator.HandleAsync(new ChatRequest
         {
             SessionId = planview.SessionId,
-            Message = "How does Planview schedule work?"
+            Message = "Help us choose Planview for our team"
         });
         Assert.Equal(CustomerSurvey.Planview, pv.Survey?.Id);
+        Assert.Contains("?", pv.Reply);
     }
 
     [Fact]

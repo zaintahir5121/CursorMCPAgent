@@ -144,6 +144,28 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:En
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    if (IsPublicPath(context.Request.Path) || context.User.Identity?.IsAuthenticated == true)
+    {
+        await next();
+        return;
+    }
+
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    var back = (context.Request.PathBase + context.Request.Path + context.Request.QueryString).ToString();
+    if (string.IsNullOrWhiteSpace(back))
+    {
+        back = "/";
+    }
+
+    context.Response.Redirect("/login.html?returnUrl=" + Uri.EscapeDataString(back));
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -190,6 +212,33 @@ app.MapGet("/api/health", (IIntegrationSettings settings) =>
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+static bool IsPublicPath(PathString path)
+{
+    var value = path.Value ?? "";
+    if (value.Equals("/login.html", StringComparison.OrdinalIgnoreCase)
+        || value.Equals("/favicon.svg", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    if (value.StartsWith("/css/", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/js/", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/api/auth", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/api/health", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/api/calendly", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/signin-oidc", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/signout", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("/mcp", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    return value.StartsWith("/api/connections/", StringComparison.OrdinalIgnoreCase)
+           && value.Contains("/callback", StringComparison.OrdinalIgnoreCase);
+}
 
 static void MapSecret(ConfigurationManager configuration, string envName, string configKey)
 {

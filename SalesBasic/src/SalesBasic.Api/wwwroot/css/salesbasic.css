@@ -913,6 +913,17 @@ body.chat-only .chat-rail { display: none !important; }
   min-height: 100vh;
   padding: 40px 28px;
 }
+.ai-auth-simple {
+  grid-template-columns: minmax(280px, 440px);
+  justify-content: center;
+}
+.ai-auth-simple h1 {
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
 .ai-back {
   display: inline-block;
   margin-bottom: 28px;
@@ -1151,10 +1162,25 @@ body.chat-only .chat-rail { display: none !important; }
   margin: 0 auto;
   width: 100%;
 }
-body.piper-home.chat-home { overflow-x: hidden; overflow-y: auto; height: auto; }
-body.piper-home .app-shell { height: auto; max-height: none; min-height: 100dvh; }
-body.piper-home .chat-main { height: auto; max-height: none; min-height: 100dvh; }
-body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
+body.piper-home.chat-home { overflow: hidden; height: 100dvh; }
+body.piper-home .app-shell { height: 100dvh; max-height: 100dvh; min-height: 0; }
+body.piper-home .chat-main { height: 100dvh; max-height: 100dvh; min-height: 0; }
+body.piper-home .widget-messages { flex: 1 1 auto; min-height: 0; }
+.chat-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+.chat-thread {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .composer button.talk-agent {
   width: auto;
   height: 48px;
@@ -1173,19 +1199,17 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
 .composer button.talk-agent[aria-pressed="true"] { background: #163e8a; }
 .agent-call[hidden] { display: none !important; }
 .agent-call {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 30;
-  width: min(260px, calc(100vw - 24px));
+  position: relative;
+  flex: 0 0 200px;
+  width: 200px;
+  align-self: flex-end;
+  z-index: 2;
   margin: 0;
-  padding: 10px;
+  padding: 8px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(31, 80, 175, 0.16);
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
-  display: grid;
-  gap: 8px;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18);
 }
 .agent-frame {
   position: relative;
@@ -1198,14 +1222,11 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
 }
 .agent-call.is-speaking .agent-frame {
   box-shadow: 0 0 0 3px rgba(31, 80, 175, 0.55);
 }
-body.agent-open .composer,
-body.agent-open .widget-messages,
-body.agent-open .quick-replies { padding-right: 292px; }
-body.agent-open .survey-card { margin-right: 276px; }
 .agent-state {
   position: absolute;
   top: 10px;
@@ -1360,10 +1381,7 @@ body.agent-open .survey-card { margin-right: 276px; }
   .piper-rail { min-height: 0; }
   .deal-card { margin-top: 0; }
   .chat-main { height: auto; min-height: 70vh; }
-  .agent-call { width: min(200px, calc(100vw - 20px)); right: 10px; bottom: 10px; }
+  .chat-stage { flex-direction: column; }
+  .agent-call { width: min(200px, 46vw); flex-basis: min(200px, 46vw); }
   .composer button.talk-agent { font-size: 0.72rem; padding: 0 8px; }
-  body.agent-open .composer,
-  body.agent-open .widget-messages,
-  body.agent-open .quick-replies,
-  body.agent-open .survey-card { padding-right: 16px; }
 }

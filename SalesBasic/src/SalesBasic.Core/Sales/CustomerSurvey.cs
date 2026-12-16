@@ -33,13 +33,17 @@ public static class CustomerSurvey
         }
 
         var lower = message.Trim().ToLowerInvariant();
-        var asks = lower.Contains('?')
-                   || lower.Contains("what ")
-                   || lower.Contains("how ")
-                   || lower.Contains("which ")
-                   || lower.Contains("recommend")
-                   || lower.Contains("buy");
-        if (!asks)
+        var requirement = lower.Contains("what should we buy")
+                          || lower.Contains("what should i buy")
+                          || lower.Contains("what to buy")
+                          || lower.Contains("which package")
+                          || lower.Contains("recommend a package")
+                          || lower.Contains("help us choose")
+                          || lower.Contains("help me choose")
+                          || lower.Contains("for our team")
+                          || lower.Contains("our requirements")
+                          || lower.Contains("our requirement");
+        if (!requirement)
         {
             return null;
         }

@@ -68,10 +68,6 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
                         ?? session.Metadata.GetValueOrDefault("boundCustomerKey");
         var provider = session.Prospect.BoundProvider
                        ?? session.Metadata.GetValueOrDefault("boundProvider");
-        if (!string.IsNullOrWhiteSpace(tenantKey) && !reply.Contains(tenantKey, StringComparison.OrdinalIgnoreCase))
-        {
-            reply += SalesReplyStyle.TenantInvite(provider, tenantKey);
-        }
 
         var quick = string.IsNullOrWhiteSpace(tenantKey)
             ? new[] { "More details", "Recommend a package", "Book a meeting", "Talk to sales" }

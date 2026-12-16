@@ -189,9 +189,7 @@ public sealed class TenantInsightsAgent(
     private async Task<AgentResult> AdvisoryOnlyAsync(ConversationSession session, string userMessage, CancellationToken ct)
     {
         var lower = userMessage.ToLowerInvariant();
-        var needsConnect = LooksLikeNeedsConnect(lower)
-                           || IsOrgInsightIntent(lower)
-                           || IsLiveCrmQuestion(lower);
+        var needsConnect = IsOrgInsightIntent(lower) || IsLiveCrmQuestion(lower);
 
         var sb = new StringBuilder();
         var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), session.Metadata.GetValueOrDefault("survey-context"), ct);

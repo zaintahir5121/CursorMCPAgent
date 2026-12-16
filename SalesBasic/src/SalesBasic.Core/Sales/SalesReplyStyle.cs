@@ -75,8 +75,8 @@ public static class SalesReplyStyle
     public static string SystemPrompt(bool detailed, string focus)
     {
         var length = detailed
-            ? "The customer asked for more detail. Use two short paragraphs. Stay under 170 words."
-            : "Keep it short: two or three plain sentences. Stay under 80 words.";
+            ? "The customer asked for more detail. Use two short paragraphs. Stay under 120 words."
+            : "Answer in one or two short sentences. Stay under 200 characters. Do not add a second topic.";
 
         return $"""
             You are Sales Basic, the AG ONE sales agent for Salesforce and Planview. AG ONE grows sales on the products the customer already runs. Sound like a seller talking to a customer: specific, warm, and easy to read.
@@ -92,7 +92,48 @@ public static class SalesReplyStyle
             """;
     }
 
-    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 220;
+    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 80;
+
+    /// <summary>
+    /// Product answers stay within 200 characters unless the customer asked for more.
+    /// </summary>
+    public static string Limit(string? reply, bool detailed)
+    {
+        var text = AsPlainChat(reply);
+        if (detailed || string.IsNullOrWhiteSpace(text))
+        {
+            return text;
+        }
+
+        var flat = string.Join(' ', text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Select(part => part.Trim()));
+        while (flat.Contains("  ", StringComparison.Ordinal))
+        {
+            flat = flat.Replace("  ", " ", StringComparison.Ordinal);
+        }
+
+        flat = flat.Trim();
+        const int max = 200;
+        if (flat.Length <= max)
+        {
+            return flat;
+        }
+
+        var end = flat.LastIndexOfAny(['.', '!', '?'], max - 1);
+        if (end >= 40)
+        {
+            return flat[..(end + 1)].Trim();
+        }
+
+        var space = flat.LastIndexOf(' ', Math.Min(max - 1, flat.Length - 1));
+        var cut = space >= 40 ? space : max - 1;
+        var piece = flat[..cut].Trim().TrimEnd(',', ';', ':', '-', '—');
+        if (piece.Length > max - 1)
+        {
+            piece = piece[..(max - 1)].TrimEnd();
+        }
+
+        return piece.EndsWith('.') || piece.EndsWith('!') || piece.EndsWith('?') ? piece : piece + ".";
+    }
 
     /// <summary>Drops the old Answer / Next template if a reply still has it.</summary>
     public static string AsPlainChat(string? reply)

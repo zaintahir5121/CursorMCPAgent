@@ -45,8 +45,7 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **Sales Basic**, the AG ONE agent for {_options.CompanyName}.\n\n" +
-                      "Ask about Salesforce or Planview, what to buy, or a meeting. Talk to AI Agent and she listens, then speaks the same answer. A company of 500 or more people qualifies as a lead.\n\n" +
+            Content = $"Hi, I'm Sales Basic, your AG ONE agent for {_options.CompanyName}. Ask about Salesforce, Planview, what to buy, or a meeting.\n\n" +
                       (afterHours
                           ? "_The sales team is offline. I can still answer and book a time._"
                           : string.Empty),
@@ -513,6 +512,7 @@ public sealed class SalesCoordinator(
     private async Task<ChatResponse> WithSurvey(ChatResponse response, ConversationSession session, CancellationToken ct, bool offer = true)
     {
         var editing = session.Metadata.ContainsKey("survey-editing");
+        var opened = false;
         if (offer && !editing && !session.Metadata.ContainsKey("survey-active"))
         {
             var last = session.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
@@ -523,6 +523,7 @@ public sealed class SalesCoordinator(
             {
                 session.Metadata["survey-active"] = matched;
                 session.Metadata["survey-step"] = "0";
+                opened = true;
                 await sessions.SaveAsync(session, ct);
             }
         }
@@ -543,6 +544,22 @@ public sealed class SalesCoordinator(
         }
 
         response.Survey = CustomerSurvey.ToStep(definition, record.Sheet(surveyId), step, editing);
+        if (!editing && response.Survey.Current is { } current
+            && (opened || string.IsNullOrWhiteSpace(response.Reply)))
+        {
+            response.Reply = current.Prompt.Trim();
+            response.QuickReplies = [];
+            response.ConnectActions = [];
+            var saved = session.Messages.LastOrDefault(m => m.Role == "assistant");
+            if (saved is not null)
+            {
+                saved.Content = response.Reply;
+                saved.Agent = "survey";
+            }
+
+            await sessions.SaveAsync(session, ct);
+        }
+
         return response;
     }
 
@@ -1253,6 +1270,28 @@ public sealed class SalesCoordinator(
         return extras.Count == 0 ? reply : $"{reply.Trim()} {string.Join(" ", extras)}".Trim();
     }
 
+    private static string PresentReply(ConversationSession session, string reply, string agent)
+    {
+        var lastUser = session.Messages.LastOrDefault(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase))?.Content;
+        var detailed = SalesReplyStyle.WantsMoreDetail(lastUser);
+        var product = agent is "knowledge" or "pitch" or "licensing" or "recommendation";
+        var body = SalesReplyStyle.AsPlainChat(reply);
+        if (product && !detailed)
+        {
+            body = SalesReplyStyle.Limit(body, detailed: false);
+        }
+
+        var combined = WithLeadNotes(session, body);
+        if (!product || detailed || combined.Length <= 200
+            || combined.Contains("qualifies", StringComparison.OrdinalIgnoreCase)
+            || combined.Contains("not created", StringComparison.OrdinalIgnoreCase))
+        {
+            return combined;
+        }
+
+        return SalesReplyStyle.Limit(combined, detailed: false);
+    }
+
     private static ChatResponse ToResponse(
         ConversationSession session,
         string reply,
@@ -1264,7 +1303,7 @@ public sealed class SalesCoordinator(
         SessionId = session.SessionId,
         Stage = session.Stage,
         ActiveGoal = session.ActiveGoal,
-        Reply = SalesReplyStyle.AsPlainChat(WithLeadNotes(session, reply)),
+        Reply = PresentReply(session, reply, agent),
         Agent = agent,
         QuickReplies = quickReplies,
         Prospect = session.Prospect,
