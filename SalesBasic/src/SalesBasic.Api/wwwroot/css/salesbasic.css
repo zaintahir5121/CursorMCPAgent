@@ -805,8 +805,8 @@ body.chat-only .chat-rail { display: none !important; }
   border-radius: 18px;
   padding: 22px 24px;
 }
-.guide-card h2 { font-family: var(--font-display); margin: 0 0 10px; font-size: 1.35rem; }
-.guide-card h3 { margin: 18px 0 8px; font-size: 1.02rem; color: var(--sb-primary); }
+.guide-card h2 { font-family: var(--font-display); margin: 0 0 10px; font-size: 1.35rem; scroll-margin-top: 24px; }
+.guide-card h3 { margin: 18px 0 8px; font-size: 1.02rem; color: var(--sb-primary); scroll-margin-top: 24px; }
 .guide-card ol, .guide-card ul { color: var(--sb-ink); line-height: 1.55; padding-left: 1.2rem; }
 .guide-card pre {
   background: #0f1b33;

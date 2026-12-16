@@ -32,7 +32,7 @@
       </p>
       <div class="guide-jump">
         <a class="btn-primary" href="#salesforce">Salesforce</a>
-        <a class="btn-ghost" href="#planview">Planview guide</a>
+        <a class="btn-ghost" href="#planview-trial">Planview trial</a>
         <a class="btn-ghost" href="/integrations.html">Integrations</a>
         <a class="btn-ghost" href="#urls">Where to get URLs</a>
         <a class="btn-ghost" href="#bridge">Bridge &amp; chat</a>
@@ -115,6 +115,8 @@
         <strong>If not connected</strong>
         <p>SalesBasic says <em>not connected</em> and stays in advisory (RAG) mode. It will not use dummy CRM rows or demo tokens.</p>
       </div>
+      <h3>6. The next Salesforce customer</h3>
+      <p>Each customer has their own org. Repeat steps 1–5 with that org’s My Domain and a new customer key. One Connected App serves every customer. <a href="/integrations.html">Integrations</a> lists them separately, and Disconnect removes only the org you choose.</p>
     </section>
 
     <section id="bridge" class="guide-card">
@@ -130,9 +132,34 @@
     </section>
 
     <section id="planview" class="guide-card">
-      <h2>Planview connect guide</h2>
-      <p>Use this when a customer admin needs to connect AdaptiveWork or Planview so SalesBasic can read health, purchased products, and usage. The admin signs in on Planview. SalesBasic stores only the refresh token.</p>
-      <h3>1. Collect the OAuth app values</h3>
+      <h2>Planview — create a trial, then connect it</h2>
+      <p>Open one Planview tenant, connect it, then repeat the connect for every other customer with their own tenant and their own customer key. Sales Basic stores the refresh token only. The password stays on Planview.</p>
+
+      <h3 id="planview-trial">1. Create the trial</h3>
+      <p>Planview publishes the trial list on <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">planview.com/demos</a>. Two products can be opened by you, with no credit card, for 30 days:</p>
+      <ul>
+        <li><a href="https://www.planview.com/products-solutions/products/agileplace/get-agileplace/" target="_blank" rel="noopener">AgilePlace trial</a> — Kanban boards, formerly LeanKit</li>
+        <li><a href="https://www.planview.com/products-solutions/products/projectplace/enterprise-trial/" target="_blank" rel="noopener">ProjectPlace trial</a> — projects, boards, and documents</li>
+      </ul>
+      <p>AdaptiveWork (formerly Clarizen) is the product this agent’s default OAuth host is set up for. Planview does not offer that as an instant signup on the demos page. Request it from <a href="https://www.planview.com/products-solutions/products/adaptivework/" target="_blank" rel="noopener">the AdaptiveWork page</a> or <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">the demos page</a>. When Planview provisions the tenant, they send the login.</p>
+      <ol>
+        <li>Submit the trial form with your work email and company</li>
+        <li>Open the email from Planview and finish account setup</li>
+        <li>Sign in once on Planview and confirm you can see the workspace</li>
+      </ol>
+
+      <h3>2. Note the tenant before you connect</h3>
+      <p>Planview sign-in asks for your email, then the organization subdomain, then a password or SSO. That pattern is documented in <a href="https://success.planview.com/Planview_Admin/Getting_Started/Signing_in_to_Planview_Admin" target="_blank" rel="noopener">Signing in to Planview Admin</a>.</p>
+      <ul>
+        <li>Customer key: a stable id you choose. The company domain is the useful one, such as <code>northwind.example</code></li>
+        <li>Login host: the address in the browser after you sign in. AdaptiveWork’s common host is <code>https://app2.planview.com</code>. If your trial uses another host, that host is the one you will put in appsettings</li>
+      </ul>
+      <div class="callout">
+        <strong>Match the host to the product</strong>
+        <p>The defaults in this app are <code>https://app2.planview.com/oauth2/authorize</code>, <code>https://app2.planview.com/oauth2/token</code>, and <code>https://api.planview.com</code>. If the trial’s authorize or API address is different, set <code>PlanviewAuthUrl</code>, <code>PlanviewTokenUrl</code>, and <code>PlanviewApiBaseUrl</code> to that tenant before you connect. A mismatched host stays not connected, and the agent does not invent purchased products.</p>
+      </div>
+
+      <h3>3. Register one OAuth app</h3>
       <table>
         <thead><tr><th>Setting</th><th>Where it comes from</th></tr></thead>
         <tbody>
@@ -144,20 +171,29 @@
           <tr><td>Scopes</td><td><code>openid profile offline_access entitlements usage</code></td></tr>
         </tbody>
       </table>
-      <h3>2. Put them in appsettings and restart</h3>
+      <h3>4. Put them in appsettings and restart</h3>
       <ol>
         <li>Edit <code>appsettings.json</code> → <strong>SalesBasic</strong>, or set <code>PLANVIEW_CLIENT_ID</code>, <code>PLANVIEW_CLIENT_SECRET</code>, <code>PLANVIEW_AUTH_URL</code>, <code>PLANVIEW_TOKEN_URL</code>, <code>PLANVIEW_API_BASE_URL</code></li>
         <li>Set <code>PublicBaseUrl</code> to the origin sellers actually open (scheme, host, and port)</li>
         <li>Restart the API. There is no settings screen for these secrets</li>
       </ol>
-      <h3>3. Connect the customer</h3>
+      <h3>5. Connect this trial</h3>
       <ol>
         <li>Open <a href="/integrations.html">Integrations</a> or the chat and choose <strong>Connect Planview</strong></li>
-        <li>Customer key is a stable id you choose (company domain is a good key)</li>
-        <li>The admin signs in on Planview and clicks Allow</li>
+        <li>Customer key is the id from step 2. Login hint is the admin email, used only to open the right Planview account</li>
+        <li>The admin signs in on Planview’s page and clicks Allow. The password is not typed into Sales Basic</li>
         <li>The popup closes and the original chat confirms the connection</li>
       </ol>
-      <h3>4. Confirm it is live</h3>
+      <h3 id="planview-next">6. Connect each other customer the same way</h3>
+      <p>Do not share your trial login. The next customer uses their own Planview tenant, whether that is their trial or their production org.</p>
+      <ol>
+        <li>They create or already own their tenant, using the same trial pages above or the org they pay for</li>
+        <li>You keep the same OAuth app. You do not create a new client id per customer</li>
+        <li>Connect Planview again with a new customer key, usually that customer’s domain</li>
+        <li><a href="/integrations.html">Integrations</a> shows one row per org. Disconnect removes only that row</li>
+      </ol>
+      <p>A Salesforce customer is the same idea with a different product. Their trial signs in at <a href="https://login.salesforce.com" target="_blank" rel="noopener">login.salesforce.com</a>, and you connect it with the steps in <a href="#salesforce">Salesforce</a> and a new customer key.</p>
+      <h3>7. Confirm it is live</h3>
       <ul>
         <li><a href="/integrations.html">Integrations</a> shows Planview as connected, with the customer key and a Disconnect button</li>
         <li><code>GET /api/connections/{customerKey}/planview/health</code></li>

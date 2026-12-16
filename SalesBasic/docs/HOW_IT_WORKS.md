@@ -81,9 +81,11 @@ Full screenshots-level steps: **connect-guide.html → Salesforce (Gmail trial)*
 2. Chunks → embeddings → local vectors (and Azure AI Search when configured)  
 3. Chat: “What does the handbook say about …?”
 
-### D. Planview health / bought / usage
+### D. Planview trial, then health / bought / usage
 
-1. Connect Planview for `helixops.example` (demo or live)  
+Open a tenant first. Self-serve 30-day trials, no card, are listed on [planview.com/demos](https://www.planview.com/demos/): [AgilePlace](https://www.planview.com/products-solutions/products/agileplace/get-agileplace/) and [ProjectPlace](https://www.planview.com/products-solutions/products/projectplace/enterprise-trial/). AdaptiveWork is requested from Planview, then you sign in on the host they send. Full steps, including the next customer: [`/connect-guide.html#planview-trial`](/connect-guide.html#planview-trial).
+
+1. Connect Planview for that customer key (one OAuth app, a new key per customer)  
 2. UI buttons **Run Planview health check** / **Show purchased + usage**  
    or chat: *Run a Planview health check and show what they bought and usage*  
 3. APIs:
