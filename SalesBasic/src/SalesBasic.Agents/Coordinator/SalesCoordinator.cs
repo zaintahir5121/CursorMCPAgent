@@ -319,6 +319,12 @@ public sealed class SalesCoordinator(
         if (result.Meeting is not null)
         {
             session.Meeting = result.Meeting;
+            session.Metadata.Remove("schedulingUrl");
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.SchedulingUrl))
+        {
+            session.Metadata["schedulingUrl"] = result.SchedulingUrl;
         }
 
         if (result.TriggerHandoff || result.TriggerCrmUpsert)
@@ -635,7 +641,11 @@ public sealed class SalesCoordinator(
         var kind = packet.Prospect.IsExistingCustomer ? "existing customer" : "new customer";
         var meeting = packet.Meeting is null
             ? "No meeting is booked yet."
-            : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
+            : packet.Meeting.SlotId == "calendly-pending"
+                ? "They marked the Calendly booking done. The exact time lands when Calendly confirms."
+                : packet.Meeting.SlotId == "calendly"
+                    ? $"Calendly booked {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}."
+                    : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
         return $"""
                 **Answer**
                 I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead, the Contact, and the seller has a short brief for the first call.
@@ -699,7 +709,7 @@ public sealed class SalesCoordinator(
                       First call: {FirstCall(p)}
                       Open: {OpenQuestions(p)}
                       Package: {session.Recommendation?.Title ?? "not chosen yet"}
-                      Meeting: {(session.Meeting is null ? "not booked" : session.Meeting.StartUtc.ToString("u"))}
+                      Meeting: {(session.Meeting is null ? "not booked" : session.Meeting.SlotId == "calendly-pending" ? "Calendly — waiting for the time" : session.Meeting.StartUtc.ToString("u"))}
                       Owner: {p.TargetAccountOwner ?? "Inbound queue"}
                       """;
         return (title, seller.Trim());
@@ -864,7 +874,10 @@ public sealed class SalesCoordinator(
                || lower.Contains("schedule a meeting")
                || lower.Contains("book time")
                || lower.Contains("available slot")
-               || lower.Contains("recover meeting");
+               || lower.Contains("recover meeting")
+               || lower.Contains("i booked")
+               || lower.Contains("booked it")
+               || lower.Contains("booked on calendly");
     }
 
     private static bool IsSlotChoice(ConversationSession session, string message) =>
@@ -967,6 +980,7 @@ public sealed class SalesCoordinator(
         Qualification = session.LastQualification,
         MeetingSlots = session.OfferedSlots,
         Meeting = session.Meeting,
+        SchedulingUrl = session.Meeting is null ? session.Metadata.GetValueOrDefault("schedulingUrl") : null,
         CrmLeadId = session.CrmLeadId,
         ReadyForHandoff = ready || session.Prospect.FitScore >= 60,
         VipAlert = session.Prospect.IsVipTargetAccount,

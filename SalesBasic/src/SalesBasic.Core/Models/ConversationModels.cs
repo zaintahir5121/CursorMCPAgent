@@ -135,6 +135,8 @@ public sealed class ChatResponse
     /// <summary>In-chat admin-consent connect buttons (Salesforce / Planview).</summary>
     public IReadOnlyList<TenantConnectAction> ConnectActions { get; set; } = [];
     public string? GuideUrl { get; set; }
+    /// <summary>Calendly scheduling link for this buyer, prefilled with name, email, and session.</summary>
+    public string? SchedulingUrl { get; set; }
     /// <summary>Live deal read for the Sales Basic home: next action, risk, momentum.</summary>
     public DealRead? Deal { get; set; }
 }

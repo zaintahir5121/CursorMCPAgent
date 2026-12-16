@@ -164,6 +164,11 @@ public interface ITargetAccountDirectory
     TargetAccount? Find(string? company, string? email, string? domainHint);
 }
 
+public interface ICalendlyBooking
+{
+    Task<string?> PrepareLinkAsync(ProspectProfile prospect, string sessionId, CancellationToken ct = default);
+}
+
 public interface IMeetingScheduler
 {
     Task<IReadOnlyList<MeetingSlot>> OfferSlotsAsync(ProspectProfile prospect, int count = 3, CancellationToken ct = default);
@@ -193,6 +198,7 @@ public sealed class AgentResult
     public bool TriggerCrmUpsert { get; set; }
     public IReadOnlyList<TenantConnectAction> ConnectActions { get; set; } = [];
     public string? GuideUrl { get; set; }
+    public string? SchedulingUrl { get; set; }
 }
 
 public interface ICoordinator

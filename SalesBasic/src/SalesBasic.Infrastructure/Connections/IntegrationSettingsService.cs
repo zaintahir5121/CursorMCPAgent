@@ -215,6 +215,10 @@ public sealed class IntegrationSettingsService : IIntegrationSettings
         GraphClientSecret = s.GraphClientSecret,
         GraphMailboxUser = s.GraphMailboxUser,
         MeetingDurationMinutes = s.MeetingDurationMinutes,
-        EntraAdminConsentScopes = s.EntraAdminConsentScopes
+        EntraAdminConsentScopes = s.EntraAdminConsentScopes,
+        CalendlySchedulingUrl = s.CalendlySchedulingUrl,
+        CalendlyApiToken = s.CalendlyApiToken,
+        CalendlyEventTypeUri = s.CalendlyEventTypeUri,
+        CalendlyWebhookSigningKey = s.CalendlyWebhookSigningKey
     };
 }

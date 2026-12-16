@@ -80,6 +80,15 @@ public sealed class SalesBasicOptions
     public int MeetingDurationMinutes { get; set; } = 30;
     public string EntraAdminConsentScopes { get; set; } = "https://graph.microsoft.com/.default";
 
+    /// <summary>Public Calendly link, for example https://calendly.com/your-team/sales. This is enough to book.</summary>
+    public string CalendlySchedulingUrl { get; set; } = string.Empty;
+    /// <summary>Optional. When set, Sales Basic asks Calendly for a one-time scheduling link before falling back to the public URL.</summary>
+    public string CalendlyApiToken { get; set; } = string.Empty;
+    /// <summary>Optional event type URI. When empty, the token is used to pick the first active event type.</summary>
+    public string CalendlyEventTypeUri { get; set; } = string.Empty;
+    /// <summary>Signing key from the Calendly webhook subscription. Required for /api/calendly/webhook.</summary>
+    public string CalendlyWebhookSigningKey { get; set; } = string.Empty;
+
     public bool HasAzureOpenAi =>
         !string.IsNullOrWhiteSpace(AzureOpenAiApiKey) &&
         !string.IsNullOrWhiteSpace(EffectiveOpenAiEndpoint);
@@ -99,6 +108,10 @@ public sealed class SalesBasicOptions
     public bool HasPlanviewOAuthApp =>
         !string.IsNullOrWhiteSpace(PlanviewClientId) &&
         !string.IsNullOrWhiteSpace(PlanviewClientSecret);
+
+    public bool HasCalendly =>
+        !string.IsNullOrWhiteSpace(CalendlySchedulingUrl) ||
+        !string.IsNullOrWhiteSpace(CalendlyApiToken);
 
     public bool HasGraphCalendar =>
         !string.IsNullOrWhiteSpace(GraphTenantId) &&

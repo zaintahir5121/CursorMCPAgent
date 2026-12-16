@@ -1,10 +1,12 @@
 using System.Text;
+using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Options;
 
 namespace SalesBasic.Agents.Meeting;
 
-public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
+public sealed class MeetingAgent(IMeetingScheduler scheduler, ICalendlyBooking calendly, IOptions<SalesBasicOptions> options) : IAgent
 {
     public string Name => "meeting";
 
@@ -29,6 +31,11 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
 
         if (lower.Contains("recover"))
         {
+            if (options.Value.HasCalendly)
+            {
+                return await OfferCalendlyAsync(session, ct, recovered: true);
+            }
+
             var recovered = await scheduler.RecoverAbandonedAsync(session.Prospect, ct);
             session.OfferedSlots = recovered;
             return new AgentResult
@@ -42,8 +49,35 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
             };
         }
 
-        // Try book against offered slots
-        if (session.OfferedSlots.Count > 0)
+        if (IsCalendlyConfirmation(lower)
+            && session.Metadata.TryGetValue("schedulingUrl", out var offered)
+            && !string.IsNullOrWhiteSpace(offered))
+        {
+            var booked = new BookedMeeting
+            {
+                SlotId = "calendly-pending",
+                StartUtc = DateTimeOffset.UtcNow,
+                EndUtc = DateTimeOffset.UtcNow.AddMinutes(options.Value.MeetingDurationMinutes),
+                Owner = session.Prospect.TargetAccountOwner ?? "Calendly",
+                CalendarUrl = offered,
+                Status = "Booked on Calendly"
+            };
+            session.Meeting = booked;
+            return new AgentResult
+            {
+                Agent = Name,
+                ActiveGoal = SdrGoal.ClosedWonPath,
+                NextStage = ConversationStage.Handoff,
+                Meeting = booked,
+                TriggerCrmUpsert = true,
+                TriggerHandoff = true,
+                Reply = "I recorded the Calendly booking and handed it to sales. The exact time arrives when Calendly confirms.",
+                QuickReplies = ["Ask another question", "Start over"]
+            };
+        }
+
+        // Try book against offered slots. Calendly is the first path, so these slots stay for when it is not configured.
+        if (!options.Value.HasCalendly && session.OfferedSlots.Count > 0)
         {
             var booked = await scheduler.BookAsync(userMessage, session.Prospect, session.OfferedSlots, ct);
             if (booked is not null)
@@ -91,6 +125,11 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
             };
         }
 
+        if (options.Value.HasCalendly)
+        {
+            return await OfferCalendlyAsync(session, ct, recovered: false);
+        }
+
         var slots = await scheduler.OfferSlotsAsync(session.Prospect, 3, ct);
         session.OfferedSlots = slots;
         session.ActiveGoal = SdrGoal.BookMeeting;
@@ -116,4 +155,57 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler) : IAgent
             QuickReplies = slots.Select(s => s.Label).Append("Talk to sales instead").ToList()
         };
     }
+
+    private async Task<AgentResult> OfferCalendlyAsync(ConversationSession session, CancellationToken ct, bool recovered)
+    {
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            return new AgentResult
+            {
+                Agent = Name,
+                ActiveGoal = SdrGoal.Qualify,
+                NextStage = ConversationStage.Qualify,
+                Reply = "I can open Calendly in a few seconds — please share your **work email** and **company name** first.",
+                QuickReplies = []
+            };
+        }
+
+        var link = await calendly.PrepareLinkAsync(session.Prospect, session.SessionId, ct);
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            return new AgentResult
+            {
+                Agent = Name,
+                ActiveGoal = SdrGoal.BookMeeting,
+                NextStage = ConversationStage.BookMeeting,
+                Reply = "Calendly is turned on, but the scheduling link is missing. Set `CalendlySchedulingUrl` and ask me to book again.",
+                QuickReplies = ["Talk to sales instead"]
+            };
+        }
+
+        session.Metadata["schedulingUrl"] = link;
+        var opening = recovered
+            ? "The earlier booking did not finish. Here is a fresh Calendly link."
+            : "Pick a time on Calendly. Your name and email are already filled in, and the booking comes back to this chat and to the seller.";
+        var sb = new StringBuilder();
+        sb.AppendLine("**Answer**");
+        sb.AppendLine(opening);
+        sb.AppendLine();
+        sb.AppendLine("- Open the scheduler and choose a time.");
+        sb.AppendLine("- When you are done, tap **I booked it**. Calendly also sends the time on its own.");
+        sb.AppendLine();
+        sb.AppendLine($"**Next:** [Open Calendly]({link})");
+        return new AgentResult
+        {
+            Agent = Name,
+            ActiveGoal = SdrGoal.BookMeeting,
+            NextStage = ConversationStage.BookMeeting,
+            SchedulingUrl = link,
+            Reply = sb.ToString().Trim(),
+            QuickReplies = ["I booked it", "Talk to sales instead"]
+        };
+    }
+
+    private static bool IsCalendlyConfirmation(string lower) =>
+        lower.Contains("i booked") || lower.Contains("booked it") || lower.Contains("booked on calendly");
 }

@@ -51,6 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpClient(nameof(AzureOpenAiClient));
         services.AddHttpClient(nameof(SalesforceCustomerLookup));
         services.AddHttpClient(nameof(GraphMeetingScheduler));
+        services.AddHttpClient(nameof(CalendlyBookingService), client => client.Timeout = TimeSpan.FromSeconds(8));
         services.AddHttpClient(nameof(TenantOAuthService));
         services.AddHttpClient(nameof(PlanviewTenantClient));
 
@@ -67,6 +68,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<FileSalesforceConnector>();
         services.AddSingleton<ICrmConnector, HybridSalesforceConnector>();
         services.AddSingleton<IMeetingScheduler, GraphMeetingScheduler>();
+        services.AddSingleton<ICalendlyBooking, CalendlyBookingService>();
+        services.AddSingleton<CalendlyWebhookHandler>();
         services.AddSingleton<IPlanviewTenantClient, PlanviewTenantClient>();
         services.AddSingleton<ITenantMcpBridge, TenantMcpBridgeService>();
 

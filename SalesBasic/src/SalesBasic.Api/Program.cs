@@ -38,6 +38,10 @@ MapSecret(builder.Configuration, "GRAPH_TENANT_ID", "SalesBasic:GraphTenantId");
 MapSecret(builder.Configuration, "GRAPH_CLIENT_ID", "SalesBasic:GraphClientId");
 MapSecret(builder.Configuration, "GRAPH_CLIENT_SECRET", "SalesBasic:GraphClientSecret");
 MapSecret(builder.Configuration, "GRAPH_MAILBOX_USER", "SalesBasic:GraphMailboxUser");
+MapSecret(builder.Configuration, "CALENDLY_SCHEDULING_URL", "SalesBasic:CalendlySchedulingUrl");
+MapSecret(builder.Configuration, "CALENDLY_API_TOKEN", "SalesBasic:CalendlyApiToken");
+MapSecret(builder.Configuration, "CALENDLY_EVENT_TYPE_URI", "SalesBasic:CalendlyEventTypeUri");
+MapSecret(builder.Configuration, "CALENDLY_WEBHOOK_SIGNING_KEY", "SalesBasic:CalendlyWebhookSigningKey");
 MapSecret(builder.Configuration, "SALESBASIC_PUBLIC_BASE_URL", "SalesBasic:PublicBaseUrl");
 MapSecret(builder.Configuration, "TEAMS_WEBHOOK_URL", "SalesBasic:TeamsWebhookUrl");
 MapSecret(builder.Configuration, "SALESBASIC_SQL_CONNECTION", "SalesBasic:SqlConnectionString");
@@ -163,6 +167,7 @@ app.MapGet("/api/health", (IIntegrationSettings settings) =>
             planviewOAuthApp = live.HasPlanviewOAuthApp,
             entraAdminConsent = live.HasEntraAdminConsentApp,
             graphCalendar = live.HasGraphCalendar,
+            calendly = live.HasCalendly,
             entraSso = live.HasEntraSso,
             sqlServer = live.SqlServerStatus,
             teams = !string.IsNullOrWhiteSpace(live.TeamsWebhookUrl),

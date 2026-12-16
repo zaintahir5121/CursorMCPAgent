@@ -482,6 +482,21 @@ body.chat-only .chat-rail { display: none !important; }
 .connect-card strong { display: block; color: var(--sb-primary); }
 .connect-card span { display: block; color: var(--sb-muted); font-size: 0.78rem; margin-top: 2px; }
 
+.calendly-card {
+  display: inline-flex;
+  margin-top: 10px;
+  border: 0;
+  background: var(--sb-primary);
+  color: white;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.calendly-card:hover { transform: translateY(-1px); }
+
 .slot-cards { display: grid; gap: 6px; margin-top: 10px; }
 .slot-card {
   text-align: left;

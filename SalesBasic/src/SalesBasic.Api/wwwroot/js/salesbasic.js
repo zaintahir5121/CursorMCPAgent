@@ -333,6 +333,16 @@
       el.appendChild(wrap);
     }
 
+    const schedulingUrl = data?.schedulingUrl || data?.SchedulingUrl;
+    if (schedulingUrl && !data?.meeting) {
+      const book = document.createElement("button");
+      book.type = "button";
+      book.className = "calendly-card";
+      book.textContent = "Pick a time on Calendly";
+      book.addEventListener("click", () => openCalendly(schedulingUrl));
+      el.appendChild(book);
+    }
+
     if (data?.guideUrl || data?.GuideUrl) {
       const link = document.createElement("p");
       link.style.margin = "10px 0 0";
@@ -443,6 +453,40 @@
       .replace(/\n/g, "<br/>")
       .replace(/(<\/div>)(?:\s*<br\s*\/?>)+/g, "$1");
     return html;
+  }
+
+  function openCalendly(url) {
+    const popup = () => {
+      if (window.Calendly && typeof window.Calendly.initPopupWidget === "function") {
+        window.Calendly.initPopupWidget({ url });
+        return;
+      }
+      window.open(url, "_blank", "noopener");
+    };
+    if (window.Calendly) {
+      popup();
+      return;
+    }
+    if (!document.querySelector("link[data-calendly]")) {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "https://assets.calendly.com/assets/external/widget.css";
+      css.setAttribute("data-calendly", "1");
+      document.head.appendChild(css);
+    }
+    const existing = document.querySelector("script[data-calendly]");
+    if (existing) {
+      existing.addEventListener("load", popup, { once: true });
+      existing.addEventListener("error", () => window.open(url, "_blank", "noopener"), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://assets.calendly.com/assets/external/widget.js";
+    script.async = true;
+    script.setAttribute("data-calendly", "1");
+    script.onload = popup;
+    script.onerror = () => window.open(url, "_blank", "noopener");
+    document.body.appendChild(script);
   }
 
   function escapeHtml(text) {
