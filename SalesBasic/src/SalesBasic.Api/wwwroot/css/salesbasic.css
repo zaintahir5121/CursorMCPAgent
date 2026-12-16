@@ -1146,10 +1146,24 @@ body.chat-only .chat-rail { display: none !important; }
 }
 
 .piper-shell {
-  grid-template-columns: 300px minmax(0, 1fr);
-  max-width: 1180px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 920px;
   margin: 0 auto;
 }
+.deal-strip[hidden] { display: none !important; }
+.deal-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 8px 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+}
+.deal-strip strong { font-family: var(--font-display); }
+.deal-strip #dealAction { color: var(--sb-muted); font-size: 0.84rem; flex: 1 1 180px; }
 .piper-rail {
   position: relative;
   z-index: 1;

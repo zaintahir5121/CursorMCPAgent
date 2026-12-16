@@ -44,20 +44,12 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **Sales Basic**, the AI sales agent for {_options.CompanyName}.\n\n" +
-                      "Pick a move or just ask. I give the **next best action**, **coach**, **draft the follow-up**, and flag **pipeline risk**. The deal room tracks the buying group, the close plan, and a package from what they bought and used.\n\n" +
-                      "Product questions, booking, and email still work. Connect Salesforce or Planview only when you need that org.\n\n" +
+            Content = $"Hi — I'm **Sales Basic**, the sales agent for {_options.CompanyName}.\n\n" +
+                      "Ask about Salesforce or Planview, what to buy, or a meeting. I'll answer, then suggest the next question only when it helps.\n\n" +
                       (afterHours
-                          ? "_Human SDRs are offline — I can still advise, email, and book slots._\n\n"
-                          : string.Empty) +
-                      "Guide: [/connect-guide.html](/connect-guide.html)",
-            QuickReplies =
-            [
-                "Next best action",
-                "Coach me",
-                "Draft a follow-up",
-                "Pipeline risk"
-            ]
+                          ? "_The sales team is offline. I can still answer and book a time._"
+                          : string.Empty),
+            QuickReplies = SuggestionGuide.Welcome()
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
@@ -222,6 +214,11 @@ public sealed class SalesCoordinator(
             request.Message);
         var agent = SelectAgent(session, effectiveMessage);
         var result = await agent.HandleAsync(session, effectiveMessage, ct);
+        if (ShouldSuggest(result))
+        {
+            var earlier = PreviousUserQuestion(session, request.Message);
+            result.QuickReplies = SuggestionGuide.After(request.Message, earlier, session);
+        }
         if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && answeringQuestion)
         {
             session.Metadata["vip-greeted"] = "1";
@@ -951,6 +948,46 @@ public sealed class SalesCoordinator(
         }
     }
 
+    private static bool ShouldSuggest(AgentResult result)
+    {
+        if (result.Agent is not ("knowledge" or "pitch" or "licensing"))
+        {
+            return false;
+        }
+
+        if (result.ConnectActions.Count > 0 || result.MeetingSlots.Count > 0 || result.Meeting is not null)
+        {
+            return false;
+        }
+
+        return !result.QuickReplies.Any(q =>
+            q.Contains("Connect", StringComparison.OrdinalIgnoreCase)
+            || q.Equals("Salesforce", StringComparison.OrdinalIgnoreCase)
+            || q.Equals("Planview", StringComparison.OrdinalIgnoreCase)
+            || q.Contains("Both Salesforce", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? PreviousUserQuestion(ConversationSession session, string current)
+    {
+        string? prior = null;
+        foreach (var message in session.Messages)
+        {
+            if (!string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (string.Equals(message.Content.Trim(), current.Trim(), StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            prior = message.Content;
+        }
+
+        return prior;
+    }
+
     private static bool LooksLikeQuestion(string lower) =>
         lower.Contains('?') || lower.StartsWith("what") || lower.StartsWith("how") || lower.StartsWith("ask about");
 
@@ -1183,7 +1220,7 @@ public sealed class SalesCoordinator(
             session,
             reply,
             "deal",
-            ["Next best action", "Coach me", "Draft a follow-up", "Pipeline risk"],
+            SuggestionGuide.AfterDeal(kind, session),
             costMonitor.Record("deal-" + kind, 40, 80));
     }
 }

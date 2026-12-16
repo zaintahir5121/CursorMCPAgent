@@ -11,6 +11,14 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
     private static readonly Regex CompanyPhrase = new(
         @"\b(?:we(?:'re| are)|company(?: name)? is|i work at|i'm from|this is)\s+([A-Za-z0-9&.'-]+(?:\s+[A-Za-z0-9&.'-]+){0,3})",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex LeadingCompany = new(
+        @"^([A-Z][A-Za-z0-9&.'-]+(?:\s+[A-Z][A-Za-z0-9&.'-]+){0,2})\s+(?:wants|want|needs|need|bought|uses|using)\b",
+        RegexOptions.Compiled);
+    private static readonly HashSet<string> NotACompanyWord = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "wants", "want", "needs", "need", "is", "are", "has", "have", "looking", "using", "uses",
+        "about", "for", "with", "and", "the", "our", "my", "agentforce", "salesforce", "planview"
+    };
     private static readonly HashSet<string> CompanyStop = new(StringComparer.OrdinalIgnoreCase)
     {
         "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready"
@@ -136,14 +144,14 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         if (string.IsNullOrWhiteSpace(prospect.Company))
         {
             var named = CompanyPhrase.Match(text);
-            if (named.Success)
+            var leading = named.Success ? null : LeadingCompany.Match(text);
+            var company = named.Success
+                ? named.Groups[1].Value.Trim().TrimEnd('.', ',')
+                : leading is { Success: true } ? leading.Groups[1].Value.Trim() : "";
+            var first = company.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            if (company.Length >= 2 && !CompanyStop.Contains(first) && !NotACompanyWord.Contains(first))
             {
-                var company = named.Groups[1].Value.Trim().TrimEnd('.', ',');
-                var first = company.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-                if (!CompanyStop.Contains(first) && company.Length >= 2)
-                {
-                    prospect.Company = company;
-                }
+                prospect.Company = company;
             }
         }
 
@@ -162,12 +170,14 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             prospect.PainPoint ??= text.Trim();
         }
 
-        if ((text.Split(' ').Length is >= 1 and <= 6) &&
+        var nameWords = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if ((nameWords.Length is >= 1 and <= 3) &&
             !lower.Contains('@') &&
             !lower.Contains('?') &&
             prospect.Interest != VendorFocus.Unknown &&
             string.IsNullOrWhiteSpace(prospect.Company) &&
-            !IsQuickReply(lower))
+            !IsQuickReply(lower) &&
+            nameWords.All(w => !NotACompanyWord.Contains(w.TrimEnd('.', ','))))
         {
             prospect.Company = text.Trim();
         }

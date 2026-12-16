@@ -37,7 +37,7 @@ dotnet test SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 
-Open `http://localhost:5283` — the home page **is** the chatbot. Put OAuth + LLM keys in `appsettings.json`, restart, then Connect Salesforce/Planview from the sidebar or in-chat. Guide: [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) · [`docs/PRODUCTION_READY.md`](docs/PRODUCTION_READY.md).
+Open `http://localhost:5283` — the home page **is** the chatbot. Put OAuth + LLM keys in `appsettings.json`, restart, then Connect Salesforce/Planview from the chat when a tenant is needed, or from Integrations. Guide: [`/connect-guide.html`](src/SalesBasic.Api/wwwroot/connect-guide.html) · [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) · [`docs/PRODUCTION_READY.md`](docs/PRODUCTION_READY.md).
 
 ### Useful endpoints
 

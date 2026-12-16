@@ -262,17 +262,12 @@
     return names[0] || "Unknown";
   }
 
-  document.querySelectorAll("[data-ask]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (busy) return;
-      document.querySelectorAll("[data-ask]").forEach((other) => other.classList.toggle("is-on", other === btn));
-      sendMessage(btn.dataset.ask);
-    });
-  });
-
   function paintDeal(data) {
     const deal = data?.deal;
-    if (!deal) return;
+    const strip = document.getElementById("dealStrip");
+    if (!deal || !strip) return;
+    const named = deal.deal && deal.deal !== "This conversation" && deal.deal !== "Waiting for a company";
+    strip.hidden = !named;
     const name = document.getElementById("dealName");
     const action = document.getElementById("dealAction");
     const risk = document.getElementById("dealRisk");
@@ -289,34 +284,8 @@
     }
   }
 
-  function paintPlay(data) {
-    const play = data?.play;
-    const ready = document.getElementById("playReady");
-    const gaps = document.getElementById("playGaps");
-    const pack = document.getElementById("playPackage");
-    if (!play || !ready || !gaps) return;
-    ready.textContent = play.headline || `Deal room · ${play.ready}/${play.readyOf}`;
-    gaps.innerHTML = "";
-    (play.gaps || []).forEach((gap) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "play-gap" + (gap.done ? " is-done" : "");
-      btn.textContent = gap.label;
-      btn.addEventListener("click", () => {
-        if (busy) return;
-        sendMessage(gap.ask);
-      });
-      gaps.appendChild(btn);
-    });
-    if (pack) {
-      if (play.packageTitle) {
-        pack.hidden = false;
-        pack.textContent = play.packageTitle;
-      } else {
-        pack.hidden = true;
-        pack.textContent = "";
-      }
-    }
+  function paintPlay() {
+    // Deal-room gaps are suggested as chips when a company is on the deal, not as side buttons.
   }
 
   function appendMessage(role, content, agent, data) {

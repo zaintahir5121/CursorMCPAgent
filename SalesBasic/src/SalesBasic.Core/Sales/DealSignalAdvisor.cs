@@ -125,7 +125,7 @@ public static class DealSignalAdvisor
         }
 
         if (lower.Contains("next best") || lower.Contains("best action") || lower.Contains("what should i do")
-            || lower.Contains("what should we do"))
+            || lower.Contains("what should we do") || lower.Contains("next step on this deal"))
         {
             return "next";
         }
