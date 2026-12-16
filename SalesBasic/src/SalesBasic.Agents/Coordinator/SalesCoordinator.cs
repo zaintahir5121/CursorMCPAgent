@@ -46,7 +46,7 @@ public sealed class SalesCoordinator(
             Role = "assistant",
             Agent = "sdr",
             Content = $"Hi — I'm **Sales Basic**, the AG ONE agent for {_options.CompanyName}.\n\n" +
-                      "Ask about Salesforce or Planview, what to buy, or a meeting. Join the call and speak, or type in the thread. A company of 500 or more people qualifies as a lead.\n\n" +
+                      "Ask about Salesforce or Planview, what to buy, or a meeting. Talk to AI Sales Agent when you want to speak. A company of 500 or more people qualifies as a lead.\n\n" +
                       (afterHours
                           ? "_The sales team is offline. I can still answer and book a time._"
                           : string.Empty),
