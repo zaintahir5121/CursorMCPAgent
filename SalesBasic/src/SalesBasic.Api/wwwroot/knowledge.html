@@ -14,7 +14,7 @@
   <main class="guide-main">
     <section class="guide-card">
       <h1>Inject knowledge</h1>
-      <p class="lede">Upload a handbook, battle card, or price note. Chunks go into the Azure AI Search index. SQL Server keeps only the file name and chunk count.</p>
+      <p class="lede">Upload a handbook, battle card, or price note. Add AG ONE product notes here when you have them. Sales Basic uses those notes when they match the question. Chunks go into the Azure AI Search index. SQL Server keeps only the file name and chunk count.</p>
       <p id="indexStatus">Checking the index…</p>
       <form id="uploadForm" class="console-form">
         <label>Title <input id="title" type="text" placeholder="Partner handbook" /></label>
@@ -23,6 +23,7 @@
             <option value="handbook">General</option>
             <option value="salesforce">Salesforce</option>
             <option value="planview">Planview</option>
+            <option value="ag-one">AG ONE</option>
           </select>
         </label>
         <label>File <input id="file" type="file" accept=".pdf,.docx,.txt,.md,.csv" required /></label>

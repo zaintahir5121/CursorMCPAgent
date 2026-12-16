@@ -688,4 +688,116 @@
 
   consumePendingConnection();
   boot();
+  setupTalk();
+
+  function setupTalk() {
+    const stage = document.getElementById("talkStage");
+    const canvas = document.getElementById("talkFace");
+    const status = document.getElementById("talkStatus");
+    const ctx = canvas?.getContext("2d");
+    let open = false;
+    let speaking = false;
+    let mouth = 0.12;
+    let timer = null;
+
+    function draw() {
+      if (!ctx || !canvas) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#dbe7ff");
+      g.addColorStop(1, "#8eaae8");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2 - 6, 108, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f4d7c4";
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h / 2 + 8, 72, 84, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.ellipse(w / 2 - 24, h / 2 - 8, 7, speaking ? 6 : 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(w / 2 + 24, h / 2 - 8, 7, speaking ? 6 : 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#9a3412";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h / 2 + 36, 18, 6 + mouth * 22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function setSpeaking(on) {
+      speaking = on;
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (!on) {
+        mouth = 0.12;
+        draw();
+        return;
+      }
+      timer = setInterval(() => {
+        mouth = 0.2 + Math.random() * 0.8;
+        draw();
+      }, 120);
+    }
+
+    function speak(text) {
+      if (!text || !window.speechSynthesis) return;
+      const plain = text.replace(/[*_`#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (!plain) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(plain);
+      utter.onstart = () => {
+        if (status) status.textContent = "Speaking…";
+        setSpeaking(true);
+      };
+      utter.onend = () => {
+        setSpeaking(false);
+        if (status) status.textContent = "Tap Listen and ask.";
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    const originalAppend = appendMessage;
+    appendMessage = function (role, content, agent, data) {
+      originalAppend(role, content, agent, data);
+      if (open && role === "assistant" && content && content.trim()) speak(content);
+    };
+
+    document.getElementById("talkBtn")?.addEventListener("click", () => {
+      open = true;
+      if (stage) stage.hidden = false;
+      draw();
+      if (status) status.textContent = "Tap Listen and ask. I will answer out loud.";
+    });
+    document.getElementById("talkClose")?.addEventListener("click", () => {
+      open = false;
+      if (stage) stage.hidden = true;
+      window.speechSynthesis?.cancel();
+      setSpeaking(false);
+    });
+    document.getElementById("talkMic")?.addEventListener("click", () => {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) {
+        if (status) status.textContent = "This browser cannot use the microphone. Type your question and I will speak the answer.";
+        return;
+      }
+      const rec = new Rec();
+      rec.lang = "en-US";
+      rec.onresult = (ev) => {
+        const text = ev.results?.[0]?.[0]?.transcript || "";
+        if (text.trim()) sendMessage(text, { display: text });
+      };
+      rec.onerror = () => {
+        if (status) status.textContent = "I could not hear that. Try Listen again, or type.";
+      };
+      if (status) status.textContent = "Listening…";
+      mouth = 0.4;
+      draw();
+      rec.start();
+    });
+    draw();
+  }
 })();

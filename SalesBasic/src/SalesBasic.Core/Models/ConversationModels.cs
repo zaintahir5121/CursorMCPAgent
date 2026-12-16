@@ -45,6 +45,8 @@ public sealed class ProspectProfile
     public string? Company { get; set; }
     public string? Role { get; set; }
     public string? CompanySize { get; set; }
+    /// <summary>Parsed headcount. A lead qualifies at 500 or more.</summary>
+    public int? EmployeeCount { get; set; }
     public VendorFocus Interest { get; set; } = VendorFocus.Unknown;
     public string? PainPoint { get; set; }
     public string? Timeline { get; set; }

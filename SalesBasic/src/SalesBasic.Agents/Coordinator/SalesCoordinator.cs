@@ -45,8 +45,8 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **Sales Basic**, the sales agent for {_options.CompanyName}.\n\n" +
-                      "Ask about Salesforce or Planview, what to buy, or a meeting. I'll answer, then suggest the next question only when it helps.\n\n" +
+            Content = $"Hi — I'm **Sales Basic**, the AG ONE agent for {_options.CompanyName}.\n\n" +
+                      "Ask about Salesforce or Planview, what to buy, or a meeting. You can also talk to me. A company of 500 or more people qualifies as a lead.\n\n" +
                       (afterHours
                           ? "_The sales team is offline. I can still answer and book a time._"
                           : string.Empty),
@@ -118,6 +118,8 @@ public sealed class SalesCoordinator(
         {
             session.Prospect.AccountGuideId = guides.GetForSegment(qualification.Segment)?.Id;
         }
+
+        await RememberLeadAsync(session, request.Message, ct);
 
         // Deflection play
         if (qualification.Status == QualificationStatus.Disqualified || IsDeflectIntent(request.Message))
@@ -1180,6 +1182,77 @@ public sealed class SalesCoordinator(
 
     private static int EstimateTokens(string text) => Math.Max(1, text.Length / 4);
 
+    private async Task RememberLeadAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        if (!session.Metadata.ContainsKey("agone-note"))
+        {
+            var insight = AgOneInsight.For(message, session.Prospect);
+            if (!string.IsNullOrWhiteSpace(insight))
+            {
+                session.Metadata["agone-note"] = insight;
+            }
+        }
+
+        if (session.Prospect.EmployeeCount is null)
+        {
+            return;
+        }
+
+        if (session.Prospect.EmployeeCount < QualifyLead.MinimumEmployees)
+        {
+            session.Metadata.TryAdd("qualify-note", $"{session.Prospect.Company ?? "This company"} has {session.Prospect.EmployeeCount} people. A lead needs 500 or more, so I have not created a Salesforce Contact.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            session.Metadata.TryAdd("qualify-note", $"A company of {session.Prospect.EmployeeCount} people meets the 500 bar. Tell me the company name and I will create the Salesforce Contact.");
+            return;
+        }
+
+        if (session.Metadata.ContainsKey("qualified-crm"))
+        {
+            return;
+        }
+
+        session.Prospect.ConsentToContact = true;
+        session.HandoffSummary = string.Join(" ", new[]
+        {
+            $"Qualified lead. {session.Prospect.Company} has {session.Prospect.EmployeeCount} people.",
+            $"Interest: {session.Prospect.Interest}.",
+            string.IsNullOrWhiteSpace(session.Prospect.PainPoint) ? null : $"Pain: {session.Prospect.PainPoint}.",
+            string.IsNullOrWhiteSpace(session.Prospect.Email) ? null : $"Email: {session.Prospect.Email}.",
+            session.Metadata.GetValueOrDefault("survey-context")
+        }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        var crm = await crmConnector.UpsertProspectAsync(session, ct);
+        session.CrmLeadId ??= crm.LeadId;
+        if (!string.IsNullOrWhiteSpace(crm.ContactId))
+        {
+            session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+
+        session.Metadata["qualified-crm"] = crm.ContactId ?? crm.LeadId;
+        session.Metadata["qualify-note"] = $"{session.Prospect.Company} qualifies because the company has {session.Prospect.EmployeeCount} people. I created the Salesforce Contact and saved the company, size, and what you told me.";
+    }
+
+    private static string WithLeadNotes(ConversationSession session, string reply)
+    {
+        var extras = new List<string>();
+        if (session.Metadata.TryGetValue("qualify-note", out var qualify) && session.Metadata.TryAdd("qualify-note-shown", "1"))
+        {
+            extras.Add(qualify);
+        }
+
+        if (session.Metadata.TryGetValue("agone-note", out var insight)
+            && !reply.Contains("AG ONE", StringComparison.OrdinalIgnoreCase)
+            && session.Metadata.TryAdd("agone-note-shown", "1"))
+        {
+            extras.Add(insight);
+        }
+
+        return extras.Count == 0 ? reply : $"{reply.Trim()} {string.Join(" ", extras)}".Trim();
+    }
+
     private static ChatResponse ToResponse(
         ConversationSession session,
         string reply,
@@ -1191,7 +1264,7 @@ public sealed class SalesCoordinator(
         SessionId = session.SessionId,
         Stage = session.Stage,
         ActiveGoal = session.ActiveGoal,
-        Reply = SalesReplyStyle.AsPlainChat(reply),
+        Reply = SalesReplyStyle.AsPlainChat(WithLeadNotes(session, reply)),
         Agent = agent,
         QuickReplies = quickReplies,
         Prospect = session.Prospect,

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
 using SalesBasic.Infrastructure.Knowledge;
 
 namespace SalesBasic.Infrastructure.Sdr;
@@ -54,6 +55,20 @@ public sealed class FileIcpQualifier : IIcpQualifier
                 Reason = "VIP target account matched — prioritize meeting + Slack AE alert.",
                 MatchedCriteria = matched,
                 RecommendedGoal = SdrGoal.BookMeeting
+            };
+        }
+
+        if (prospect.EmployeeCount is >= QualifyLead.MinimumEmployees && !string.IsNullOrWhiteSpace(prospect.Company))
+        {
+            matched.Add("company-size-500");
+            return new QualificationResult
+            {
+                Status = QualificationStatus.Qualified,
+                Segment = InferBuyerSegment(prospect),
+                Score = Math.Max(prospect.FitScore, 80),
+                Reason = $"Qualified lead: {prospect.Company} has {prospect.EmployeeCount} people, which meets the 500 minimum.",
+                MatchedCriteria = matched,
+                RecommendedGoal = SdrGoal.LiveHandoff
             };
         }
 

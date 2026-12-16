@@ -32,9 +32,11 @@ public sealed class FileSalesforceConnector : ICrmConnector
         var opportunityId = session.Recommendation is null
             ? null
             : (session.CrmOpportunityId ?? $"006{Guid.NewGuid():N}"[..15].ToUpperInvariant());
-        var contactId = string.IsNullOrWhiteSpace(session.Prospect.Email)
-            ? null
-            : $"003{Guid.NewGuid():N}"[..15].ToUpperInvariant();
+        var createContact = !string.IsNullOrWhiteSpace(session.Prospect.Email)
+                            || (session.Prospect.EmployeeCount is >= 500 && !string.IsNullOrWhiteSpace(session.Prospect.Company));
+        var contactId = createContact
+            ? $"003{Guid.NewGuid():N}"[..15].ToUpperInvariant()
+            : null;
 
         var record = new
         {
@@ -49,7 +51,9 @@ public sealed class FileSalesforceConnector : ICrmConnector
             Status = session.Meeting is null ? "Open - Not Contacted" : "Working - Contacted",
             Owner = session.Prospect.TargetAccountOwner ?? "Sales Queue",
             CreatedAt = DateTimeOffset.UtcNow,
-            Source = "SalesBasic AI SDR (Piper-style)"
+            Source = "Sales Basic, the AG ONE agent",
+            Headcount = session.Prospect.EmployeeCount,
+            QualifiedLead = session.Prospect.EmployeeCount is >= 500
         };
 
         var path = Path.Combine(_root, $"{leadId}.json");

@@ -1151,6 +1151,19 @@ body.chat-only .chat-rail { display: none !important; }
   margin: 0 auto;
 }
 .deal-strip[hidden] { display: none !important; }
+.talk-stage[hidden] { display: none !important; }
+.talk-stage {
+  margin: 0 8px 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  text-align: center;
+}
+.talk-stage canvas { width: 180px; height: 180px; }
+.talk-actions { display: flex; justify-content: center; gap: 8px; }
+#talkBtn { width: auto; padding: 0 14px; font: inherit; font-weight: 750; }
+#talkStatus { margin: 0 0 8px; color: var(--sb-muted); }
 .survey-card[hidden] { display: none !important; }
 .survey-card {
   margin: 0 8px 10px;

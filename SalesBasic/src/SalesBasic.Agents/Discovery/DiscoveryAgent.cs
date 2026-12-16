@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Agents.Discovery;
 
@@ -12,7 +13,7 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         @"\b(?:we(?:'re| are)|company(?: name)? is|i work at|i'm from|this is)\s+([A-Za-z0-9&.'-]+(?:\s+[A-Za-z0-9&.'-]+){0,3})",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex LeadingCompany = new(
-        @"^([A-Z][A-Za-z0-9&.'-]+(?:\s+[A-Z][A-Za-z0-9&.'-]+){0,2})\s+(?:wants|want|needs|need|bought|uses|using)\b",
+        @"^([A-Z][A-Za-z0-9&.'-]+(?:\s+[A-Z][A-Za-z0-9&.'-]+){0,2})\s+(?:wants|want|needs|need|bought|uses|using|has|have)\b",
         RegexOptions.Compiled);
     private static readonly HashSet<string> NotACompanyWord = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -191,13 +192,17 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             prospect.Timeline = "Next quarter";
         }
 
-        if (lower.Contains("enterprise") || lower.Contains("1000+") || lower.Contains("global"))
+        QualifyLead.Read(prospect, text);
+        if (prospect.EmployeeCount is null)
         {
-            prospect.CompanySize = "Enterprise";
-        }
-        else if (lower.Contains("mid-market") || lower.Contains("midmarket") || lower.Contains("200") || lower.Contains("500"))
-        {
-            prospect.CompanySize = "Mid-market";
+            if (lower.Contains("enterprise") || lower.Contains("1000+") || lower.Contains("global"))
+            {
+                prospect.CompanySize = "Enterprise";
+            }
+            else if (lower.Contains("mid-market") || lower.Contains("midmarket"))
+            {
+                prospect.CompanySize = "Mid-market";
+            }
         }
 
         foreach (var role in new[] { "cio", "ceo", "vp sales", "vp", "director", "pmo", "sales ops", "revops", "founder", "procurement" })

@@ -741,7 +741,9 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
             var first = session.Prospect.FullName?.Split(' ').FirstOrDefault();
             var company = session.Prospect.Company ?? "Unknown";
             var email = session.Prospect.Email;
-            var description = session.HandoffSummary ?? session.Prospect.SalesforceContextSummary ?? "SalesBasic AI SDR handoff";
+                var description = session.HandoffSummary
+                                  ?? session.Prospect.SalesforceContextSummary
+                                  ?? "Sales Basic, the AG ONE agent";
 
             var lead = new Dictionary<string, object?>
             {
@@ -765,15 +767,20 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
 
             session.Prospect.SalesforceAccountId ??= session.Prospect.SalesforceAccountId;
             string? contactId = session.Prospect.SalesforceContactId;
-            if (string.IsNullOrWhiteSpace(contactId) && !string.IsNullOrWhiteSpace(email))
+            var qualifiedAccount = session.Prospect.EmployeeCount is >= 500 && !string.IsNullOrWhiteSpace(company);
+            if (string.IsNullOrWhiteSpace(contactId) && (!string.IsNullOrWhiteSpace(email) || qualifiedAccount))
             {
                 var contact = new Dictionary<string, object?>
                 {
                     ["LastName"] = last,
                     ["FirstName"] = first,
                     ["Email"] = email,
-                    ["Description"] = "Created by SalesBasic AI SDR for sales follow-up.\n" + description
+                    ["Description"] = "Created by Sales Basic, the AG ONE agent.\n" + description
                 };
+                if (string.IsNullOrWhiteSpace(email))
+                {
+                    contact.Remove("Email");
+                }
                 if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
                 {
                     contact["AccountId"] = session.Prospect.SalesforceAccountId;
