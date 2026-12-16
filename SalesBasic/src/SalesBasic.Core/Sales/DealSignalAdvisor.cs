@@ -59,48 +59,13 @@ public static class DealSignalAdvisor
 
     public static string Format(DealRead read, string kind, string? crmLine = null)
     {
-        var bullets = read.Signals.Take(3).Select(s => $"- {s}");
-        var list = string.Join("\n", bullets);
+        var signals = string.Join(" ", read.Signals.Take(3));
         return kind switch
         {
-            "coach" => $"""
-                        **Answer**
-                        {read.Coaching}
-
-                        - Pattern: {read.CoachPattern}
-                        - On **{read.Deal}**: {read.NextAction}
-                        - {read.NextWhy}
-
-                        **Next:** Use that on the next touch, then update CRM the same day.
-                        """,
-            "followup" => $"""
-                           **Answer**
-                           Follow-up draft for **{read.Deal}**. {read.CrmUpdate}{(string.IsNullOrWhiteSpace(crmLine) ? "" : " " + crmLine)}
-
-                           - Subject: {read.FollowUpSubject}
-                           - {read.FollowUpDraft}
-
-                           **Next:** Send the note, or say talk to sales if a person should own the call.
-                           """,
-            "risk" => $"""
-                       **Answer**
-                       **{read.Deal}** — Risk **{read.Risk}**, momentum **{read.Momentum}**.
-
-                       - {read.RiskNote}
-                       - {read.MomentumNote}
-                       - Next best action: {read.NextAction}
-
-                       **Next:** Act on that one move before you open another deal.
-                       """,
-            _ => $"""
-                  **Answer**
-                  On **{read.Deal}**, the next best action is: {read.NextAction}
-
-                  {list}
-                  - {read.NextWhy}
-
-                  **Next:** Do that before you add another topic.
-                  """
+            "coach" => $"{read.Coaching} On {read.Deal}, {read.NextAction} {read.NextWhy}",
+            "followup" => $"Follow-up for {read.Deal}: {read.CrmUpdate}{(string.IsNullOrWhiteSpace(crmLine) ? "" : " " + crmLine)} Subject: {read.FollowUpSubject}. {read.FollowUpDraft}",
+            "risk" => $"{read.Deal}: Risk {read.Risk}, momentum {read.Momentum}. {read.RiskNote} {read.MomentumNote} The next best action is {read.NextAction}",
+            _ => $"The next best action on {read.Deal} is {read.NextAction} {signals} {read.NextWhy}"
         };
     }
 

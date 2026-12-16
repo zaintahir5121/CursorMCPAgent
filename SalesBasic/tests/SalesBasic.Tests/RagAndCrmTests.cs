@@ -84,7 +84,9 @@ public class RagAndCrmTests
 
         var question = "How should a Nordic manufacturer run a QBR for multi-cloud observability in 2027?";
         var answer = await rag.AnswerAsync(question);
-        Assert.Contains("**Answer**", answer.Answer);
+        Assert.DoesNotContain("**Answer**", answer.Answer);
+        Assert.DoesNotContain("**Next:**", answer.Answer);
+        Assert.Contains("practical sales read", answer.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("I don't have", answer.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("named-user", answer.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(answer.Citations);

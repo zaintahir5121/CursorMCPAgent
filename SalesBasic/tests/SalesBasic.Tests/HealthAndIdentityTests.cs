@@ -32,7 +32,8 @@ public class HealthAndIdentityTests
         Assert.Contains(advice.Problems, p => p.Contains("insufficient access", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(advice.Problems, p => p.Contains("Contacts", StringComparison.OrdinalIgnoreCase));
         Assert.NotEmpty(advice.HowWeHelp);
-        Assert.Contains("**Answer**", advice.Reply);
+        Assert.DoesNotContain("**Answer**", advice.Reply);
+        Assert.DoesNotContain("**Next:**", advice.Reply);
         Assert.Contains("existing Salesforce customer", advice.Reply);
         Assert.DoesNotContain("I don't have", advice.Reply, StringComparison.OrdinalIgnoreCase);
     }
@@ -49,7 +50,8 @@ public class HealthAndIdentityTests
         }, existingCustomer: true);
 
         Assert.Contains(advice.HowWeHelp, h => h.Contains("Agentforce", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains("**Next:**", advice.Reply);
+        Assert.Contains("Agentforce", advice.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("**Next:**", advice.Reply);
     }
 
     [Fact]

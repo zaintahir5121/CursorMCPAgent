@@ -115,11 +115,6 @@ public sealed class TenantInsightsAgent(
             {
                 sb.AppendLine(SalesReplyStyle.TenantInvite(bridge.Provider ?? preferred, key));
             }
-
-            sb.AppendLine();
-            sb.AppendLine(bridge.UsedLlm
-                ? $"_From your connected {bridge.Provider ?? "tenant"} via MCP._"
-                : $"_MCP tool result · {bridge.LlmSkipReason ?? "company LLM was not used"}_");
         }
         else
         {
@@ -129,7 +124,7 @@ public sealed class TenantInsightsAgent(
             if (bridge.ToolResults.Any(t => !t.Ok))
             {
                 sb.AppendLine();
-                sb.AppendLine("_The live pull did not complete. Ask again about Accounts, pipeline, health, or usage on this tenant._");
+                sb.AppendLine("I couldn't read the live org just now. Ask again about Accounts, pipeline, health, or usage.");
             }
         }
 
@@ -249,26 +244,20 @@ public sealed class TenantInsightsAgent(
 
         BindKey(session, inferredKey);
 
-        var sb = new StringBuilder();
-        sb.AppendLine("**Answer**");
-        sb.AppendLine("Connect the customer org and I can discuss that tenant with you — Accounts, pipeline, health, and what they bought.");
-        sb.AppendLine();
-        sb.AppendLine("- The admin signs in on Salesforce or Planview. The password is never stored here; we keep only the OAuth token after admin consent.");
-        sb.AppendLine($"- Customer key: **`{inferredKey}`**" + (string.IsNullOrWhiteSpace(email) ? "" : $" · login hint `{email}`"));
-        if (!view.SalesforceConfigured && !view.PlanviewConfigured)
-        {
-            sb.AppendLine($"- Register callbacks `{view.SalesforceCallbackUrl}` and `{view.PlanviewCallbackUrl}`, then set the client id and secret in appsettings.json.");
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("**Next:** Tap Connect Salesforce or Connect Planview, then ask about that org.");
+        var setup = !view.SalesforceConfigured && !view.PlanviewConfigured
+            ? $" Register the callbacks `{view.SalesforceCallbackUrl}` and `{view.PlanviewCallbackUrl}`, then set the client id and secret in appsettings.json."
+            : "";
+        var login = string.IsNullOrWhiteSpace(email) ? "" : $" The login hint is `{email}`.";
+        var reply = "Connect the customer org and I can talk through that tenant with you: Accounts, pipeline, health, and what they bought. "
+                    + "The admin signs in on Salesforce or Planview and grants admin consent. The password is never stored here. "
+                    + $"The customer key is `{inferredKey}`.{login}{setup}";
 
         return new AgentResult
         {
             Agent = Name,
             NextStage = ConversationStage.Knowledge,
             ActiveGoal = SdrGoal.Engage,
-            Reply = sb.ToString().Trim(),
+            Reply = reply.Trim(),
             QuickReplies = ["Connect your Salesforce", "Connect your Planview", "Book a meeting", "Talk to sales"],
             ConnectActions =
             [
@@ -409,15 +398,9 @@ public sealed class TenantInsightsAgent(
         }
 
         var ragAnswer = await rag.AnswerAsync(userMessage, "salesforce", ct);
-        var body = ragAnswer.Answer.Trim();
-        var nextAt = body.LastIndexOf("**Next:**", StringComparison.OrdinalIgnoreCase);
-        if (nextAt >= 0)
-        {
-            body = body[..nextAt].TrimEnd();
-        }
-
+        var body = SalesReplyStyle.AsPlainChat(ragAnswer.Answer);
         var reply = body
-            + "\n\n**Next:** Connect Salesforce and I will read that tenant's health report, name the current problems, and say how we help.";
+            + " Connect Salesforce and I can read that tenant's health report and tell you what's in the way.";
         return new AgentResult
         {
             Agent = Name,

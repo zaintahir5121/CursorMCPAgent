@@ -140,7 +140,7 @@ public sealed class CalendlyWebhookHandler(
         {
             Role = "assistant",
             Agent = "meeting",
-            Content = $"**Answer**\nCalendly booked **{start.ToLocalTime():ddd d MMM, h:mm tt}** for {session.Prospect.Company ?? session.Prospect.Email ?? "this buyer"}.\n\n- The seller can see that time on the handoff.\n\n**Next:** Talk to sales if you want the lead opened now."
+            Content = $"Calendly booked **{start.ToLocalTime():ddd d MMM, h:mm tt}** for {session.Prospect.Company ?? session.Prospect.Email ?? "this buyer"}. The seller can see that time on the handoff."
         });
         session.UpdatedAt = DateTimeOffset.UtcNow;
         await sessions.SaveAsync(session, ct);

@@ -272,7 +272,7 @@ public sealed class SalesCoordinator(
 
         var meetingAgent = agents.First(a => a.Name == "meeting");
         var offer = await meetingAgent.HandleAsync(session, "book a meeting", ct);
-        offer.Reply = "**Instant form follow-up:** you're in — let's lock a meeting while intent is hot.\n\n" + offer.Reply;
+        offer.Reply = "You're in. Let's lock a meeting while this is fresh. " + offer.Reply;
         return await FinalizeAgentResultAsync(session, offer, ct);
     }
 
@@ -651,16 +651,7 @@ public sealed class SalesCoordinator(
                 : packet.Meeting.SlotId == "calendly"
                     ? $"Calendly booked {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}."
                     : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
-        return $"""
-                **Answer**
-                I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead, the Contact, and the seller has a short brief for the first call.
-
-                - Lead `{crm?.LeadId}` · Contact `{crm?.ContactId ?? "pending"}`
-                - {meeting}
-                - First call: {FirstCall(packet.Prospect)}
-
-                **Next:** The seller already has this in Teams (`{packet.Slack?.Channel}`). Book a time if you want it on the calendar.
-                """;
+        return $"I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead `{crm?.LeadId}` and the Contact `{crm?.ContactId ?? "pending"}`, and the seller has a short brief for the first call. {meeting} First call: {FirstCall(packet.Prospect)}";
     }
 
     private async Task SaveSellerBriefAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
@@ -1017,7 +1008,7 @@ public sealed class SalesCoordinator(
         SessionId = session.SessionId,
         Stage = session.Stage,
         ActiveGoal = session.ActiveGoal,
-        Reply = reply,
+        Reply = SalesReplyStyle.AsPlainChat(reply),
         Agent = agent,
         QuickReplies = quickReplies,
         Prospect = session.Prospect,

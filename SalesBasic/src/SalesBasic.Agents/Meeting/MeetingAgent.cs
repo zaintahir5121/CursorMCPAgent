@@ -187,21 +187,13 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler, ICalendlyBooking c
         var opening = recovered
             ? "The earlier booking did not finish. Here is a fresh Calendly link."
             : "Pick a time on Calendly. Your name and email are already filled in, and the booking comes back to this chat and to the seller.";
-        var sb = new StringBuilder();
-        sb.AppendLine("**Answer**");
-        sb.AppendLine(opening);
-        sb.AppendLine();
-        sb.AppendLine("- Open the scheduler and choose a time.");
-        sb.AppendLine("- When you are done, tap **I booked it**. Calendly also sends the time on its own.");
-        sb.AppendLine();
-        sb.AppendLine($"**Next:** [Open Calendly]({link})");
         return new AgentResult
         {
             Agent = Name,
             ActiveGoal = SdrGoal.BookMeeting,
             NextStage = ConversationStage.BookMeeting,
             SchedulingUrl = link,
-            Reply = sb.ToString().Trim(),
+            Reply = $"{opening} [Open Calendly]({link}). When you're done, tap **I booked it**.",
             QuickReplies = ["I booked it", "Talk to sales instead"]
         };
     }

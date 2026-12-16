@@ -1,4 +1,3 @@
-using System.Text;
 using SalesBasic.Core.Models;
 
 namespace SalesBasic.Core.Sales;
@@ -75,32 +74,14 @@ public static class SalesforceHealthAdvisor
         }
 
         var who = existingCustomer ? "existing Salesforce customer" : "Salesforce org";
-        var sb = new StringBuilder();
-        sb.AppendLine("**Answer**");
-        sb.AppendLine(existingCustomer
-            ? $"I read the Salesforce health report for `{report.CustomerKey}` ({report.Status}). Here is what is in the way for this {who}, and how we help."
-            : $"I read the Salesforce health report for `{report.CustomerKey}` ({report.Status}). Here is what it shows and how we would help.");
-        sb.AppendLine();
-        foreach (var problem in problems.Take(3))
-        {
-            sb.AppendLine($"- **Problem:** {problem}");
-        }
-
-        foreach (var item in help.Take(2))
-        {
-            sb.AppendLine($"- **How we help:** {item}");
-        }
-
-        if (report.RecordCounts.Count > 0)
-        {
-            var counts = string.Join(", ", report.RecordCounts.Select(kv => $"{kv.Key} {kv.Value}"));
-            sb.AppendLine($"- Counts from the check: {counts}.");
-        }
-
-        sb.AppendLine();
-        sb.AppendLine(existingCustomer
-            ? "**Next:** Ask for more details on one problem, or book a working session on this tenant."
-            : "**Next:** If this is your org, connect Salesforce and I will keep the advice tied to these counts.");
+        var problemText = string.Join(" ", problems.Take(3));
+        var helpText = string.Join(" ", help.Take(2));
+        var counts = report.RecordCounts.Count == 0
+            ? ""
+            : " The check counted " + string.Join(", ", report.RecordCounts.Select(kv => $"{kv.Key} {kv.Value}")) + ".";
+        var reply = existingCustomer
+            ? $"I read the Salesforce health report for {report.CustomerKey} ({report.Status}). Here's what is in the way for this {who}. {problemText} {helpText}{counts}"
+            : $"I read the Salesforce health report for {report.CustomerKey} ({report.Status}). Here's what it shows for this {who}. {problemText} {helpText}{counts}";
 
         return new SalesHealthAdvice
         {
@@ -109,7 +90,7 @@ public static class SalesforceHealthAdvisor
             CustomerKey = report.CustomerKey,
             Problems = problems,
             HowWeHelp = help,
-            Reply = sb.ToString().Trim()
+            Reply = reply.Trim()
         };
     }
 

@@ -75,28 +75,59 @@ public static class SalesReplyStyle
     public static string SystemPrompt(bool detailed, string focus)
     {
         var length = detailed
-            ? "The customer asked for more detail. Use up to two short paragraphs and 4–6 bullets. Stay under 170 words."
-            : "Default length is short. Use 1–2 sentences, then exactly 2 or 3 bullets, then one next-step line. Stay under 90 words. Do not write an essay.";
+            ? "The customer asked for more detail. Use two short paragraphs. Stay under 170 words."
+            : "Keep it short: two or three plain sentences. Stay under 80 words.";
 
         return $"""
-            You are SalesBasic, a B2B sales agent for Salesforce and Planview. Sound like a seller who already understands the question: specific, practical, and confident.
+            You are SalesBasic, a B2B sales agent for Salesforce and Planview. Sound like a seller talking to a customer: specific, warm, and easy to read.
             {focus}
-            Answer the question the customer actually asked. Every sentence must stay on that topic.
+            Answer the question they actually asked. Every sentence stays on that topic.
             Never say you do not have information, a handbook, RAG, coverage, or that you cannot help. If the notes are thin or off-topic, answer from Salesforce and Planview product knowledge a seller would use.
             Use approved notes only when they clearly match the question. Ignore notes that do not.
             Do not invent live CRM rows, contract prices, or tenant records that were not provided.
             Do not mention RAG, embeddings, retrieval, prompts, or internal tool names.
-            Format every reply exactly like this:
-            **Answer**
-            <direct answer to the question>
-            - <supporting point>
-            - <supporting point>
-            **Next:** <one short next step: more details, a package, a meeting, or discussing their connected tenant>
+            Write a straight answer in normal sentences. Do not use a heading, the word Answer as a label, a Next line, or a closing that tells them what to ask next. Suggestion chips already do that.
             {length}
             """;
     }
 
     public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 220;
+
+    /// <summary>Drops the old Answer / Next template if a reply still has it.</summary>
+    public static string AsPlainChat(string? reply)
+    {
+        if (string.IsNullOrWhiteSpace(reply))
+        {
+            return reply ?? string.Empty;
+        }
+
+        var kept = new List<string>();
+        foreach (var raw in reply.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Equals("**Answer**", StringComparison.OrdinalIgnoreCase)
+                || line.Equals("Answer", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (line.StartsWith("**Next:**", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("Next:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            kept.Add(raw.TrimEnd());
+        }
+
+        var text = string.Join("\n", kept).Trim();
+        while (text.Contains("\n\n\n", StringComparison.Ordinal))
+        {
+            text = text.Replace("\n\n\n", "\n\n", StringComparison.Ordinal);
+        }
+
+        return text;
+    }
 
     public static string TenantInvite(string? provider, string? customerKey)
     {
@@ -147,14 +178,8 @@ public static class SalesReplyStyle
             return string.IsNullOrWhiteSpace(h.Title) ? bit : $"**{h.Title}** — {bit}";
         });
 
-        return $"""
-            **Answer**
-            {lead}
-
-            {string.Join("\n", bullets.Select(b => "- " + b))}
-
-            **Next:** Ask for more details, a package recommendation, or your connected Salesforce / Planview tenant.
-            """;
+        var extra = string.Join(" ", bullets.Skip(1).Take(2));
+        return string.IsNullOrWhiteSpace(extra) ? lead : $"{lead} {extra}";
     }
 
     public static string FallbackAnswer(string question)
@@ -200,15 +225,7 @@ public static class SalesReplyStyle
             b = "If a Salesforce or Planview tenant is connected, I can ground the same point in that org's Accounts, pipeline, or usage.";
         }
 
-        return $"""
-            **Answer**
-            {lead}
-
-            - {a}
-            - {b}
-
-            **Next:** Ask for more details, or tell me to look at your connected Salesforce or Planview tenant.
-            """;
+        return $"{lead} {a} {b}";
     }
 
     private static List<string> DistinctiveTerms(string question) =>

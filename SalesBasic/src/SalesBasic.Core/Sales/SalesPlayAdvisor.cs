@@ -116,29 +116,13 @@ public static partial class SalesPlayAdvisor
     {
         if (kind == "close")
         {
-            var steps = string.Join("\n", play.ClosePlan.Select(s => $"- {s}"));
-            return $"""
-                    **Answer**
-                    Mutual close plan. {play.Headline}. The date and the economic buyer stay on the same page as the champion.
-
-                    {steps}
-
-                    **Next:** Book the step that is still open.
-                    """;
+            var steps = string.Join(" ", play.ClosePlan);
+            return $"Mutual close plan. {play.Headline}. The date and the economic buyer stay on the same page as the champion. {steps}";
         }
 
-        var lines = string.Join("\n", play.Gaps.Select(g => $"- {(g.Done ? g.Label : g.Label + " — still open")}"));
-        var next = play.Ready >= play.ReadyOf
-            ? "Build the close plan, then recommend from what they bought and used."
-            : "Fill the open name, then build the close plan.";
-        return $"""
-                **Answer**
-                {play.Headline}. A Salesforce or Planview deal does not move on one contact.
-
-                {lines}
-
-                **Next:** {next}
-                """;
+        var lines = string.Join(" ", play.Gaps.Select(g =>
+            (g.Done ? g.Label : g.Label.Replace(" · open", " is still open")) + "."));
+        return $"{play.Headline}. This deal needs more than one person. {lines}";
     }
 
     public static string FormatExpansion(SalesPlay play, UsageFootprint foot, string? leadLine)
@@ -147,16 +131,7 @@ public static partial class SalesPlayAdvisor
         var bought = foot.Bought.Count == 0 ? "No tenant footprint yet." : string.Join("; ", foot.Bought.Take(3));
         var used = foot.Used.Count == 0 ? "No usage yet." : string.Join("; ", foot.Used.Take(3));
         var lead = string.IsNullOrWhiteSpace(leadLine) ? "Share a work email and company and I will open the lead for the seller." : leadLine;
-        return $"""
-                **Answer**
-                **{title}** will work for this customer. {play.PackageWhy}
-
-                - Bought: {bought}
-                - Used: {used}
-                - {lead}
-
-                **Next:** The seller can work that lead. Book the economic buyer when the deal room still has an open name.
-                """;
+        return $"{title} fits this customer. {play.PackageWhy} Bought: {bought}. Used: {used}. {lead}";
     }
 
     public static ExpansionPick Choose(IReadOnlyList<CatalogueSku> skus, UsageFootprint foot, ProspectProfile prospect)
