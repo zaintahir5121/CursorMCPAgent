@@ -1151,6 +1151,33 @@ body.chat-only .chat-rail { display: none !important; }
   margin: 0 auto;
 }
 .deal-strip[hidden] { display: none !important; }
+.survey-card[hidden] { display: none !important; }
+.survey-card {
+  margin: 0 8px 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(37, 99, 235, 0.18);
+}
+.survey-card h2 { margin: 0 0 4px; font-size: 0.95rem; }
+.survey-card .survey-intro, .survey-card .survey-progress { margin: 0 0 8px; color: var(--sb-muted); font-size: 0.84rem; }
+.survey-q { margin: 0 0 10px; }
+.survey-q p { margin: 0 0 6px; font-weight: 650; }
+.survey-options, .survey-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.survey-options button, .survey-actions button, .survey-save {
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: #fff;
+  color: var(--sb-ink);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.survey-options button.picked { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.survey-edit-row { display: grid; gap: 6px; margin: 0 0 10px; }
+.survey-edit-row button { width: fit-content; }
+.survey-edit-row input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(15, 23, 42, 0.15); }
+.survey-save { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
 .deal-strip {
   display: flex;
   flex-wrap: wrap;

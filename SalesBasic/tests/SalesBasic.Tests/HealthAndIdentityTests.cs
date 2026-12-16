@@ -74,6 +74,8 @@ public class HealthAndIdentityTests
         Assert.NotNull(db.Model.FindEntityType(typeof(TenantConnectionEntity)));
         Assert.NotNull(db.Model.FindEntityType(typeof(SalesActivityEntity)));
         Assert.NotNull(db.Model.FindEntityType(typeof(KnowledgeDocumentEntity)));
+        Assert.NotNull(db.Model.FindEntityType(typeof(SurveyDefinitionEntity)));
+        Assert.NotNull(db.Model.FindEntityType(typeof(SurveyResponseEntity)));
         Assert.DoesNotContain(db.Model.GetEntityTypes(), t => t.GetTableName() == "KnowledgeChunks");
     }
 }

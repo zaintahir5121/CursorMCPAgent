@@ -118,7 +118,7 @@ public sealed class TenantInsightsAgent(
         }
         else
         {
-            var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+            var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), session.Metadata.GetValueOrDefault("survey-context"), ct);
             sb.AppendLine(ragAnswer.Answer.Trim());
             sb.AppendLine(SalesReplyStyle.TenantInvite(preferred ?? bridge.Provider, key));
             if (bridge.ToolResults.Any(t => !t.Ok))
@@ -155,7 +155,7 @@ public sealed class TenantInsightsAgent(
         IntegrationSettingsPublicView view,
         CancellationToken ct)
     {
-        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), session.Metadata.GetValueOrDefault("survey-context"), ct);
         var sb = new StringBuilder();
         sb.AppendLine(ragAnswer.Answer.Trim());
         sb.AppendLine();
@@ -194,7 +194,7 @@ public sealed class TenantInsightsAgent(
                            || IsLiveCrmQuestion(lower);
 
         var sb = new StringBuilder();
-        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), session.Metadata.GetValueOrDefault("survey-context"), ct);
         sb.AppendLine(ragAnswer.Answer.Trim());
         if (needsConnect)
         {
@@ -397,7 +397,7 @@ public sealed class TenantInsightsAgent(
             }
         }
 
-        var ragAnswer = await rag.AnswerAsync(userMessage, "salesforce", ct);
+        var ragAnswer = await rag.AnswerAsync(userMessage, "salesforce", session.Metadata.GetValueOrDefault("survey-context"), ct);
         var body = SalesReplyStyle.AsPlainChat(ragAnswer.Answer);
         var reply = body
             + " Connect Salesforce and I can read that tenant's health report and tell you what's in the way.";

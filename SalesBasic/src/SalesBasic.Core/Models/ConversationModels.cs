@@ -113,6 +113,8 @@ public sealed class ChatRequest
     public bool FormSubmitted { get; set; }
     public bool IsTrialUser { get; set; }
     public bool IsExistingCustomer { get; set; }
+    /// <summary>True when the caller is a signed-in seller who may change survey questions.</summary>
+    public bool CanEditSurvey { get; set; }
 }
 
 public sealed class ChatResponse
@@ -141,6 +143,8 @@ public sealed class ChatResponse
     public DealRead? Deal { get; set; }
     /// <summary>Buying group, mutual close plan, and the usage-based package.</summary>
     public SalesPlay? Play { get; set; }
+    /// <summary>New-customer survey card, or the editor when a signed-in seller is changing the questions.</summary>
+    public SurveyView? Survey { get; set; }
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>

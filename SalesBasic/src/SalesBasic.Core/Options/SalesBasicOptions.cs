@@ -13,6 +13,8 @@ public sealed class SalesBasicOptions
     public string UploadsPath { get; set; } = "App_Data/uploads";
     public string LocalVectorPath { get; set; } = "App_Data/vectors";
     public string ConnectionsPath { get; set; } = "App_Data/connections";
+    /// <summary>Survey definitions and answers. Empty uses a surveys folder next to the session store. SQL Server is used when it is connected.</summary>
+    public string SurveysPath { get; set; } = string.Empty;
     public string IntegrationSettingsPath { get; set; } = "App_Data/integration-settings.json";
     /// <summary>
     /// When false (production default), Salesforce/Planview never use demo consent or sample CRM/tenant JSON.

@@ -27,6 +27,7 @@ public sealed class SalesCoordinator(
     ISalesforceCustomerLookup salesforceLookup,
     IPlanviewTenantClient planviewTenant,
     ICatalogueService catalogue,
+    ISurveyStore surveys,
     IOptions<SalesBasicOptions> options,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
@@ -53,11 +54,12 @@ public sealed class SalesCoordinator(
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
+        session.Metadata["survey-open"] = "1";
         await sessions.SaveAsync(session, ct);
         var start = ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
         start.GuideUrl = null;
         start.ConnectActions = [];
-        return start;
+        return await WithSurvey(start, session, ct);
     }
 
     public async Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default)
@@ -80,6 +82,12 @@ public sealed class SalesCoordinator(
 
         session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
         await AlertSalesAsync(session, request.Message, ct);
+        var surveyReply = await TrySurveyAsync(session, request, ct);
+        if (surveyReply is not null)
+        {
+            return surveyReply;
+        }
+
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
         var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
@@ -207,6 +215,18 @@ public sealed class SalesCoordinator(
         {
             session.ActiveGoal = SdrGoal.Nurture;
             session.Stage = ConversationStage.Nurture;
+        }
+
+        var surveyContext = CustomerSurvey.Context(
+            await surveys.GetAsync(ct),
+            await surveys.GetResponseAsync(session.SessionId, ct));
+        if (string.IsNullOrWhiteSpace(surveyContext))
+        {
+            session.Metadata.Remove("survey-context");
+        }
+        else
+        {
+            session.Metadata["survey-context"] = surveyContext;
         }
 
         var effectiveMessage = SalesReplyStyle.WithDetailContext(
@@ -358,6 +378,133 @@ public sealed class SalesCoordinator(
         var response = ToResponse(session, result.Reply, result.Agent, result.QuickReplies, governance, ready: session.Meeting is not null || session.CrmLeadId is not null);
         response.ConnectActions = result.ConnectActions;
         response.GuideUrl = result.GuideUrl;
+        return await WithSurvey(response, session, ct);
+    }
+
+    private async Task<ChatResponse?> TrySurveyAsync(ConversationSession session, ChatRequest request, CancellationToken ct)
+    {
+        var message = request.Message ?? string.Empty;
+        if (CustomerSurvey.IsSkip(message))
+        {
+            session.Metadata["survey-skipped"] = "1";
+            session.Metadata.Remove("survey-open");
+            session.Metadata.Remove("survey-editing");
+            return await SurveyReply(session, "No problem. Ask me anything, and you can come back to those questions later.", ct);
+        }
+
+        if (CustomerSurvey.IsCloseEditor(message))
+        {
+            session.Metadata.Remove("survey-editing");
+            return await SurveyReply(session, "The saved questions are what a new customer will see.", ct);
+        }
+
+        if (CustomerSurvey.IsOpen(message))
+        {
+            session.Metadata["survey-open"] = "1";
+            session.Metadata.Remove("survey-skipped");
+            session.Metadata.Remove("survey-editing");
+            session.Metadata.Remove("survey-complete");
+            var definition = await surveys.GetAsync(ct);
+            return await SurveyReply(session, definition.Intro, ct);
+        }
+
+        if (CustomerSurvey.IsEditCommand(message))
+        {
+            if (!request.CanEditSurvey)
+            {
+                return await SurveyReply(session, "Sign in to change the survey questions. Anyone in the chat can still answer them.", ct);
+            }
+
+            var definition = await surveys.GetAsync(ct);
+            var error = CustomerSurvey.ApplyEdit(definition, message);
+            if (error is not null)
+            {
+                session.Metadata["survey-editing"] = "1";
+                return await SurveyReply(session, error, ct);
+            }
+
+            var lower = message.Trim().ToLowerInvariant();
+            var changed = lower.StartsWith("add ", StringComparison.Ordinal)
+                          || lower.StartsWith("change question", StringComparison.Ordinal)
+                          || lower.StartsWith("remove question", StringComparison.Ordinal);
+            if (changed)
+            {
+                await surveys.SaveDefinitionAsync(definition, ct);
+            }
+
+            session.Metadata["survey-editing"] = "1";
+            session.Metadata["survey-open"] = "1";
+            var reply = changed
+                ? $"Updated. The survey now has {definition.Questions.Count} questions."
+                : "Change the questions below, then save. New customers will see this version.";
+            return await SurveyReply(session, reply, ct);
+        }
+
+        string? questionId = null;
+        string? answer = null;
+        if (CustomerSurvey.TryParseAnswer(message, out var parsedId, out var parsedAnswer))
+        {
+            questionId = parsedId;
+            answer = parsedAnswer;
+        }
+
+        if (questionId is null || answer is null)
+        {
+            return null;
+        }
+
+        var survey = await surveys.GetAsync(ct);
+        var question = survey.Questions.FirstOrDefault(q => q.Id.Equals(questionId, StringComparison.OrdinalIgnoreCase));
+        if (question is null)
+        {
+            return await SurveyReply(session, "That question is no longer on the survey.", ct);
+        }
+
+        var record = await surveys.GetResponseAsync(session.SessionId, ct);
+        record.SessionId = session.SessionId;
+        record.Company = session.Prospect.Company;
+        record.Email = session.Prospect.Email;
+        record.Answers[question.Id] = answer;
+        await surveys.SaveResponseAsync(record, ct);
+        CustomerSurvey.ApplyToProspect(session.Prospect, question.Id, answer);
+        session.Metadata["survey-context"] = CustomerSurvey.Context(survey, record);
+        session.Metadata["survey-open"] = "1";
+        session.Metadata.Remove("survey-skipped");
+        var view = CustomerSurvey.ToView(survey, record, false);
+        if (view.Complete)
+        {
+            session.Metadata["survey-complete"] = "1";
+            session.Metadata.Remove("survey-open");
+            return await SurveyReply(session, "Thanks. I'll use those answers when I respond.", ct);
+        }
+
+        var next = view.Questions.First(q => string.IsNullOrWhiteSpace(q.Answer));
+        return await SurveyReply(session, $"{answer}. {next.Prompt}", ct);
+    }
+
+    private async Task<ChatResponse> SurveyReply(ConversationSession session, string reply, CancellationToken ct)
+    {
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "survey", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        var response = ToResponse(session, reply, "survey", [], costMonitor.Record("survey", 20, 30));
+        return await WithSurvey(response, session, ct);
+    }
+
+    private async Task<ChatResponse> WithSurvey(ChatResponse response, ConversationSession session, CancellationToken ct)
+    {
+        var editing = session.Metadata.ContainsKey("survey-editing");
+        var show = editing || (session.Metadata.ContainsKey("survey-open")
+                               && !session.Prospect.IsExistingCustomer
+                               && !session.Metadata.ContainsKey("survey-skipped"));
+        if (!show)
+        {
+            response.Survey = null;
+            return response;
+        }
+
+        var definition = await surveys.GetAsync(ct);
+        var answers = await surveys.GetResponseAsync(session.SessionId, ct);
+        response.Survey = CustomerSurvey.ToView(definition, answers, editing);
         return response;
     }
 

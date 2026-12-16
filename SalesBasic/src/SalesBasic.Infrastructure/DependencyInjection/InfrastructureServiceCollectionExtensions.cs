@@ -61,6 +61,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IKnowledgeSearch>(sp => sp.GetRequiredService<HybridKnowledgeSearch>());
         services.AddSingleton<IDocumentIngester, HandbookDocumentIngester>();
         services.AddSingleton<IRagAnswerer, HybridRagAnswerer>();
+        services.AddSingleton<ISurveyStore, SurveyStore>();
         services.AddSingleton<TenantOAuthService>();
         services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());
         services.AddSingleton<SalesforceCustomerLookup>();

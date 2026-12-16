@@ -18,8 +18,11 @@ public sealed class ChatController(
         coordinator.StartAsync(channel, ct);
 
     [HttpPost("message")]
-    public Task<ChatResponse> Message([FromBody] ChatRequest request, CancellationToken ct = default) =>
-        coordinator.HandleAsync(request, ct);
+    public Task<ChatResponse> Message([FromBody] ChatRequest request, CancellationToken ct = default)
+    {
+        request.CanEditSurvey = User.Identity?.IsAuthenticated == true;
+        return coordinator.HandleAsync(request, ct);
+    }
 
     [HttpPost("{sessionId}/handoff")]
     public Task<HandoffPacket> Handoff(string sessionId, CancellationToken ct = default) =>

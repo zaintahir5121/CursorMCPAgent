@@ -18,6 +18,15 @@ public interface IKnowledgeSearch
 public interface IRagAnswerer
 {
     Task<RagAnswer> AnswerAsync(string question, string? vendor = null, CancellationToken ct = default);
+    Task<RagAnswer> AnswerAsync(string question, string? vendor, string? buyerContext, CancellationToken ct);
+}
+
+public interface ISurveyStore
+{
+    Task<SurveyDefinition> GetAsync(CancellationToken ct = default);
+    Task SaveDefinitionAsync(SurveyDefinition definition, CancellationToken ct = default);
+    Task<SurveyResponseRecord> GetResponseAsync(string sessionId, CancellationToken ct = default);
+    Task SaveResponseAsync(SurveyResponseRecord response, CancellationToken ct = default);
 }
 
 public interface IDocumentIngester

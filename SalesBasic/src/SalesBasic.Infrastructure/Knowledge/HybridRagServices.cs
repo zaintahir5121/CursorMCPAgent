@@ -389,7 +389,10 @@ public sealed class HybridRagAnswerer(
     AzureOpenAiClient ai,
     ILogger<HybridRagAnswerer> logger) : IRagAnswerer
 {
-    public async Task<RagAnswer> AnswerAsync(string question, string? vendor = null, CancellationToken ct = default)
+    public Task<RagAnswer> AnswerAsync(string question, string? vendor = null, CancellationToken ct = default) =>
+        AnswerAsync(question, vendor, null, ct);
+
+    public async Task<RagAnswer> AnswerAsync(string question, string? vendor, string? buyerContext, CancellationToken ct)
     {
         var detailed = SalesReplyStyle.WantsMoreDetail(question);
         var hits = await search.SearchAsync(question, vendor, top: 6, ct);
@@ -406,7 +409,7 @@ public sealed class HybridRagAnswerer(
             {
                 var general = await ai.ChatAsync(
                     SalesReplyStyle.SystemPrompt(detailed, "No approved note matched this question. Answer it yourself as the sales agent."),
-                    $"Customer question: {question}\nVendor focus: {vendor ?? "general"}",
+                    UserPrompt(question, vendor, buyerContext, null),
                     ct,
                     SalesReplyStyle.MaxOutputTokens(detailed));
 
@@ -415,7 +418,7 @@ public sealed class HybridRagAnswerer(
                     logger.LogInformation("No relevant knowledge hit → company LLM sales answer");
                     return new RagAnswer
                     {
-                        Answer = general.Trim(),
+                        Answer = CustomerSurvey.Weave(general.Trim(), buyerContext),
                         Citations = [],
                         UsedLlm = true,
                         Mode = "llm-general"
@@ -425,7 +428,7 @@ public sealed class HybridRagAnswerer(
 
             return new RagAnswer
             {
-                Answer = SalesReplyStyle.FallbackAnswer(question),
+                Answer = CustomerSurvey.Weave(SalesReplyStyle.FallbackAnswer(question), buyerContext),
                 Citations = [],
                 UsedLlm = false,
                 Mode = "sales-fallback"
@@ -435,7 +438,7 @@ public sealed class HybridRagAnswerer(
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await ai.ChatAsync(
             SalesReplyStyle.SystemPrompt(detailed, "Approved notes are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer."),
-            $"Customer question: {question}\nVendor focus: {vendor ?? "general"}\n\nApproved notes:\n{context}",
+            UserPrompt(question, vendor, buyerContext, context),
             ct,
             SalesReplyStyle.MaxOutputTokens(detailed));
 
@@ -443,7 +446,7 @@ public sealed class HybridRagAnswerer(
         {
             return new RagAnswer
             {
-                Answer = llm.Trim(),
+                Answer = CustomerSurvey.Weave(llm.Trim(), buyerContext),
                 Citations = relevant,
                 UsedLlm = true,
                 Mode = "hybrid-rag"
@@ -453,10 +456,21 @@ public sealed class HybridRagAnswerer(
         logger.LogInformation("Knowledge hits formatted without LLM");
         return new RagAnswer
         {
-            Answer = SalesReplyStyle.FormatRetrieved(question, relevant.Select(h => (h.Title, h.Snippet)).ToList()),
+            Answer = CustomerSurvey.Weave(
+                SalesReplyStyle.FormatRetrieved(question, relevant.Select(h => (h.Title, h.Snippet)).ToList()),
+                buyerContext),
             Citations = relevant,
             UsedLlm = false,
             Mode = "retrieval-only"
         };
+    }
+
+    private static string UserPrompt(string question, string? vendor, string? buyerContext, string? notes)
+    {
+        var survey = string.IsNullOrWhiteSpace(buyerContext)
+            ? ""
+            : $"\n\nWhat this new customer already told us. Use it when it changes the answer. Do not repeat it as a form.\n{buyerContext}";
+        var approved = string.IsNullOrWhiteSpace(notes) ? "" : $"\n\nApproved notes:\n{notes}";
+        return $"Customer question: {question}\nVendor focus: {vendor ?? "general"}{survey}{approved}";
     }
 }

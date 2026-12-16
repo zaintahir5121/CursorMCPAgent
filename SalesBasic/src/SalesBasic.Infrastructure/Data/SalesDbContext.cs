@@ -65,6 +65,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
     public DbSet<TenantConnectionEntity> TenantConnections => Set<TenantConnectionEntity>();
     public DbSet<SalesActivityEntity> Activities => Set<SalesActivityEntity>();
     public DbSet<KnowledgeDocumentEntity> KnowledgeDocuments => Set<KnowledgeDocumentEntity>();
+    public DbSet<SurveyDefinitionEntity> SurveyDefinitions => Set<SurveyDefinitionEntity>();
+    public DbSet<SurveyResponseEntity> SurveyResponses => Set<SurveyResponseEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -121,6 +123,28 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Vendor).HasMaxLength(80);
             e.Property(x => x.IndexMode).HasMaxLength(40);
             e.Property(x => x.SearchIndex).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<SurveyDefinitionEntity>(e =>
+        {
+            e.ToTable("SurveyDefinitions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Audience).HasMaxLength(40);
+            e.Property(x => x.Intro).HasMaxLength(1000);
+            e.Property(x => x.QuestionsJson).HasColumnType("nvarchar(max)");
+        });
+
+        modelBuilder.Entity<SurveyResponseEntity>(e =>
+        {
+            e.ToTable("SurveyResponses");
+            e.HasKey(x => x.SessionId);
+            e.Property(x => x.SessionId).HasMaxLength(64);
+            e.Property(x => x.SurveyId).HasMaxLength(64);
+            e.Property(x => x.Company).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(320);
+            e.Property(x => x.AnswersJson).HasColumnType("nvarchar(max)");
         });
     }
 }
