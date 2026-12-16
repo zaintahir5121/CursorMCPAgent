@@ -1170,7 +1170,7 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
   background: linear-gradient(180deg, #3e6ac9, #1f50af);
   cursor: pointer;
 }
-.composer button.talk-agent[aria-pressed="true"] { background: #9b2c2c; }
+.composer button.talk-agent[aria-pressed="true"] { background: #163e8a; }
 .agent-call[hidden] { display: none !important; }
 .agent-call {
   position: fixed;
@@ -1202,7 +1202,7 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
   display: block;
 }
 .agent-call.is-speaking .agent-frame {
-  box-shadow: 0 0 0 3px #7dffb3;
+  box-shadow: 0 0 0 3px rgba(31, 80, 175, 0.55);
 }
 .agent-lips {
   position: absolute;
@@ -1218,9 +1218,9 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
 }
 body.agent-open .composer,
 body.agent-open .widget-messages,
-body.agent-open .quick-replies,
-body.agent-open .survey-card { padding-right: 292px; }
-.agent-live {
+body.agent-open .quick-replies { padding-right: 292px; }
+body.agent-open .survey-card { margin-right: 276px; }
+.agent-state {
   position: absolute;
   top: 10px;
   left: 10px;
@@ -1231,6 +1231,21 @@ body.agent-open .survey-card { padding-right: 292px; }
   font-size: 0.72rem;
   font-weight: 800;
 }
+.agent-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  color: white;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
 .agent-caption {
   margin: 0;
   color: var(--sb-ink);
@@ -1240,18 +1255,6 @@ body.agent-open .survey-card { padding-right: 292px; }
   max-height: 4.2em;
   overflow: auto;
 }
-.agent-controls { display: flex; gap: 8px; }
-.agent-controls button {
-  border: 1px solid rgba(31, 80, 175, 0.2);
-  background: white;
-  color: var(--sb-ink);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 750;
-  cursor: pointer;
-}
-#callMute[aria-pressed="true"] { background: #9b2c2c; color: white; border-color: #9b2c2c; }
 .deal-strip[hidden] { display: none !important; }
 .survey-card[hidden] { display: none !important; }
 .survey-card {

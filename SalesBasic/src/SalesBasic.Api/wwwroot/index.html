@@ -63,13 +63,13 @@
             <span class="send-spinner" aria-hidden="true"></span>
           </button>
         </div>
-        <p class="composer-hint" id="composerHint">Press Enter to send. Talk to AI Agent is beside Send.</p>
+        <p class="composer-hint" id="composerHint">Press Enter to send. Talk to AI Agent listens and speaks the same answer.</p>
       </form>
       <p class="widget-footnote">Connect Salesforce / Planview only appears in the thread when you need a customer tenant · credentials in appsettings.json</p>
     </section>
   </div>
 
-  <section class="agent-call" id="agentCall" hidden aria-label="Talk to AI Sales Agent">
+  <section class="agent-call" id="agentCall" hidden aria-label="Sales Basic speaking">
     <div class="agent-frame" id="agentFace" data-mode="idle">
       <img src="/assets/call-avatar.jpg" alt="AI sales agent" />
       <svg class="agent-lips" viewBox="0 0 864 1152" aria-hidden="true">
@@ -95,13 +95,10 @@
         <ellipse id="lidLeft" cx="365" cy="304" rx="46" ry="22" fill="url(#lidShade)"/>
         <ellipse id="lidRight" cx="502" cy="300" rx="46" ry="22" fill="url(#lidShade)"/>
       </svg>
-      <span class="agent-live">Live</span>
+      <span class="agent-state" id="agentState">Listening</span>
+      <button type="button" class="agent-close" id="callEnd" aria-label="Close">×</button>
     </div>
-    <p class="agent-caption" id="callCaption">Ask me about Salesforce, Planview, or a meeting.</p>
-    <div class="agent-controls">
-      <button type="button" id="callMute" aria-pressed="false">Mute</button>
-      <button type="button" id="callEnd">End call</button>
-    </div>
+    <p class="agent-caption" id="callCaption">She listens, then speaks the same answer as the chat.</p>
   </section>
 
   <dialog class="connect-dialog" id="connectDialog">

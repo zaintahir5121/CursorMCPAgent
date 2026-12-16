@@ -699,8 +699,8 @@
     const panel = document.getElementById("agentCall");
     const face = document.getElementById("agentFace");
     const caption = document.getElementById("callCaption");
+    const stateLabel = document.getElementById("agentState");
     const talkBtn = document.getElementById("talkAgent");
-    const muteBtn = document.getElementById("callMute");
     const endBtn = document.getElementById("callEnd");
     const cave = document.getElementById("mouthCave");
     const teeth = document.getElementById("mouthTeeth");
@@ -739,6 +739,7 @@
     function setMode(mode) {
       if (face) face.dataset.mode = mode;
       panel?.classList.toggle("is-speaking", mode === "speaking");
+      if (stateLabel) stateLabel.textContent = mode === "speaking" ? "Speaking" : "Listening";
     }
 
     function shapeFor(ch) {
@@ -836,7 +837,7 @@
       const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!Rec) {
         setMode("idle");
-        setCaption("This browser has no microphone. Type, and I will still answer on the call.");
+        setCaption("No microphone here. Type, and she will still speak the answer.");
         return;
       }
       if (!rec) {
@@ -862,7 +863,7 @@
       }
       listening = true;
       setMode("listening");
-      setCaption("Listening… ask about Salesforce, Planview, or a meeting.");
+      setCaption("Listening");
       try { rec.start(); } catch { /* already running */ }
     }
 
@@ -979,14 +980,7 @@
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopListen();
       if (panel) panel.hidden = true;
-      if (talkBtn) {
-        talkBtn.textContent = "Talk to AI Agent";
-        talkBtn.setAttribute("aria-pressed", "false");
-      }
-      if (muteBtn) {
-        muteBtn.textContent = "Mute";
-        muteBtn.setAttribute("aria-pressed", "false");
-      }
+      if (talkBtn) talkBtn.setAttribute("aria-pressed", "false");
       setMode("idle");
       lips = { text: "", index: 0, at: 0 };
     }
@@ -996,10 +990,7 @@
       voiceOn = true;
       document.body.classList.add("agent-open");
       if (panel) panel.hidden = false;
-      if (talkBtn) {
-        talkBtn.textContent = "End call";
-        talkBtn.setAttribute("aria-pressed", "true");
-      }
+      if (talkBtn) talkBtn.setAttribute("aria-pressed", "true");
       ensureLoop();
       armBlink();
       speak(greeting);
@@ -1010,24 +1001,6 @@
       else openCall();
     });
     endBtn?.addEventListener("click", closeCall);
-
-    muteBtn?.addEventListener("click", () => {
-      muted = !muted;
-      muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
-      muteBtn.textContent = muted ? "Unmute" : "Mute";
-      if (muted) {
-        speakGen += 1;
-        if (speakTimer) clearTimeout(speakTimer);
-        speakTimer = null;
-        speaking = false;
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
-        stopListen();
-        setMode("muted");
-        setCaption("Muted. Type in the thread, or unmute to speak.");
-      } else if (!speaking) {
-        startListen();
-      }
-    });
 
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
     pickVoice();
@@ -1058,7 +1031,7 @@
         stopListen();
         if (open && !speaking) {
           setMode("thinking");
-          setCaption("One moment. I'm working out the answer.");
+          setCaption("One moment.");
         }
       },
       release() {
@@ -1068,8 +1041,8 @@
       isOpen() { return open; },
       hint() {
         return open
-          ? "She is listening. Speak, or type. Both use the same answers."
-          : "Press Enter to send. Talk to AI Agent is beside Send.";
+          ? "Speak or type. She answers in the chat and through the speaker."
+          : "Press Enter to send. Talk to AI Agent listens and speaks the same answer.";
       }
     };
   }
