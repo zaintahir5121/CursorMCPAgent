@@ -35,10 +35,10 @@
         <strong>New-customer briefs</strong>
         <p id="handoffBlurb">Who they are, what they asked, and the first call.</p>
       </a>
-      <a class="desk-card" href="/connections.html">
+      <a class="desk-card" href="/integrations.html">
         <span class="desk-step">2</span>
-        <strong>Salesforce and Planview</strong>
-        <p id="connectBlurb">See which tenants are connected, then read health.</p>
+        <strong>Integrations</strong>
+        <p id="connectBlurb">See where Sales Basic is connected, and disconnect an org.</p>
       </a>
       <a class="desk-card" href="/knowledge.html">
         <span class="desk-step">3</span>
@@ -91,15 +91,15 @@
       } else {
         hello.textContent = `Welcome, ${person}.`;
         why.textContent = "No new-customer brief yet. The chat writes one when a buyer says Talk to sales. Until then, check the tenants or add knowledge.";
-        go.href = "/connections.html";
+        go.href = "/integrations.html";
         go.textContent = "Check connections";
         handoffBlurb.textContent = "Empty for now. The next Talk to sales lands here.";
       }
 
       const live = connections.filter((c) => (c.status || c.Status || "").toLowerCase() !== "disconnected").length;
       connectBlurb.textContent = live
-        ? `${live} tenant${live === 1 ? "" : "s"} on file. Open one to read health.`
-        : "No tenant connected yet. Connect one from the chat when a customer needs it.";
+        ? `${live} org${live === 1 ? "" : "s"} connected. Open Integrations to disconnect one.`
+        : "No org connected yet. Connect one from the chat when a customer needs it.";
     }
 
     document.getElementById("signOut").addEventListener("click", async () => {

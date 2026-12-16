@@ -33,7 +33,7 @@
       <div class="guide-jump">
         <a class="btn-primary" href="#salesforce">Salesforce</a>
         <a class="btn-ghost" href="#planview">Planview guide</a>
-        <a class="btn-ghost" href="/connections.html">Connection status</a>
+        <a class="btn-ghost" href="/integrations.html">Integrations</a>
         <a class="btn-ghost" href="#urls">Where to get URLs</a>
         <a class="btn-ghost" href="#bridge">Bridge &amp; chat</a>
         <a class="btn-ghost" href="#capabilities">What you can do</a>
@@ -152,14 +152,14 @@
       </ol>
       <h3>3. Connect the customer</h3>
       <ol>
-        <li>Open <a href="/connections.html">Connection status</a> or the chat and choose <strong>Connect Planview</strong></li>
+        <li>Open <a href="/integrations.html">Integrations</a> or the chat and choose <strong>Connect Planview</strong></li>
         <li>Customer key is a stable id you choose (company domain is a good key)</li>
         <li>The admin signs in on Planview and clicks Allow</li>
         <li>The popup closes and the original chat confirms the connection</li>
       </ol>
       <h3>4. Confirm it is live</h3>
       <ul>
-        <li><a href="/connections.html">Connection status</a> shows Planview as connected, with the customer key and when it was connected</li>
+        <li><a href="/integrations.html">Integrations</a> shows Planview as connected, with the customer key and a Disconnect button</li>
         <li><code>GET /api/connections/{customerKey}/planview/health</code></li>
         <li><code>GET /api/connections/{customerKey}/planview/purchased</code></li>
         <li><code>GET /api/connections/{customerKey}/planview/usage</code></li>

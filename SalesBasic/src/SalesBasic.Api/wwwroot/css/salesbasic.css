@@ -710,6 +710,40 @@ body.chat-only .chat-rail { display: none !important; }
 }
 .status-pill.warn { background: #fff4e5; color: #8a5a00; }
 .status-pill.bad { background: #fdecec; color: #9b2c2c; }
+.int-provider { margin-top: 18px; }
+.int-provider h2 { font-size: 1.05rem; margin-bottom: 8px; }
+.int-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  border: 1px solid var(--sb-line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 8px 0;
+  background: white;
+}
+.int-card h3 { margin: 0 0 6px; font-size: 1rem; }
+.int-card p { margin: 0 0 4px; }
+.int-empty { margin: 0 0 8px; }
+.int-disconnect {
+  border: 1px solid #e7b4b4;
+  background: #fff;
+  color: #9b2c2c;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.int-disconnect:hover { background: #fdecec; }
+.int-disconnect:disabled { opacity: 0.6; cursor: wait; }
+.int-services { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.int-services p { margin: 0; }
+@media (max-width: 700px) {
+  .int-card { flex-direction: column; align-items: flex-start; }
+}
 .seller-brief {
   white-space: pre-wrap;
   background: #f4f7fb;

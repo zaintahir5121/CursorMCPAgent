@@ -207,7 +207,13 @@ public sealed class ConnectionsController(
             salesforceInstanceUrl = o.SalesforceInstanceUrl,
             authMode = "admin-consent-oauth (no username/password; no demo tokens unless AllowDemoIntegrations)",
             multiCustomer = true,
-            capabilitiesWhenConnected = view.CapabilitiesWhenConnected
+            capabilitiesWhenConnected = view.CapabilitiesWhenConnected,
+            calendly = o.HasCalendly,
+            teams = !string.IsNullOrWhiteSpace(o.TeamsWebhookUrl),
+            companyModel = o.HasAzureOpenAi,
+            knowledgeIndex = o.HasAzureSearch,
+            graphMail = o.HasGraphCalendar || !string.IsNullOrWhiteSpace(o.SalesOutboundFromEmail),
+            sql = o.SqlServerStatus
         });
     }
 
