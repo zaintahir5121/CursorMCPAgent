@@ -1,7 +1,12 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using SalesBasic.Agents.DependencyInjection;
 using SalesBasic.Api.Mcp;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Options;
+using SalesBasic.Infrastructure.Data;
 using SalesBasic.Infrastructure.DependencyInjection;
 
 using System.Text.Json.Serialization;
@@ -35,6 +40,7 @@ MapSecret(builder.Configuration, "GRAPH_CLIENT_SECRET", "SalesBasic:GraphClientS
 MapSecret(builder.Configuration, "GRAPH_MAILBOX_USER", "SalesBasic:GraphMailboxUser");
 MapSecret(builder.Configuration, "SALESBASIC_PUBLIC_BASE_URL", "SalesBasic:PublicBaseUrl");
 MapSecret(builder.Configuration, "TEAMS_WEBHOOK_URL", "SalesBasic:TeamsWebhookUrl");
+MapSecret(builder.Configuration, "SALESBASIC_SQL_CONNECTION", "SalesBasic:SqlConnectionString");
 MapSecret(builder.Configuration, "ADMIN_API_KEY", "SalesBasic:AdminApiKey");
 
 builder.Services.AddControllers()
@@ -62,12 +68,59 @@ builder.Services.AddCors(options =>
 builder.Services.AddSalesBasicInfrastructure(builder.Configuration);
 builder.Services.AddSalesBasicAgents();
 
+var authOptions = builder.Configuration.GetSection(SalesBasicOptions.SectionName).Get<SalesBasicOptions>() ?? new SalesBasicOptions();
+var auth = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "SalesBasic.Auth";
+        options.Cookie.HttpOnly = true;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.LoginPath = "/login.html";
+    });
+if (authOptions.HasEntraSso)
+{
+    auth.AddOpenIdConnect("Entra", options =>
+    {
+        options.Authority = $"https://login.microsoftonline.com/{authOptions.GraphTenantId}/v2.0";
+        options.ClientId = authOptions.GraphClientId;
+        options.ClientSecret = authOptions.GraphClientSecret;
+        options.ResponseType = "code";
+        options.CallbackPath = "/signin-oidc";
+        options.SaveTokens = false;
+        options.Scope.Add("email");
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.Events = new OpenIdConnectEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                var email = ctx.Principal?.FindFirstValue("preferred_username")
+                            ?? ctx.Principal?.FindFirstValue(ClaimTypes.Email)
+                            ?? ctx.Principal?.FindFirstValue("email")
+                            ?? "";
+                var name = ctx.Principal?.FindFirstValue("name") ?? email;
+                var oid = ctx.Principal?.FindFirstValue("oid") ?? ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var signIn = ctx.HttpContext.RequestServices.GetRequiredService<ISalesSignIn>();
+                await signIn.RememberEntraUserAsync(email, name, oid, ctx.HttpContext.RequestAborted);
+                if (!string.IsNullOrWhiteSpace(email))
+                {
+                    var identity = (ClaimsIdentity)ctx.Principal!.Identity!;
+                    identity.AddClaim(new Claim(ClaimTypes.Name, email));
+                    identity.AddClaim(new Claim(ClaimTypes.Role, "Seller"));
+                }
+            }
+        };
+    });
+}
+
 builder.Services
     .AddMcpServer()
     .WithHttpTransport()
     .WithTools<SalesBasicMcpTools>();
 
 var app = builder.Build();
+
+await SalesDatabaseBootstrap.ApplyAsync(app.Services);
 
 var options = app.Configuration.GetSection(SalesBasicOptions.SectionName).Get<SalesBasicOptions>() ?? new SalesBasicOptions();
 Directory.CreateDirectory(Path.GetFullPath(options.SessionStorePath));
@@ -85,6 +138,8 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:En
 }
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -108,6 +163,9 @@ app.MapGet("/api/health", (IIntegrationSettings settings) =>
             planviewOAuthApp = live.HasPlanviewOAuthApp,
             entraAdminConsent = live.HasEntraAdminConsentApp,
             graphCalendar = live.HasGraphCalendar,
+            entraSso = live.HasEntraSso,
+            sqlServer = live.SqlServerStatus,
+            teams = !string.IsNullOrWhiteSpace(live.TeamsWebhookUrl),
             allowDemoIntegrations = live.AllowDemoIntegrations,
             publicBaseUrl = live.PublicBaseUrl,
             chatDeployment = live.EffectiveChatDeployment,

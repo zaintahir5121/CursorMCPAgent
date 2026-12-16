@@ -32,7 +32,8 @@
       </p>
       <div class="guide-jump">
         <a class="btn-primary" href="#salesforce">Salesforce</a>
-        <a class="btn-ghost" href="#planview">Planview</a>
+        <a class="btn-ghost" href="#planview">Planview guide</a>
+        <a class="btn-ghost" href="/connections.html">Connection status</a>
         <a class="btn-ghost" href="#urls">Where to get URLs</a>
         <a class="btn-ghost" href="#bridge">Bridge &amp; chat</a>
         <a class="btn-ghost" href="#capabilities">What you can do</a>
@@ -129,14 +130,45 @@
     </section>
 
     <section id="planview" class="guide-card">
-      <h2>Planview — step by step</h2>
+      <h2>Planview connect guide</h2>
+      <p>Use this when a customer admin needs to connect AdaptiveWork or Planview so SalesBasic can read health, purchased products, and usage. The admin signs in on Planview. SalesBasic stores only the refresh token.</p>
+      <h3>1. Collect the OAuth app values</h3>
+      <table>
+        <thead><tr><th>Setting</th><th>Where it comes from</th></tr></thead>
+        <tbody>
+          <tr><td><code>PlanviewClientId</code> / <code>PlanviewClientSecret</code></td><td>Planview partner or admin portal → your OAuth application</td></tr>
+          <tr><td><code>PlanviewAuthUrl</code></td><td>Authorize endpoint. Default <code>https://app2.planview.com/oauth2/authorize</code> unless your tenant uses another host</td></tr>
+          <tr><td><code>PlanviewTokenUrl</code></td><td>Token endpoint. Default <code>https://app2.planview.com/oauth2/token</code></td></tr>
+          <tr><td><code>PlanviewApiBaseUrl</code></td><td>API host used for health, entitlements, and usage. Default <code>https://api.planview.com</code></td></tr>
+          <tr><td>Callback URL</td><td><code>{Public Base URL}/api/connections/planview/callback</code> — register this exact URL on the Planview app</td></tr>
+          <tr><td>Scopes</td><td><code>openid profile offline_access entitlements usage</code></td></tr>
+        </tbody>
+      </table>
+      <h3>2. Put them in appsettings and restart</h3>
       <ol>
-        <li>Get Client ID, Client Secret, Auth URL, Token URL, API base from your Planview partner / admin portal</li>
-        <li>Register redirect: <code>{Public Base URL}/api/connections/planview/callback</code></li>
-        <li>Put Client ID/Secret + URLs into <code>appsettings.json</code> → restart API</li>
-        <li>Chat → Connect Planview → admin consent</li>
-        <li>Ask health / purchased / usage — live API only (no sample SKUs when demo is off)</li>
+        <li>Edit <code>appsettings.json</code> → <strong>SalesBasic</strong>, or set <code>PLANVIEW_CLIENT_ID</code>, <code>PLANVIEW_CLIENT_SECRET</code>, <code>PLANVIEW_AUTH_URL</code>, <code>PLANVIEW_TOKEN_URL</code>, <code>PLANVIEW_API_BASE_URL</code></li>
+        <li>Set <code>PublicBaseUrl</code> to the origin sellers actually open (scheme, host, and port)</li>
+        <li>Restart the API. There is no settings screen for these secrets</li>
       </ol>
+      <h3>3. Connect the customer</h3>
+      <ol>
+        <li>Open <a href="/connections.html">Connection status</a> or the chat and choose <strong>Connect Planview</strong></li>
+        <li>Customer key is a stable id you choose (company domain is a good key)</li>
+        <li>The admin signs in on Planview and clicks Allow</li>
+        <li>The popup closes and the original chat confirms the connection</li>
+      </ol>
+      <h3>4. Confirm it is live</h3>
+      <ul>
+        <li><a href="/connections.html">Connection status</a> shows Planview as connected, with the customer key and when it was connected</li>
+        <li><code>GET /api/connections/{customerKey}/planview/health</code></li>
+        <li><code>GET /api/connections/{customerKey}/planview/purchased</code></li>
+        <li><code>GET /api/connections/{customerKey}/planview/usage</code></li>
+        <li>In chat: “What did we buy?” or “Show Planview usage”</li>
+      </ul>
+      <div class="callout">
+        <strong>Not connected</strong>
+        <p>If the app id or callback does not match, status stays not connected and chat answers from the knowledge index and the company model. It does not invent purchased SKUs.</p>
+      </div>
     </section>
 
     <section id="capabilities" class="guide-card">

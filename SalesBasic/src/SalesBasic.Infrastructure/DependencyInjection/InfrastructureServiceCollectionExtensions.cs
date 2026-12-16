@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SalesBasic.Core.Abstractions;
@@ -11,6 +12,7 @@ using SalesBasic.Infrastructure.Governance;
 using SalesBasic.Infrastructure.Handoff;
 using SalesBasic.Infrastructure.Knowledge;
 using SalesBasic.Infrastructure.Mcp;
+using SalesBasic.Infrastructure.Data;
 using SalesBasic.Infrastructure.Persistence;
 using SalesBasic.Infrastructure.Planview;
 using SalesBasic.Infrastructure.Sdr;
@@ -22,6 +24,28 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddSalesBasicInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<SalesBasicOptions>(configuration.GetSection(SalesBasicOptions.SectionName));
+        var snapshot = configuration.GetSection(SalesBasicOptions.SectionName).Get<SalesBasicOptions>() ?? new SalesBasicOptions();
+        var sqlReady = SalesSqlProbe.TryOpen(snapshot.SqlConnectionString);
+        services.PostConfigure<SalesBasicOptions>(o =>
+        {
+            o.UseSqlServer = sqlReady;
+            o.SqlServerStatus = string.IsNullOrWhiteSpace(snapshot.SqlConnectionString)
+                ? "not-configured"
+                : sqlReady ? "ready" : "unreachable";
+        });
+        if (sqlReady)
+        {
+            services.AddDbContext<SalesDbContext>(o => o.UseSqlServer(snapshot.SqlConnectionString));
+            services.AddSingleton<ISessionStore, SqlSessionStore>();
+            services.AddSingleton<ICustomerConnectionStore, SqlCustomerConnectionStore>();
+        }
+        else
+        {
+            services.AddSingleton<ISessionStore, FileSessionStore>();
+            services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
+        }
+
+        services.AddSingleton<ISalesSignIn, SalesSignInService>();
         services.AddHttpClient(nameof(TeamsSalesNotifier));
         services.AddHttpClient(nameof(GraphOutboundEmailService));
         services.AddHttpClient(nameof(AzureOpenAiClient));
@@ -36,7 +60,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IKnowledgeSearch>(sp => sp.GetRequiredService<HybridKnowledgeSearch>());
         services.AddSingleton<IDocumentIngester, HandbookDocumentIngester>();
         services.AddSingleton<IRagAnswerer, HybridRagAnswerer>();
-        services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
         services.AddSingleton<TenantOAuthService>();
         services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());
         services.AddSingleton<SalesforceCustomerLookup>();
@@ -47,7 +70,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPlanviewTenantClient, PlanviewTenantClient>();
         services.AddSingleton<ITenantMcpBridge, TenantMcpBridgeService>();
 
-        services.AddSingleton<ISessionStore, FileSessionStore>();
         services.AddSingleton<ICatalogueService, FileCatalogueService>();
         services.AddSingleton<IContentSafetyGate, BasicContentSafetyGate>();
         services.AddSingleton<IPriceGuard, CataloguePriceGuard>();

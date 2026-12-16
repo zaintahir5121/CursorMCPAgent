@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Api.Controllers;
 
@@ -11,7 +12,8 @@ public sealed class ConnectionsController(
     ICustomerConnectionStore store,
     IPlanviewTenantClient planview,
     ISalesforceCustomerLookup salesforce,
-    IIntegrationSettings settings) : ControllerBase
+    IIntegrationSettings settings,
+    ISalesNotifier notifier) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ConnectionPublicView>>> List(
@@ -60,6 +62,7 @@ public sealed class ConnectionsController(
         try
         {
             var conn = await oauth.CompleteSalesforceAsync(code, state, ct);
+            await NotifyConnectedAsync(conn, ct);
             return Content(SuccessHtml("Salesforce", conn), "text/html");
         }
         catch (Exception ex)
@@ -72,6 +75,7 @@ public sealed class ConnectionsController(
     public async Task<IActionResult> PlanviewCallback([FromQuery] string code, [FromQuery] string state, CancellationToken ct = default)
     {
         var conn = await oauth.CompletePlanviewAsync(code, state, ct);
+        await NotifyConnectedAsync(conn, ct);
         return Content(SuccessHtml("Planview", conn), "text/html");
     }
 
@@ -153,6 +157,21 @@ public sealed class ConnectionsController(
     public Task<SalesforceHealthReport> SalesforceHealth(string customerKey, CancellationToken ct = default) =>
         salesforce.HealthCheckAsync(customerKey, ct);
 
+    [HttpGet("{customerKey}/salesforce/health/recommend")]
+    public async Task<SalesHealthAdvice> SalesforceHealthAdvice(string customerKey, CancellationToken ct = default)
+    {
+        var report = await salesforce.HealthCheckAsync(customerKey, ct);
+        var advice = SalesforceHealthAdvisor.Advise(report, report.Healthy || report.Status is not "NotConnected");
+        await notifier.NotifyEventAsync(new SalesTeamAlert
+        {
+            Kind = "health",
+            Title = $"Health recommendation · {customerKey}",
+            Body = string.Join(" ", advice.Problems.Take(2)),
+            CustomerKey = customerKey
+        }, ct);
+        return advice;
+    }
+
     [HttpGet("{customerKey}/salesforce/snapshot")]
     public Task<SalesforceTenantSnapshot> SalesforceSnapshot(string customerKey, CancellationToken ct = default) =>
         salesforce.GetSnapshotAsync(customerKey, ct);
@@ -191,6 +210,16 @@ public sealed class ConnectionsController(
             capabilitiesWhenConnected = view.CapabilitiesWhenConnected
         });
     }
+
+    private Task NotifyConnectedAsync(CustomerTenantConnection conn, CancellationToken ct) =>
+        notifier.NotifyEventAsync(new SalesTeamAlert
+        {
+            Kind = "connect",
+            Title = $"{conn.Provider} connected",
+            Body = $"{conn.CustomerName} ({conn.CustomerKey}) is connected. Status {conn.Status}.",
+            CustomerKey = conn.CustomerKey,
+            CustomerName = conn.CustomerName
+        }, ct);
 
     private static ConnectionPublicView ToPublic(CustomerTenantConnection c) => new()
     {

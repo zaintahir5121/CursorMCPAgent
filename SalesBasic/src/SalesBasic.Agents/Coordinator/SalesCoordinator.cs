@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SalesBasic.Agents.Discovery;
@@ -85,6 +86,7 @@ public sealed class SalesCoordinator(
         }
 
         session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
+        await AlertSalesAsync(session, request.Message, ct);
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
@@ -143,7 +145,12 @@ public sealed class SalesCoordinator(
         {
             if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
             {
-                var need = "I can connect you with sales right away. Please share your **work email** and **company name**.";
+                var missing = string.IsNullOrWhiteSpace(session.Prospect.Email) && string.IsNullOrWhiteSpace(session.Prospect.Company)
+                    ? "your **work email** and **company name**"
+                    : string.IsNullOrWhiteSpace(session.Prospect.Email)
+                        ? "your **work email**"
+                        : "your **company name**";
+                var need = $"I can hand this to sales right away. Please share {missing}.";
                 session.Stage = ConversationStage.Handoff;
                 session.ActiveGoal = SdrGoal.LiveHandoff;
                 session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
@@ -592,6 +599,7 @@ public sealed class SalesCoordinator(
 
         await notifier.NotifyAsync(packet, ct);
         await analytics.PublishHandoffAsync(packet, ct);
+        await SaveSellerBriefAsync(session, packet, ct);
         session.Stage = ConversationStage.Closed;
         session.ActiveGoal = session.Meeting is null ? SdrGoal.LiveHandoff : SdrGoal.ClosedWonPath;
         await sessions.SaveAsync(session, ct);
@@ -599,40 +607,122 @@ public sealed class SalesCoordinator(
         return packet;
     }
 
-    private static SlackBriefing BuildSlackBriefing(ConversationSession session) => new()
+    private static SlackBriefing BuildSlackBriefing(ConversationSession session)
     {
-        Channel = session.Metadata.GetValueOrDefault("slackChannel", "#sales-inbound"),
-        VipAlert = session.Prospect.IsVipTargetAccount,
-        Title = session.Prospect.IsVipTargetAccount
-            ? $"VIP inbound: {session.Prospect.Company}"
-            : $"SalesBasic SDR handoff: {session.Prospect.Company}",
-        Body = $"""
-                Prospect: {session.Prospect.FullName ?? "Unknown"} <{session.Prospect.Email}>
-                Company: {session.Prospect.Company} | Segment: {session.Prospect.Segment} | Fit: {session.Prospect.FitScore}
-                Qualification: {session.Prospect.Qualification} | Goal: {session.ActiveGoal}
-                Campaign: {session.Prospect.CampaignSource ?? "direct"}
-                Meeting: {(session.Meeting is null ? "not booked" : $"{session.Meeting.StartUtc:u} / {session.Meeting.Owner}")}
-                Package: {session.Recommendation?.Title ?? "n/a"}
-                Owner: {session.Prospect.TargetAccountOwner ?? "Inbound queue"}
-                """
-    };
+        var brief = DescribeForSeller(session);
+        return new SlackBriefing
+        {
+            Channel = session.Metadata.GetValueOrDefault("slackChannel", "#sales-inbound"),
+            VipAlert = session.Prospect.IsVipTargetAccount,
+            Title = brief.Title,
+            Body = brief.ForSeller
+        };
+    }
 
     private string BuildHandoffReply(HandoffPacket packet)
     {
         var crm = packet.Crm;
+        var kind = packet.Prospect.IsExistingCustomer ? "existing customer" : "new customer";
         var meeting = packet.Meeting is null
-            ? string.Empty
-            : $"• Meeting: **{packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}** with {packet.Meeting.Owner}\n";
-        return $"You're handed to our sales team — they can pick this up in **Salesforce**.\n\n" +
-               $"Salesforce records for **{packet.Prospect.Company}**:\n" +
-               $"• Lead: `{crm?.LeadId}`" + (crm?.Source is { Length: > 0 } ? $" ({crm.Source})" : "") + "\n" +
-               (string.IsNullOrWhiteSpace(crm?.ContactId) ? string.Empty : $"• Contact: `{crm.ContactId}`\n") +
-               (string.IsNullOrWhiteSpace(crm?.OpportunityId) ? string.Empty : $"• Opportunity: `{crm.OpportunityId}`\n") +
-               meeting +
-               $"• Portal: {crm?.PortalUrl}\n" +
-               $"• Sales alert → `{packet.Slack?.Channel}` {(packet.Slack?.VipAlert == true ? "(VIP)" : "")}\n\n" +
-               $"**Briefing**\n{packet.Summary}";
+            ? "No meeting is booked yet."
+            : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
+        return $"""
+                **Answer**
+                I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead, the Contact, and the seller has a short brief for the first call.
+
+                - Lead `{crm?.LeadId}` · Contact `{crm?.ContactId ?? "pending"}`
+                - {meeting}
+                - First call: {FirstCall(packet.Prospect)}
+
+                **Next:** The seller already has this in Teams (`{packet.Slack?.Channel}`). Book a time if you want it on the calendar.
+                """;
     }
+
+    private async Task SaveSellerBriefAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
+    {
+        var brief = DescribeForSeller(session);
+        var root = Path.GetFullPath(Path.Combine(_options.AnalyticsPath, "handoff-briefs"));
+        Directory.CreateDirectory(root);
+        var payload = new
+        {
+            packet.SessionId,
+            Kind = session.Prospect.IsExistingCustomer ? "existing-customer" : "new-customer",
+            brief.Title,
+            brief.ForSeller,
+            Company = session.Prospect.Company,
+            Email = session.Prospect.Email,
+            LeadId = packet.Crm?.LeadId,
+            ContactId = packet.Crm?.ContactId,
+            packet.CreatedAt
+        };
+        await File.WriteAllTextAsync(
+            Path.Combine(root, $"{packet.SessionId}.json"),
+            JsonSerializer.Serialize(payload, new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            }),
+            ct);
+    }
+
+    private static (string Title, string ForSeller) DescribeForSeller(ConversationSession session)
+    {
+        var p = session.Prospect;
+        var kind = p.IsExistingCustomer ? "Existing customer" : "New customer";
+        var asked = string.Join(" | ", session.Messages
+            .Where(m => m.Role == "user" && !IsHandoffIntent(m.Content))
+            .Select(m => Trim(m.Content, 140))
+            .TakeLast(4));
+        if (string.IsNullOrWhiteSpace(asked))
+        {
+            asked = "Asked to speak with sales.";
+        }
+        var title = p.IsVipTargetAccount
+            ? $"VIP {kind.ToLowerInvariant()}: {p.Company}"
+            : $"{kind}: {p.Company}";
+        var seller = $"""
+                      {kind} handoff
+                      Who: {p.FullName ?? "name not given"} <{p.Email}> at {p.Company}
+                      Interest: {p.Interest} · Segment: {p.Segment} · Fit: {p.FitScore} · {p.Qualification}
+                      What they asked: {Trim(asked, 240)}
+                      Pain: {p.PainPoint ?? "not stated"} · Timeline: {p.Timeline ?? "not stated"} · Size: {p.CompanySize ?? "not stated"}
+                      First call: {FirstCall(p)}
+                      Open: {OpenQuestions(p)}
+                      Package: {session.Recommendation?.Title ?? "not chosen yet"}
+                      Meeting: {(session.Meeting is null ? "not booked" : session.Meeting.StartUtc.ToString("u"))}
+                      Owner: {p.TargetAccountOwner ?? "Inbound queue"}
+                      """;
+        return (title, seller.Trim());
+    }
+
+    private static string FirstCall(ProspectProfile p)
+    {
+        if (p.IsExistingCustomer)
+        {
+            return "Open with the health problems already on the account, then offer the one fix they can start this month.";
+        }
+
+        return p.Interest switch
+        {
+            VendorFocus.Planview => "Confirm the PMO pain, then show AdaptiveWork against the work they described. Do not start with a catalogue.",
+            VendorFocus.Salesforce => "Confirm who sells today and where leads stall, then show Agentforce on that step.",
+            VendorFocus.Both => "Ask which motion hurts more this quarter, Salesforce pipeline or Planview delivery, and stay on that one.",
+            _ => "Ask what they hoped the product would change, then recommend one package. Leave licensing for the second call."
+        };
+    }
+
+    private static string OpenQuestions(ProspectProfile p)
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(p.PainPoint)) missing.Add("pain");
+        if (string.IsNullOrWhiteSpace(p.Timeline)) missing.Add("timeline");
+        if (string.IsNullOrWhiteSpace(p.CompanySize)) missing.Add("company size");
+        if (p.Interest == VendorFocus.Unknown) missing.Add("Salesforce vs Planview");
+        return missing.Count == 0 ? "Enough to open the call." : "Still need " + string.Join(", ", missing) + ".";
+    }
+
+    private static string Trim(string text, int max) =>
+        text.Length <= max ? text : text[..max].TrimEnd() + "…";
 
     private static string BuildSummary(ConversationSession session)
     {
@@ -807,6 +897,27 @@ public sealed class SalesCoordinator(
                || lower.Contains("just browsing")
                || lower.Contains("send me content")
                || lower.Contains("whitepaper");
+    }
+
+    private async Task AlertSalesAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        try
+        {
+            var text = message.Length > 280 ? message[..280] : message;
+            await notifier.NotifyEventAsync(new SalesTeamAlert
+            {
+                Kind = "chat",
+                Title = $"Inbound · {session.Prospect.Company ?? session.Prospect.Email ?? "new chat"}",
+                Body = text,
+                SessionId = session.SessionId,
+                CustomerKey = session.Prospect.BoundCustomerKey,
+                CustomerName = session.Prospect.Company
+            }, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Sales team alert skipped for {SessionId}", session.SessionId);
+        }
     }
 
     private static bool LooksLikeQuestion(string lower) =>

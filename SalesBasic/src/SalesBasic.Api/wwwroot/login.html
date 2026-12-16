@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — SalesBasic</title>
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand"><strong>Sales team sign-in</strong><span>Entra SSO or a local seller account</span></div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>Sign in</h1>
+      <p class="lede">The chat stays open for customers. Sign in here to inject knowledge and to see Salesforce and Planview connection status.</p>
+      <p id="ssoRow"></p>
+      <form id="loginForm" class="console-form">
+        <label>Email <input id="email" type="email" autocomplete="username" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Sign in</button>
+        <p id="loginError" class="lede"></p>
+      </form>
+    </section>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const next = params.get("returnUrl") || params.get("return") || "/connections.html";
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (res.ok) location.href = next;
+      const body = await res.json().catch(() => ({}));
+      const row = document.getElementById("ssoRow");
+      if (body.sso) {
+        row.innerHTML = `<a class="btn-primary" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Sign in with Microsoft</a>`;
+      } else {
+        row.textContent = "Microsoft Entra SSO is not configured. Use the seller email and password, or set GraphTenantId, GraphClientId, and GraphClientSecret.";
+      }
+    });
+    document.getElementById("loginForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: document.getElementById("email").value,
+          password: document.getElementById("password").value
+        })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        document.getElementById("loginError").textContent = body.message || "Sign-in failed.";
+        return;
+      }
+      location.href = next;
+    });
+  </script>
+</body>
+</html>

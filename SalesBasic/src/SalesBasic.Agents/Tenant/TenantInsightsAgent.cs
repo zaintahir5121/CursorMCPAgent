@@ -14,7 +14,9 @@ public sealed class TenantInsightsAgent(
     ICustomerConnectionStore connections,
     ITenantMcpBridge mcpBridge,
     IRagAnswerer rag,
-    IIntegrationSettings settings) : IAgent
+    IIntegrationSettings settings,
+    ISalesforceCustomerLookup salesforce,
+    ISalesNotifier notifier) : IAgent
 {
     public string Name => "tenant";
 
@@ -22,7 +24,7 @@ public sealed class TenantInsightsAgent(
     {
         var lower = userMessage.ToLowerInvariant();
 
-        if (IsConnectIntent(lower) || IsOrgInsightIntent(lower) || IsLiveCrmQuestion(lower) || IsMcpBridgeIntent(lower))
+        if (IsSalesforceHealthAdviceIntent(lower) || IsConnectIntent(lower) || IsOrgInsightIntent(lower) || IsLiveCrmQuestion(lower) || IsMcpBridgeIntent(lower))
         {
             return true;
         }
@@ -57,6 +59,11 @@ public sealed class TenantInsightsAgent(
         var lower = userMessage.ToLowerInvariant();
         var key = await ResolveCustomerKeyAsync(session, userMessage, ct);
         var view = settings.GetPublicView();
+
+        if (IsSalesforceHealthAdviceIntent(lower))
+        {
+            return await BuildHealthAdviceAsync(session, userMessage, key, ct);
+        }
 
         if (IsConnectIntent(lower) || (string.IsNullOrWhiteSpace(key) && LooksLikeNeedsConnect(lower)))
         {
@@ -363,6 +370,75 @@ public sealed class TenantInsightsAgent(
         !string.IsNullOrWhiteSpace(session.Prospect.BoundCustomerKey)
         || !string.IsNullOrWhiteSpace(session.Prospect.PlanviewCustomerKey)
         || session.Metadata.ContainsKey("boundCustomerKey");
+
+    private async Task<AgentResult> BuildHealthAdviceAsync(
+        ConversationSession session,
+        string userMessage,
+        string? key,
+        CancellationToken ct)
+    {
+        var allowDemo = settings.GetPublicView().AllowDemoIntegrations;
+        var existing = session.Prospect.IsExistingCustomer;
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            var sf = await connections.FindAsync(TenantProvider.Salesforce, key, ct);
+            if (IsLiveConnection(sf, allowDemo))
+            {
+                var report = await salesforce.HealthCheckAsync(key, ct);
+                var advice = SalesforceHealthAdvisor.Advise(report, existing || report.Healthy);
+                await notifier.NotifyEventAsync(new SalesTeamAlert
+                {
+                    Kind = "health",
+                    Title = $"Salesforce health · {report.CustomerKey}",
+                    Body = string.Join(" ", advice.Problems.Take(2)),
+                    SessionId = session.SessionId,
+                    CustomerKey = key,
+                    CustomerName = session.Prospect.Company
+                }, ct);
+
+                return new AgentResult
+                {
+                    Agent = Name,
+                    NextStage = ConversationStage.Knowledge,
+                    ActiveGoal = SdrGoal.Recommend,
+                    Reply = advice.Reply,
+                    QuickReplies = ["More details", "Book a meeting", "Show my Accounts", "Talk to sales"],
+                    ConnectActions = []
+                };
+            }
+        }
+
+        var ragAnswer = await rag.AnswerAsync(userMessage, "salesforce", ct);
+        var body = ragAnswer.Answer.Trim();
+        var nextAt = body.LastIndexOf("**Next:**", StringComparison.OrdinalIgnoreCase);
+        if (nextAt >= 0)
+        {
+            body = body[..nextAt].TrimEnd();
+        }
+
+        var reply = body
+            + "\n\n**Next:** Connect Salesforce and I will read that tenant's health report, name the current problems, and say how we help.";
+        return new AgentResult
+        {
+            Agent = Name,
+            NextStage = ConversationStage.Knowledge,
+            Reply = reply.Trim(),
+            QuickReplies = ["Connect your Salesforce", "More details", "Book a meeting", "Talk to sales"],
+            ConnectActions = [ConnectAction("Salesforce", key ?? "my-org", session)],
+            GuideUrl = "/connect-guide.html#salesforce"
+        };
+    }
+
+    private static bool IsSalesforceHealthAdviceIntent(string lower) =>
+        lower.Contains("current problem")
+        || lower.Contains("what's wrong")
+        || lower.Contains("what is wrong")
+        || lower.Contains("whats wrong")
+        || lower.Contains("how can you help")
+        || lower.Contains("how we can help")
+        || lower.Contains("health report")
+        || (lower.Contains("problem") && lower.Contains("salesforce"))
+        || (lower.Contains("health") && lower.Contains("salesforce") && !lower.Contains("planview"));
 
     private static bool IsConnectIntent(string lower) =>
         lower.Contains("connect salesforce")

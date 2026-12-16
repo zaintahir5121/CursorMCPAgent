@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Infrastructure.Data;
 
 namespace SalesBasic.Api.Controllers;
 
@@ -10,7 +12,9 @@ namespace SalesBasic.Api.Controllers;
 [Route("api/documents")]
 public sealed class DocumentsController(
     IDocumentIngester ingester,
-    IOptions<SalesBasicOptions> options) : ControllerBase
+    IOptions<SalesBasicOptions> options,
+    ISalesNotifier notifier,
+    IServiceScopeFactory scopes) : ControllerBase
 {
     [HttpPost("upload")]
     [RequestSizeLimit(40_000_000)]
@@ -39,6 +43,13 @@ public sealed class DocumentsController(
 
         await using var stream = file.OpenReadStream();
         var result = await ingester.IngestAsync(stream, file.FileName, vendor, title, ct);
+        await RememberAsync(result, ct);
+        await notifier.NotifyEventAsync(new SalesTeamAlert
+        {
+            Kind = "knowledge",
+            Title = $"Knowledge indexed · {result.FileName}",
+            Body = $"{result.ChunkCount} chunks · {result.IndexMode}. {result.Message}"
+        }, ct);
         return Ok(result);
     }
 
@@ -63,19 +74,54 @@ public sealed class DocumentsController(
         {
             azureOpenAi = o.HasAzureOpenAi,
             azureSearch = o.HasAzureSearch,
+            searchIndex = o.AzureSearchIndexName,
+            sqlServer = o.SqlServerStatus,
             salesforce = o.HasSalesforce,
             graphCalendar = o.HasGraphCalendar,
             chatDeployment = o.EffectiveChatDeployment,
             embeddingDeployment = o.EmbeddingDeployment,
-            searchIndex = o.AzureSearchIndexName,
             adminKeyRequired = !string.IsNullOrWhiteSpace(o.AdminApiKey)
         });
     }
 
     private bool Authorize(string? adminKey)
     {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return true;
+        }
+
         var expected = options.Value.AdminApiKey;
-        return string.IsNullOrWhiteSpace(expected) ||
+        return !string.IsNullOrWhiteSpace(expected) &&
                string.Equals(expected, adminKey, StringComparison.Ordinal);
+    }
+
+    private async Task RememberAsync(DocumentIngestResult result, CancellationToken ct)
+    {
+        if (!options.Value.UseSqlServer || string.IsNullOrWhiteSpace(result.DocumentId))
+        {
+            return;
+        }
+
+        try
+        {
+            using var hold = DbHold.Open(scopes);
+            hold.Db.KnowledgeDocuments.Add(new KnowledgeDocumentEntity
+            {
+                Id = result.DocumentId,
+                FileName = result.FileName,
+                Title = result.FileName,
+                Vendor = "handbook",
+                ChunkCount = result.ChunkCount,
+                IndexMode = result.IndexMode,
+                SearchIndex = options.Value.AzureSearchIndexName,
+                IndexedAt = DateTimeOffset.UtcNow
+            });
+            await hold.Db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // The search index is the knowledge store. A SQL metadata miss does not fail the upload.
+        }
     }
 }

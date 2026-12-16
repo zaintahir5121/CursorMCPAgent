@@ -8,6 +8,17 @@ namespace SalesBasic.Agents.Discovery;
 public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
 {
     private static readonly Regex EmailRegex = new(@"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex CompanyPhrase = new(
+        @"\b(?:we(?:'re| are)|company(?: name)? is|i work at|i'm from|this is)\s+([A-Za-z0-9&.'-]+(?:\s+[A-Za-z0-9&.'-]+){0,3})",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly HashSet<string> CompanyStop = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready"
+    };
+    private static readonly HashSet<string> FreeMailHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "gmail", "outlook", "hotmail", "yahoo", "icloud", "live", "proton", "aol", "msn"
+    };
 
     public string Name => "discovery";
 
@@ -118,6 +129,30 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
                 var local = email.Value.Split('@')[0].Replace('.', ' ').Replace('_', ' ');
                 prospect.FullName = string.Join(' ', local.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
+            }
+
+        }
+
+        if (string.IsNullOrWhiteSpace(prospect.Company))
+        {
+            var named = CompanyPhrase.Match(text);
+            if (named.Success)
+            {
+                var company = named.Groups[1].Value.Trim().TrimEnd('.', ',');
+                var first = company.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+                if (!CompanyStop.Contains(first) && company.Length >= 2)
+                {
+                    prospect.Company = company;
+                }
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(prospect.Company) && !string.IsNullOrWhiteSpace(prospect.Email) && prospect.Email.Contains('@'))
+        {
+            var host = prospect.Email.Split('@')[^1].Split('.')[0];
+            if (!FreeMailHosts.Contains(host) && host.Length >= 2)
+            {
+                prospect.Company = char.ToUpperInvariant(host[0]) + host[1..];
             }
         }
 

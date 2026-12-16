@@ -296,7 +296,12 @@ body.chat-only .chat-rail { display: none !important; }
   display: inline-block;
   animation: pulse 1.8s infinite;
 }
-.chat-header-actions { display: flex; gap: 8px; }
+.chat-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.chat-header .header-link {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+.chat-header .header-link:hover { background: rgba(255, 255, 255, 0.3); }
 .icon-btn {
   background: rgba(255,255,255,0.16);
   color: white;
@@ -670,6 +675,48 @@ body.chat-only .chat-rail { display: none !important; }
 .dialog-hint { margin: 0; font-size: 0.82rem; color: var(--sb-muted); }
 
 /* Guide page */
+.header-link {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--sb-primary);
+  text-decoration: none;
+  padding: 6px 8px;
+  border-radius: 999px;
+}
+.header-link:hover { background: rgba(31, 80, 175, 0.08); }
+.status-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #e8f8ef;
+  color: #1a7f4b;
+}
+.status-pill.warn { background: #fff4e5; color: #8a5a00; }
+.status-pill.bad { background: #fdecec; color: #9b2c2c; }
+.seller-brief {
+  white-space: pre-wrap;
+  background: #f4f7fb;
+  border-radius: 12px;
+  padding: 14px 16px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.console-form { display: grid; gap: 12px; max-width: 420px; }
+.console-form label { display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; font-weight: 700; }
+.console-form input, .console-form select, .console-form button {
+  font: inherit;
+  border-radius: 12px;
+  border: 1px solid var(--sb-line);
+  padding: 10px 12px;
+}
+.console-form button, .btn-primary {
+  background: var(--sb-primary);
+  color: #fff;
+  border: 0;
+  font-weight: 800;
+  cursor: pointer;
+}
 .guide-page {
   min-height: 100vh;
   background:

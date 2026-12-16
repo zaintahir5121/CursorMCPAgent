@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connection status — SalesBasic</title>
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand"><strong>Salesforce &amp; Planview</strong><span>Connection status</span></div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>Connection status</h1>
+      <p class="lede">See which customer orgs are connected. A connected Salesforce tenant can be read for a health report: current problems, and how we help an existing customer.</p>
+      <p><a href="/connect-guide.html#salesforce">Salesforce guide</a> · <a href="/connect-guide.html#planview">Planview connect guide</a></p>
+      <div id="statusBoard">Checking sign-in…</div>
+    </section>
+    <section class="guide-card" id="adviceCard" hidden>
+      <h2>Health recommendation</h2>
+      <div id="advice"></div>
+    </section>
+  </main>
+  <script>
+    function pill(ok, text) {
+      return `<span class="status-pill ${ok ? "" : "warn"}">${text}</span>`;
+    }
+    async function load() {
+      const me = await fetch("/api/auth/me", { credentials: "include" });
+      if (!me.ok) {
+        location.href = "/login.html?return=/connections.html";
+        return;
+      }
+      const list = await fetch("/api/connections", { credentials: "include" }).then((r) => r.json());
+      const board = document.getElementById("statusBoard");
+      if (!list.length) {
+        board.innerHTML = "<p>No Salesforce or Planview tenant is connected yet. Connect one from the chat, then come back here.</p>";
+        return;
+      }
+      board.innerHTML = list.map((c) => {
+        const provider = c.provider || c.Provider;
+        const key = c.customerKey || c.CustomerKey;
+        const name = c.customerName || c.CustomerName || key;
+        const status = c.status || c.Status || "Connected";
+        const when = c.connectedAt || c.ConnectedAt || "";
+        const live = (c.authMode || c.AuthMode) !== "Demo";
+        const health = provider === "Salesforce"
+          ? `<button type="button" data-key="${key}" data-kind="sf">Read health report</button>`
+          : `<button type="button" data-key="${key}" data-kind="pv">Check Planview health</button>`;
+        return `<article><h3>${provider} · ${name}</h3><p>${pill(live, status)} <code>${key}</code></p><p class="lede">${when}</p>${health}</article>`;
+      }).join("");
+      board.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => inspect(btn.dataset.kind, btn.dataset.key)));
+    }
+    async function inspect(kind, key) {
+      const card = document.getElementById("adviceCard");
+      const box = document.getElementById("advice");
+      card.hidden = false;
+      box.textContent = "Reading…";
+      if (kind === "sf") {
+        const advice = await fetch(`/api/connections/${encodeURIComponent(key)}/salesforce/health/recommend`).then((r) => r.json());
+        const problems = (advice.problems || advice.Problems || []).map((p) => `<li>${p}</li>`).join("");
+        const help = (advice.howWeHelp || advice.HowWeHelp || []).map((p) => `<li>${p}</li>`).join("");
+        box.innerHTML = `<p>${pill(true, advice.status || advice.Status)}</p><h3>Current problems</h3><ul>${problems}</ul><h3>How we help</h3><ul>${help}</ul>`;
+      } else {
+        const health = await fetch(`/api/connections/${encodeURIComponent(key)}/planview/health`).then((r) => r.json());
+        box.innerHTML = `<p>${pill(health.healthy || health.Healthy, health.status || health.Status || "Planview")}</p><p>${health.summary || health.Summary || health.error || health.Error || "Health check finished."}</p>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

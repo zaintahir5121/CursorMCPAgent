@@ -44,6 +44,17 @@
     await sendMessage(text);
   });
 
+  const signInLink = document.getElementById("signInLink");
+  if (signInLink) {
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (!res.ok) return;
+      const me = await res.json();
+      signInLink.textContent = me.email || "Sales desk";
+      signInLink.href = "/handoffs.html";
+      signInLink.title = "Open the sales handoff desk";
+    }).catch(() => {});
+  }
+
   document.getElementById("newChat")?.addEventListener("click", async () => {
     if (busy) return;
     localStorage.removeItem("salesbasic.sessionId");

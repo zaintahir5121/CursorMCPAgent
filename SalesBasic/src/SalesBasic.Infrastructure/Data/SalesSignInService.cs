@@ -1,0 +1,123 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
+
+namespace SalesBasic.Infrastructure.Data;
+
+public sealed record SalesPrincipal(string Email, string DisplayName, string Role);
+
+public interface ISalesSignIn
+{
+    Task<SalesPrincipal?> ValidateLocalAsync(string email, string password, CancellationToken ct = default);
+    Task RememberEntraUserAsync(string email, string displayName, string? objectId, CancellationToken ct = default);
+}
+
+public sealed class SalesSignInService(IServiceScopeFactory scopes, IOptions<SalesBasicOptions> options) : ISalesSignIn
+{
+    public async Task<SalesPrincipal?> ValidateLocalAsync(string email, string password, CancellationToken ct = default)
+    {
+        var normalized = (email ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalized) || string.IsNullOrEmpty(password))
+        {
+            return null;
+        }
+
+        if (options.Value.UseSqlServer)
+        {
+            using var hold = DbHold.Open(scopes);
+            var user = await hold.Db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == normalized, ct);
+            if (user is not null && PasswordHasher.Verify(password, user.PasswordHash))
+            {
+                return new SalesPrincipal(user.Email, user.DisplayName, user.Role);
+            }
+        }
+
+        var dev = options.Value;
+        if (dev.AllowDevLogin
+            && string.Equals(normalized, dev.DevAdminEmail.Trim(), StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(dev.DevAdminPassword)
+            && password == dev.DevAdminPassword)
+        {
+            return new SalesPrincipal(normalized, "SalesBasic seller", "Admin");
+        }
+
+        return null;
+    }
+
+    public async Task RememberEntraUserAsync(string email, string displayName, string? objectId, CancellationToken ct = default)
+    {
+        if (!options.Value.UseSqlServer || string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        var normalized = email.Trim().ToLowerInvariant();
+        using var hold = DbHold.Open(scopes);
+        var db = hold.Db;
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
+        if (user is null)
+        {
+            db.Users.Add(new AppUserEntity
+            {
+                Email = normalized,
+                DisplayName = string.IsNullOrWhiteSpace(displayName) ? normalized : displayName,
+                Role = "Seller",
+                EntraObjectId = objectId,
+                PasswordHash = string.Empty
+            });
+        }
+        else
+        {
+            user.DisplayName = string.IsNullOrWhiteSpace(displayName) ? user.DisplayName : displayName;
+            user.EntraObjectId = objectId ?? user.EntraObjectId;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+}
+
+public static class SalesSqlProbe
+{
+    public static bool TryOpen(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var connection = new SqlConnection(connectionString);
+            connection.Open();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
+
+public static class SalesDatabaseBootstrap
+{
+    public static async Task ApplyAsync(IServiceProvider services, CancellationToken ct = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetService<SalesDbContext>();
+        if (db is null)
+        {
+            return;
+        }
+
+        db.Database.EnsureCreated();
+        var options = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<SalesBasicOptions>>().Value;
+        if (options.AllowDevLogin)
+        {
+            await SalesUserSeeder.SeedAsync(db, options.DevAdminEmail, options.DevAdminPassword, ct);
+        }
+    }
+}

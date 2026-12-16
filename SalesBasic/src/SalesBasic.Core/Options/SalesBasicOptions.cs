@@ -24,6 +24,15 @@ public sealed class SalesBasicOptions
     public decimal OutputTokenCostPer1K { get; set; } = 0.0015m;
     public int HandoffFitScoreThreshold { get; set; } = 60;
     public string TeamsWebhookUrl { get; set; } = string.Empty;
+    /// <summary>SQL Server connection string. Operational data (users, sessions, connections, activity) lives here. Knowledge stays in Azure AI Search.</summary>
+    public string SqlConnectionString { get; set; } = string.Empty;
+    /// <summary>Set at startup after a live SQL Server probe. Not read from config.</summary>
+    public bool UseSqlServer { get; set; }
+    public string SqlServerStatus { get; set; } = "not-configured"; // not-configured | ready | unreachable
+    /// <summary>Development-only local seller login. Ignored when AllowDevLogin is false.</summary>
+    public bool AllowDevLogin { get; set; }
+    public string DevAdminEmail { get; set; } = string.Empty;
+    public string DevAdminPassword { get; set; } = string.Empty;
     /// <summary>From address for Graph Mail.Send (must be a mailbox the app can send as).</summary>
     public string SalesOutboundFromEmail { get; set; } = string.Empty;
     /// <summary>Optional sales inbox CC on prospect emails / handoff digests.</summary>
@@ -99,6 +108,12 @@ public sealed class SalesBasicOptions
 
     public bool HasEntraAdminConsentApp =>
         !string.IsNullOrWhiteSpace(GraphClientId);
+
+    /// <summary>Microsoft Entra ID OpenID Connect for the sales console (knowledge + connection status).</summary>
+    public bool HasEntraSso =>
+        !string.IsNullOrWhiteSpace(GraphTenantId) &&
+        !string.IsNullOrWhiteSpace(GraphClientId) &&
+        !string.IsNullOrWhiteSpace(GraphClientSecret);
 
     public string EffectiveOpenAiEndpoint =>
         string.IsNullOrWhiteSpace(AzureOpenAiEndpoint) ? FoundryEndpoint : AzureOpenAiEndpoint;

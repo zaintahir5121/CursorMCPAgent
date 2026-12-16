@@ -119,6 +119,7 @@ public interface ICrmConnector
 public interface ISalesNotifier
 {
     Task NotifyAsync(HandoffPacket packet, CancellationToken ct = default);
+    Task NotifyEventAsync(SalesTeamAlert alert, CancellationToken ct = default);
 }
 
 public interface IOutboundEmailService

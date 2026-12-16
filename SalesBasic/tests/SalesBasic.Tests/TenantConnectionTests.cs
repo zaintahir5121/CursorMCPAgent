@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using SalesBasic.Core.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SalesBasic.Agents.DependencyInjection;
@@ -411,6 +413,41 @@ public class TenantConnectionTests
         Assert.False(string.IsNullOrWhiteSpace(handoff.CrmLeadId));
         Assert.False(string.IsNullOrWhiteSpace(handoff.Prospect.SalesforceContactId));
         Assert.Contains("Lead", handoff.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("new customer", handoff.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("First call", handoff.Reply, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Contact", handoff.Reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task One_message_with_company_and_email_hands_off_a_seller_brief()
+    {
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "What is Agentforce?"
+        });
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "We are Globex Corp, email jordan@globex.example. We need Salesforce and Planview."
+        });
+        var handoff = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Talk to sales"
+        });
+
+        Assert.Equal(SdrGoal.LiveHandoff, handoff.ActiveGoal);
+        Assert.Contains("new customer", handoff.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Globex", handoff.Prospect.Company, StringComparison.OrdinalIgnoreCase);
+        var options = sp.GetRequiredService<IOptions<SalesBasicOptions>>();
+        var brief = Directory.GetFiles(Path.Combine(options.Value.AnalyticsPath, "handoff-briefs"), "*.json").Single();
+        var json = await File.ReadAllTextAsync(brief);
+        Assert.Contains("First call", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Agentforce", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("new-customer", json, StringComparison.OrdinalIgnoreCase);
     }
 }
