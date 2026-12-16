@@ -50,8 +50,8 @@
       if (!res.ok) return;
       const me = await res.json();
       signInLink.textContent = me.email || "Sales desk";
-      signInLink.href = "/handoffs.html";
-      signInLink.title = "Open the sales handoff desk";
+      signInLink.href = "/";
+      signInLink.title = "You are on Sales Basic";
     }).catch(() => {});
   }
 
@@ -153,6 +153,7 @@
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
       updateStatus(data);
+      paintDeal(data);
       appendMessage("assistant", data.reply, data.agent, data);
       renderQuickReplies(data.quickReplies || []);
     } catch (err) {
@@ -219,6 +220,7 @@
       localStorage.setItem("salesbasic.sessionId", sessionId);
       updateStatus(data);
       const showSlots = (data.meetingSlots || []).length > 0 && !data.meeting && (data.activeGoal === "BookMeeting" || data.stage === "BookMeeting");
+      paintDeal(data);
       appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
       const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
       const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
@@ -256,6 +258,33 @@
     if (typeof value === "number" && names[value] != null) return names[value];
     if (typeof value === "string" && value.length) return value;
     return names[0] || "Unknown";
+  }
+
+  document.querySelectorAll("[data-ask]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (busy) return;
+      document.querySelectorAll("[data-ask]").forEach((other) => other.classList.toggle("is-on", other === btn));
+      sendMessage(btn.dataset.ask);
+    });
+  });
+
+  function paintDeal(data) {
+    const deal = data?.deal;
+    if (!deal) return;
+    const name = document.getElementById("dealName");
+    const action = document.getElementById("dealAction");
+    const risk = document.getElementById("dealRisk");
+    const momentum = document.getElementById("dealMomentum");
+    if (name) name.textContent = deal.deal || "This deal";
+    if (action) action.textContent = deal.nextAction || "";
+    if (risk) {
+      risk.textContent = `Risk · ${deal.risk || "—"}`;
+      risk.className = `deal-pill risk-${deal.risk || "low"}`;
+    }
+    if (momentum) {
+      momentum.textContent = `Momentum · ${deal.momentum || "—"}`;
+      momentum.className = `deal-pill momentum-${deal.momentum || "steady"}`;
+    }
   }
 
   function appendMessage(role, content, agent, data) {
@@ -411,7 +440,8 @@
       .replace(/_(.+?)_/g, "<em>$1</em>")
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\n{2,}/g, "<br/><br/>")
-      .replace(/\n/g, "<br/>");
+      .replace(/\n/g, "<br/>")
+      .replace(/(<\/div>)(?:\s*<br\s*\/?>)+/g, "$1");
     return html;
   }
 

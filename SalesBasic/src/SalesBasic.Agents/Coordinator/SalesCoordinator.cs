@@ -43,19 +43,19 @@ public sealed class SalesCoordinator(
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi — I'm **{_options.ProductName}**, your AI sales agent for {_options.CompanyName}.\n\n" +
-                      "Ask product questions (RAG), **book a meeting**, **email a summary**, or **talk to sales** (creates a Salesforce Lead/Contact for our team).\n\n" +
-                      "Need live customer org data? Ask about your Accounts / usage — I'll show **Connect your Salesforce** or **Connect your Planview** only then.\n\n" +
+            Content = $"Hi — I'm **Sales Basic**, the AI sales agent for {_options.CompanyName}.\n\n" +
+                      "Pick a move or just ask. I give the **next best action** on the deal, **coach** from what top sellers do, **draft the follow-up** and update CRM, and flag **pipeline risk and momentum**.\n\n" +
+                      "Product questions, booking, and email still work. Connect Salesforce or Planview only when you need that org.\n\n" +
                       (afterHours
                           ? "_Human SDRs are offline — I can still advise, email, and book slots._\n\n"
                           : string.Empty) +
-                      "OAuth apps: `appsettings.json`. Guide: [/connect-guide.html](/connect-guide.html)",
+                      "Guide: [/connect-guide.html](/connect-guide.html)",
             QuickReplies =
             [
-                "What is Agentforce?",
-                "Book a meeting",
-                "Talk to sales",
-                "Email me a summary"
+                "Next best action",
+                "Coach me",
+                "Draft a follow-up",
+                "Pipeline risk"
             ]
         };
         session.Messages.Add(welcome);
@@ -138,6 +138,12 @@ public sealed class SalesCoordinator(
             var meetingAgent = agents.First(a => a.Name == "meeting");
             var meetingResult = await meetingAgent.HandleAsync(session, request.Message, ct);
             return await FinalizeAgentResultAsync(session, meetingResult, ct);
+        }
+
+        var dealKind = DealSignalAdvisor.Kind(request.Message);
+        if (dealKind is not null)
+        {
+            return await HandleDealDeskAsync(session, dealKind, ct);
         }
 
         // Live handoff / talk to sales / AM → Salesforce Lead + Contact for sales team
@@ -513,6 +519,10 @@ public sealed class SalesCoordinator(
         }
 
         session.Metadata["sf-enriched"] = ctx.Source;
+        session.Metadata["sf-open-count"] = ctx.OpenOpportunityCount.ToString();
+        session.Metadata["sf-pipeline"] = ctx.OpenPipelineAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        session.Metadata["sf-deals"] = string.Join("|", ctx.RecentOpportunityNames);
+        session.Metadata["sf-lost-names"] = string.Join("|", ctx.ClosedLostNames);
         session.Prospect.SalesforceAccountId = ctx.AccountId;
         session.Prospect.SalesforceContactId = ctx.ContactId;
         session.Prospect.SalesforceContextSummary = ctx.Summary;
@@ -960,6 +970,59 @@ public sealed class SalesCoordinator(
         CrmLeadId = session.CrmLeadId,
         ReadyForHandoff = ready || session.Prospect.FitScore >= 60,
         VipAlert = session.Prospect.IsVipTargetAccount,
-        Governance = governance
+        Governance = governance,
+        Deal = DealSignalAdvisor.Read(session)
     };
+
+    private async Task<ChatResponse> HandleDealDeskAsync(ConversationSession session, string kind, CancellationToken ct)
+    {
+        string? crmLine = null;
+        if (kind == "followup"
+            && !string.IsNullOrWhiteSpace(session.Prospect.Email)
+            && !string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            var crm = await crmConnector.UpsertProspectAsync(session, ct);
+            session.CrmLeadId = crm.LeadId;
+            session.CrmOpportunityId = crm.OpportunityId;
+            if (!string.IsNullOrWhiteSpace(crm.ContactId))
+            {
+                session.Prospect.SalesforceContactId = crm.ContactId;
+            }
+
+            crmLine = $"Lead `{crm.LeadId}`" + (string.IsNullOrWhiteSpace(crm.ContactId) ? "" : $" and Contact `{crm.ContactId}`") + " are on the CRM record.";
+            await notifier.NotifyEventAsync(new SalesTeamAlert
+            {
+                Kind = "crm",
+                Title = $"CRM update · {session.Prospect.Company}",
+                Body = crmLine,
+                SessionId = session.SessionId,
+                CustomerName = session.Prospect.Company
+            }, ct);
+        }
+
+        var read = DealSignalAdvisor.Read(session);
+        if (kind == "risk" && read.Risk == "high")
+        {
+            await notifier.NotifyEventAsync(new SalesTeamAlert
+            {
+                Kind = "pipeline",
+                Title = $"Pipeline risk · {read.Deal}",
+                Body = read.RiskNote,
+                SessionId = session.SessionId,
+                CustomerName = session.Prospect.Company
+            }, ct);
+        }
+
+        var reply = DealSignalAdvisor.Format(read, kind, crmLine);
+        session.Stage = ConversationStage.Recommendation;
+        session.ActiveGoal = SdrGoal.Recommend;
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "deal", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(
+            session,
+            reply,
+            "deal",
+            ["Next best action", "Coach me", "Draft a follow-up", "Pipeline risk"],
+            costMonitor.Record("deal-" + kind, 40, 80));
+    }
 }

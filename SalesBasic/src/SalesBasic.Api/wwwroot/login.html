@@ -4,41 +4,85 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign in — SalesBasic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body class="guide-page">
-  <header class="guide-top">
-    <a class="back" href="/">← Back to chat</a>
-    <div class="nav-brand"><strong>Sales team sign-in</strong><span>Entra SSO or a local seller account</span></div>
-  </header>
-  <main class="guide-main">
-    <section class="guide-card">
-      <h1>Sign in</h1>
-      <p class="lede">The chat stays open for customers. Sign in here to inject knowledge and to see Salesforce and Planview connection status.</p>
-      <p id="ssoRow"></p>
-      <form id="loginForm" class="console-form">
-        <label>Email <input id="email" type="email" autocomplete="username" required /></label>
-        <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
-        <button type="submit">Sign in</button>
-        <p id="loginError" class="lede"></p>
+<body class="ai-auth">
+  <div class="shell-atmosphere" aria-hidden="true">
+    <div class="shell-orb shell-orb-a"></div>
+    <div class="shell-orb shell-orb-b"></div>
+    <div class="ai-grid"></div>
+  </div>
+  <main class="ai-auth-layout">
+    <section class="ai-auth-story">
+      <a class="ai-back" href="/">← Customer chat</a>
+      <div class="ai-mark" aria-hidden="true">
+        <span class="ai-mark-core">SB</span>
+        <span class="ai-mark-ring"></span>
+      </div>
+      <p class="ai-kicker">SalesBasic · seller desk</p>
+      <h1>Sign in. The agent already has the brief.</h1>
+      <p class="ai-lead">Customers stay in the chat. You pick up who they are, what they asked, and the first call.</p>
+      <ol class="ai-steps">
+        <li><span>1</span> New-customer handoffs</li>
+        <li><span>2</span> Salesforce and Planview status</li>
+        <li><span>3</span> Knowledge for the next answer</li>
+      </ol>
+    </section>
+    <section class="ai-auth-card">
+      <h2>Welcome back</h2>
+      <p class="ai-card-lead" id="ssoRow">Checking sign-in options…</p>
+      <div id="ssoAction"></div>
+      <div class="ai-divider" id="orRow" hidden><span>or email</span></div>
+      <form id="loginForm" class="ai-form">
+        <label>Work email
+          <input id="email" type="email" autocomplete="username" placeholder="seller@company.com" required />
+        </label>
+        <label>Password
+          <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+        </label>
+        <button type="submit" id="submitBtn">
+          <span class="btn-label">Open Sales Basic</span>
+          <span class="btn-wait" hidden>Opening your desk…</span>
+        </button>
+        <p id="loginError" class="ai-error" role="alert"></p>
       </form>
     </section>
   </main>
   <script>
     const params = new URLSearchParams(location.search);
-    const next = params.get("returnUrl") || params.get("return") || "/connections.html";
+    const next = params.get("returnUrl") || params.get("return") || "/";
+    const ssoRow = document.getElementById("ssoRow");
+    const ssoAction = document.getElementById("ssoAction");
+    const orRow = document.getElementById("orRow");
+    const form = document.getElementById("loginForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const error = document.getElementById("loginError");
+
     fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
-      if (res.ok) location.href = next;
+      if (res.ok) {
+        location.href = next;
+        return;
+      }
       const body = await res.json().catch(() => ({}));
-      const row = document.getElementById("ssoRow");
       if (body.sso) {
-        row.innerHTML = `<a class="btn-primary" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Sign in with Microsoft</a>`;
+        ssoRow.textContent = "Use your company Microsoft account, or the seller email below.";
+        ssoAction.innerHTML = `<a class="ai-sso" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Continue with Microsoft</a>`;
+        orRow.hidden = false;
       } else {
-        row.textContent = "Microsoft Entra SSO is not configured. Use the seller email and password, or set GraphTenantId, GraphClientId, and GraphClientSecret.";
+        ssoRow.textContent = "Seller email and password. Microsoft sign-in appears here once Entra is configured.";
       }
     });
-    document.getElementById("loginForm").addEventListener("submit", async (ev) => {
+
+    form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      error.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.querySelector(".btn-label").hidden = true;
+      submitBtn.querySelector(".btn-wait").hidden = false;
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
@@ -50,7 +94,10 @@
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        document.getElementById("loginError").textContent = body.message || "Sign-in failed.";
+        error.textContent = body.message || "Sign-in failed.";
+        submitBtn.disabled = false;
+        submitBtn.querySelector(".btn-label").hidden = false;
+        submitBtn.querySelector(".btn-wait").hidden = true;
         return;
       }
       location.href = next;

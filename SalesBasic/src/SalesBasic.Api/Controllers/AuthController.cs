@@ -84,7 +84,7 @@ public sealed class AuthController(ISalesSignIn signIn, IIntegrationSettings set
     {
         if (string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//"))
         {
-            return "/connections.html";
+            return "/";
         }
 
         return returnUrl;
