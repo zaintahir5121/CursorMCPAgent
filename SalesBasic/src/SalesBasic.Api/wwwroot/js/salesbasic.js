@@ -705,16 +705,18 @@
     const cave = document.getElementById("mouthCave");
     const teeth = document.getElementById("mouthTeeth");
     const lip = document.getElementById("lipLine");
+    const lower = document.getElementById("lowerLip");
+    const mouthGroup = document.getElementById("agentMouth");
     const lids = [document.getElementById("lidLeft"), document.getElementById("lidRight")];
     const shapes = {
-      rest: { rx: 18, ry: 2.2, teeth: 0, smile: 6 },
-      M: { rx: 16, ry: 1.1, teeth: 0, smile: 3 },
-      FV: { rx: 17, ry: 2.6, teeth: 0.25, smile: 3 },
-      L: { rx: 14, ry: 7, teeth: 0.55, smile: 4 },
-      E: { rx: 23, ry: 5.5, teeth: 0.75, smile: 5 },
-      AA: { rx: 16, ry: 15, teeth: 1, smile: 8 },
-      O: { rx: 11, ry: 13, teeth: 0.45, smile: 7 },
-      U: { rx: 8, ry: 8, teeth: 0.2, smile: 5 }
+      rest: { rx: 52, ry: 7, teeth: 0, smile: 12 },
+      M: { rx: 44, ry: 3, teeth: 0, smile: 5 },
+      FV: { rx: 50, ry: 14, teeth: 0.35, smile: 7 },
+      L: { rx: 40, ry: 24, teeth: 0.65, smile: 8 },
+      E: { rx: 62, ry: 20, teeth: 0.9, smile: 10 },
+      AA: { rx: 48, ry: 38, teeth: 1, smile: 12 },
+      O: { rx: 28, ry: 34, teeth: 0.55, smile: 10 },
+      U: { rx: 18, ry: 22, teeth: 0.3, smile: 8 }
     };
     let open = false;
     let muted = false;
@@ -729,8 +731,8 @@
     let speakTimer = null;
     let micBlocked = false;
     let loopOn = false;
-    let nextBlink = 0;
-    let mouth = { rx: 18, ry: 2.2, teeth: 0, smile: 6 };
+    let mouth = { rx: 52, ry: 7, teeth: 0, smile: 12 };
+    let blinkTimer = null;
     let lips = { text: "", index: 0, at: 0 };
     const greeting = "Hi. I'm Sales Basic, the A G One sales agent. Ask me about Salesforce, Planview, what to buy, or a meeting.";
 
@@ -762,13 +764,17 @@
       mouth.teeth += (target.teeth - mouth.teeth) * 0.45;
       mouth.smile += (target.smile - mouth.smile) * 0.45;
       cave?.setAttribute("rx", mouth.rx.toFixed(2));
-      cave?.setAttribute("ry", Math.max(0.8, mouth.ry).toFixed(2));
+      cave?.setAttribute("ry", Math.max(1.2, mouth.ry).toFixed(2));
       teeth?.setAttribute("opacity", mouth.teeth.toFixed(2));
       teeth?.setAttribute("rx", (mouth.rx * 0.62).toFixed(2));
-      teeth?.setAttribute("ry", Math.max(0.6, mouth.ry * 0.42).toFixed(2));
+      teeth?.setAttribute("ry", Math.max(1, mouth.ry * 0.38).toFixed(2));
       const half = mouth.rx.toFixed(1);
-      const dip = mouth.smile.toFixed(1);
-      lip?.setAttribute("d", `M-${half} 2 Q0 ${dip} ${half} 2`);
+      const dip = (mouth.smile * 0.45).toFixed(1);
+      const top = (2 - mouth.ry * 0.35).toFixed(1);
+      const bot = (8 + mouth.ry * 0.95).toFixed(1);
+      lip?.setAttribute("d", `M-${half} ${top} Q0 ${Number(top) + Number(dip)} ${half} ${top}`);
+      lower?.setAttribute("d", `M-${half} ${Number(top) + 3} Q0 ${bot} ${half} ${Number(top) + 3} Z`);
+      if (mouthGroup) mouthGroup.style.opacity = speaking ? "1" : "0";
       if (face) face.dataset.viseme = name;
       if (speaking && lips.text) {
         const step = Math.floor((now - lips.at) / 68);
@@ -777,11 +783,16 @@
           lips.at += step * 68;
         }
       }
-      if (open && now > nextBlink) {
+    }
+
+    function armBlink() {
+      if (blinkTimer) clearTimeout(blinkTimer);
+      blinkTimer = setTimeout(() => {
+        if (!open) return;
         lids.forEach((lid) => { if (lid) lid.style.transform = "scaleY(1)"; });
-        setTimeout(() => lids.forEach((lid) => { if (lid) lid.style.transform = ""; }), 130);
-        nextBlink = now + 2400 + Math.random() * 2800;
-      }
+        setTimeout(() => lids.forEach((lid) => { if (lid) lid.style.transform = ""; }), 160);
+        armBlink();
+      }, 1400 + Math.random() * 1800);
     }
 
     function ensureLoop() {
@@ -962,11 +973,14 @@
       open = false;
       muted = false;
       document.body.classList.remove("agent-open");
+      if (blinkTimer) clearTimeout(blinkTimer);
+      blinkTimer = null;
+      if (mouthGroup) mouthGroup.style.opacity = "0";
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopListen();
       if (panel) panel.hidden = true;
       if (talkBtn) {
-        talkBtn.textContent = "Talk to AI Sales Agent";
+        talkBtn.textContent = "Talk to AI Agent";
         talkBtn.setAttribute("aria-pressed", "false");
       }
       if (muteBtn) {
@@ -987,6 +1001,7 @@
         talkBtn.setAttribute("aria-pressed", "true");
       }
       ensureLoop();
+      armBlink();
       speak(greeting);
     }
 
@@ -1054,7 +1069,7 @@
       hint() {
         return open
           ? "She is listening. Speak, or type. Both use the same answers."
-          : "Press Enter to send. Talk to AI Sales Agent when you want to speak.";
+          : "Press Enter to send. Talk to AI Agent is beside Send.";
       }
     };
   }

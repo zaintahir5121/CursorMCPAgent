@@ -601,7 +601,7 @@ body.chat-only .chat-rail { display: none !important; }
 }
 .composer button:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .composer button:active { transform: scale(0.96); }
-.composer.is-busy button {
+.composer.is-busy button:not(.talk-agent) {
   pointer-events: none;
   filter: saturate(0.9);
 }
@@ -1155,18 +1155,22 @@ body.piper-home.chat-home { overflow-x: hidden; overflow-y: auto; height: auto; 
 body.piper-home .app-shell { height: auto; max-height: none; min-height: 100dvh; }
 body.piper-home .chat-main { height: auto; max-height: none; min-height: 100dvh; }
 body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
-.talk-agent {
-  margin-top: 12px;
+.composer button.talk-agent {
+  width: auto;
+  height: 48px;
+  margin: 0;
+  padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  padding: 11px 16px;
+  border-radius: 14px;
   font: inherit;
+  font-size: 0.82rem;
   font-weight: 800;
+  white-space: nowrap;
   color: white;
   background: linear-gradient(180deg, #3e6ac9, #1f50af);
   cursor: pointer;
 }
-.talk-agent[aria-pressed="true"] { background: #9b2c2c; }
+.composer button.talk-agent[aria-pressed="true"] { background: #9b2c2c; }
 .agent-call[hidden] { display: none !important; }
 .agent-call {
   position: fixed;
@@ -1200,7 +1204,18 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
 .agent-call.is-speaking .agent-frame {
   box-shadow: 0 0 0 3px #7dffb3;
 }
-.agent-call.is-speaking .agent-frame img { animation: agentTalk 0.7s ease-in-out infinite; }
+.agent-lips {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#lidLeft, #lidRight {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0);
+}
 body.agent-open .composer,
 body.agent-open .widget-messages,
 body.agent-open .quick-replies,
@@ -1237,10 +1252,6 @@ body.agent-open .survey-card { padding-right: 292px; }
   cursor: pointer;
 }
 #callMute[aria-pressed="true"] { background: #9b2c2c; color: white; border-color: #9b2c2c; }
-@keyframes agentTalk {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.035); }
-}
 .deal-strip[hidden] { display: none !important; }
 .survey-card[hidden] { display: none !important; }
 .survey-card {
@@ -1370,6 +1381,7 @@ body.agent-open .survey-card { padding-right: 292px; }
   .deal-card { margin-top: 0; }
   .chat-main { height: auto; min-height: 70vh; }
   .agent-call { width: min(200px, calc(100vw - 20px)); right: 10px; bottom: 10px; }
+  .composer button.talk-agent { font-size: 0.72rem; padding: 0 8px; }
   body.agent-open .composer,
   body.agent-open .widget-messages,
   body.agent-open .quick-replies,
