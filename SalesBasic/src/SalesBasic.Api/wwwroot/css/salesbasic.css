@@ -1123,7 +1123,9 @@ body.chat-only .chat-rail { display: none !important; }
   flex-direction: column;
   gap: 14px;
   padding: 22px 18px;
-  min-height: 100vh;
+  min-height: 0;
+  max-height: 100vh;
+  overflow: auto;
   color: var(--sb-ink);
 }
 .piper-brand { display: flex; gap: 12px; align-items: center; }
@@ -1179,6 +1181,22 @@ body.chat-only .chat-rail { display: none !important; }
 .deal-pill.risk-low { background: #e8f8ef; color: #1a7f4b; }
 .deal-pill.momentum-rising { background: #e8f8ef; color: #1a7f4b; }
 .deal-pill.momentum-cooling { background: #fdecec; color: #9b2c2c; }
+.play-board { margin-top: 12px; display: grid; gap: 6px; }
+.play-board .ai-kicker { margin: 0; }
+.play-gap {
+  text-align: left;
+  border: 1px solid rgba(31, 80, 175, 0.18);
+  background: white;
+  color: var(--sb-ink);
+  border-radius: 10px;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.play-gap.is-done { background: #e8f8ef; color: #1a7f4b; }
+.play-package { margin: 4px 0 0; font-size: 0.78rem; font-weight: 800; color: var(--sb-primary); }
 @media (max-width: 900px) {
   .piper-shell { grid-template-columns: 1fr; height: auto; }
   .piper-rail { min-height: 0; }

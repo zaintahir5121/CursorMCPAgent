@@ -33,6 +33,9 @@
         <button type="button" data-ask="Coach me like a top seller">Coaching</button>
         <button type="button" data-ask="Draft a follow-up and update the CRM">Follow-up and CRM</button>
         <button type="button" data-ask="Show pipeline risk and momentum">Pipeline risk</button>
+        <button type="button" data-ask="Show the buying group">Buying group</button>
+        <button type="button" data-ask="Build the mutual close plan">Close plan</button>
+        <button type="button" data-ask="Recommend from what they bought and what they use">From usage</button>
       </div>
       <article class="deal-card" id="dealCard">
         <p class="ai-kicker">This deal</p>
@@ -41,6 +44,11 @@
         <div class="deal-pills">
           <span id="dealRisk" class="deal-pill">Risk · —</span>
           <span id="dealMomentum" class="deal-pill">Momentum · —</span>
+        </div>
+        <div class="play-board" id="playBoard">
+          <p class="ai-kicker" id="playReady">Deal room · —</p>
+          <div id="playGaps"></div>
+          <p class="play-package" id="playPackage" hidden></p>
         </div>
       </article>
     </aside>
@@ -67,7 +75,7 @@
 
       <div class="chat-brand-bar">
         <p class="brand-lockup">Sales Basic</p>
-        <p class="chat-brand-sub">Next best action · coaching · follow-up · pipeline risk</p>
+        <p class="chat-brand-sub">Deal room · buying group · close plan · usage</p>
       </div>
       <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
 

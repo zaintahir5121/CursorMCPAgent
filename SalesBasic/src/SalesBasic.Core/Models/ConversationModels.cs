@@ -139,6 +139,8 @@ public sealed class ChatResponse
     public string? SchedulingUrl { get; set; }
     /// <summary>Live deal read for the Sales Basic home: next action, risk, momentum.</summary>
     public DealRead? Deal { get; set; }
+    /// <summary>Buying group, mutual close plan, and the usage-based package.</summary>
+    public SalesPlay? Play { get; set; }
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>

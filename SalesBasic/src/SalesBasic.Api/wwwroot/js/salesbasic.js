@@ -154,6 +154,7 @@
       localStorage.setItem("salesbasic.sessionId", sessionId);
       updateStatus(data);
       paintDeal(data);
+      paintPlay(data);
       appendMessage("assistant", data.reply, data.agent, data);
       renderQuickReplies(data.quickReplies || []);
     } catch (err) {
@@ -221,6 +222,7 @@
       updateStatus(data);
       const showSlots = (data.meetingSlots || []).length > 0 && !data.meeting && (data.activeGoal === "BookMeeting" || data.stage === "BookMeeting");
       paintDeal(data);
+      paintPlay(data);
       appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
       const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
       const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
@@ -284,6 +286,36 @@
     if (momentum) {
       momentum.textContent = `Momentum · ${deal.momentum || "—"}`;
       momentum.className = `deal-pill momentum-${deal.momentum || "steady"}`;
+    }
+  }
+
+  function paintPlay(data) {
+    const play = data?.play;
+    const ready = document.getElementById("playReady");
+    const gaps = document.getElementById("playGaps");
+    const pack = document.getElementById("playPackage");
+    if (!play || !ready || !gaps) return;
+    ready.textContent = play.headline || `Deal room · ${play.ready}/${play.readyOf}`;
+    gaps.innerHTML = "";
+    (play.gaps || []).forEach((gap) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "play-gap" + (gap.done ? " is-done" : "");
+      btn.textContent = gap.label;
+      btn.addEventListener("click", () => {
+        if (busy) return;
+        sendMessage(gap.ask);
+      });
+      gaps.appendChild(btn);
+    });
+    if (pack) {
+      if (play.packageTitle) {
+        pack.hidden = false;
+        pack.textContent = play.packageTitle;
+      } else {
+        pack.hidden = true;
+        pack.textContent = "";
+      }
     }
   }
 

@@ -26,6 +26,7 @@ public sealed class SalesCoordinator(
     ITargetAccountDirectory targets,
     ISalesforceCustomerLookup salesforceLookup,
     IPlanviewTenantClient planviewTenant,
+    ICatalogueService catalogue,
     IOptions<SalesBasicOptions> options,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
@@ -44,7 +45,7 @@ public sealed class SalesCoordinator(
             Role = "assistant",
             Agent = "sdr",
             Content = $"Hi — I'm **Sales Basic**, the AI sales agent for {_options.CompanyName}.\n\n" +
-                      "Pick a move or just ask. I give the **next best action** on the deal, **coach** from what top sellers do, **draft the follow-up** and update CRM, and flag **pipeline risk and momentum**.\n\n" +
+                      "Pick a move or just ask. I give the **next best action**, **coach**, **draft the follow-up**, and flag **pipeline risk**. The deal room tracks the buying group, the close plan, and a package from what they bought and used.\n\n" +
                       "Product questions, booking, and email still work. Connect Salesforce or Planview only when you need that org.\n\n" +
                       (afterHours
                           ? "_Human SDRs are offline — I can still advise, email, and book slots._\n\n"
@@ -88,6 +89,7 @@ public sealed class SalesCoordinator(
         session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
         await AlertSalesAsync(session, request.Message, ct);
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
+        var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
         await EnrichFromSalesforceAsync(session, ct);
@@ -138,6 +140,12 @@ public sealed class SalesCoordinator(
             var meetingAgent = agents.First(a => a.Name == "meeting");
             var meetingResult = await meetingAgent.HandleAsync(session, request.Message, ct);
             return await FinalizeAgentResultAsync(session, meetingResult, ct);
+        }
+
+        var playKind = SalesPlayAdvisor.Kind(request.Message);
+        if (playKind is not null || (capturedPlay && !LooksLikeQuestion(request.Message.ToLowerInvariant())))
+        {
+            return await HandlePlayAsync(session, playKind ?? "buying", ct);
         }
 
         var dealKind = DealSignalAdvisor.Kind(request.Message);
@@ -985,8 +993,147 @@ public sealed class SalesCoordinator(
         ReadyForHandoff = ready || session.Prospect.FitScore >= 60,
         VipAlert = session.Prospect.IsVipTargetAccount,
         Governance = governance,
-        Deal = DealSignalAdvisor.Read(session)
+        Deal = DealSignalAdvisor.Read(session),
+        Play = SalesPlayAdvisor.Read(session)
     };
+
+    private async Task<ChatResponse> HandlePlayAsync(ConversationSession session, string kind, CancellationToken ct)
+    {
+        string? leadLine = null;
+        if (kind == "expand")
+        {
+            var foot = await LoadFootprintAsync(session, ct);
+            var skus = await catalogue.GetAllAsync(ct);
+            var pick = SalesPlayAdvisor.Choose(skus, foot, session.Prospect);
+            SalesPlayAdvisor.Remember(session, foot, pick);
+            session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, 60);
+            if (!string.IsNullOrWhiteSpace(session.Prospect.Email) && !string.IsNullOrWhiteSpace(session.Prospect.Company))
+            {
+                var crm = await crmConnector.UpsertProspectAsync(session, ct);
+                session.CrmLeadId = crm.LeadId;
+                session.Metadata["play-lead"] = crm.LeadId;
+                if (!string.IsNullOrWhiteSpace(crm.ContactId))
+                {
+                    session.Prospect.SalesforceContactId = crm.ContactId;
+                }
+
+                leadLine = $"Lead `{crm.LeadId}` is with the seller" + (string.IsNullOrWhiteSpace(crm.ContactId) ? "." : $", Contact `{crm.ContactId}`.");
+                var play = SalesPlayAdvisor.Read(session);
+                await notifier.NotifyEventAsync(new SalesTeamAlert
+                {
+                    Kind = "expansion",
+                    Title = $"Usage recommendation · {session.Prospect.Company}",
+                    Body = $"{play.PackageTitle}. {play.PackageWhy}",
+                    SessionId = session.SessionId,
+                    CustomerName = session.Prospect.Company
+                }, ct);
+                await SavePlayBriefAsync(session, play, foot, leadLine, ct);
+            }
+
+            var ready = SalesPlayAdvisor.Read(session);
+            var reply = SalesPlayAdvisor.FormatExpansion(ready, foot, leadLine);
+            session.Messages.Add(new ChatMessage
+            {
+                Role = "assistant",
+                Agent = "play",
+                Content = reply,
+                QuickReplies = ["Build the mutual close plan", "Book a meeting", "Show the buying group"]
+            });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, reply, "play", ["Build the mutual close plan", "Book a meeting", "Show the buying group"], costMonitor.Record("play", 40, 80), ready: session.CrmLeadId is not null);
+        }
+
+        var board = SalesPlayAdvisor.Read(session);
+        var text = SalesPlayAdvisor.Format(board, kind == "close" ? "close" : "buying");
+        var chips = kind == "close"
+            ? new[] { "Book a meeting", "Recommend from what they bought and what they use", "Show the buying group" }
+            : new[] { "Build the mutual close plan", "Who is the economic buyer?", "Recommend from what they bought and what they use" };
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "play", Content = text, QuickReplies = chips });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, text, "play", chips, costMonitor.Record("play", 30, 50));
+    }
+
+    private async Task<UsageFootprint> LoadFootprintAsync(ConversationSession session, CancellationToken ct)
+    {
+        var key = session.Prospect.BoundCustomerKey
+                  ?? session.Prospect.PlanviewCustomerKey
+                  ?? session.Metadata.GetValueOrDefault("domainHint")
+                  ?? InferEmailDomain(session.Prospect.Email);
+        var foot = new UsageFootprint();
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return foot;
+        }
+
+        var snap = await planviewTenant.GetSnapshotAsync(key, ct);
+        if (snap.Found && snap.Purchased.Count > 0)
+        {
+            foot.Provider = "Planview";
+            foot.Bought = snap.Purchased.Select(p => $"{p.ProductName} {p.QuantityAssigned}/{p.QuantityPurchased}").ToList();
+            foot.Used = snap.Usage.Select(u => $"{u.ProductName} {u.Metric} {u.Value:0}").ToList();
+            var purchased = snap.Purchased.Sum(p => p.QuantityPurchased);
+            var assigned = snap.Purchased.Sum(p => p.QuantityAssigned);
+            foot.Utilization = purchased == 0 ? null : (double)assigned / purchased;
+            foot.HasSalesforceConnector = snap.Purchased.Any(p =>
+                p.ProductName.Contains("Hub", StringComparison.OrdinalIgnoreCase)
+                || p.ProductName.Contains("Salesforce", StringComparison.OrdinalIgnoreCase));
+        }
+
+        var health = await salesforceLookup.HealthCheckAsync(key, ct);
+        if (health.Healthy)
+        {
+            foot.Provider = foot.Bought.Count > 0 ? "Both" : "Salesforce";
+            var leads = health.RecordCounts.TryGetValue("Lead", out var leadCount) ? leadCount : 0;
+            var opps = health.RecordCounts.TryGetValue("Opportunity", out var oppCount) ? oppCount : 0;
+            foot.SalesforceLeadHeavy = leads >= 15 && opps * 5 < leads;
+            if (health.RecordCounts.Count > 0)
+            {
+                var counts = string.Join(", ", health.RecordCounts.Select(kv => $"{kv.Key} {kv.Value}"));
+                foot.Used = foot.Used.Append($"Salesforce {counts}").ToList();
+            }
+        }
+
+        return foot;
+    }
+
+    private async Task SavePlayBriefAsync(ConversationSession session, SalesPlay play, UsageFootprint foot, string leadLine, CancellationToken ct)
+    {
+        var root = Path.GetFullPath(Path.Combine(_options.AnalyticsPath, "handoff-briefs"));
+        Directory.CreateDirectory(root);
+        var bought = foot.Bought.Count == 0 ? "not loaded" : string.Join("; ", foot.Bought);
+        var used = foot.Used.Count == 0 ? "not loaded" : string.Join("; ", foot.Used);
+        var seller = $"""
+                      Usage recommendation
+                      Who: {session.Prospect.FullName ?? "name not given"} <{session.Prospect.Email}> at {session.Prospect.Company}
+                      Package: {play.PackageTitle}
+                      Why it works: {play.PackageWhy}
+                      Bought: {bought}
+                      Used: {used}
+                      Deal room: {play.Headline}
+                      {leadLine}
+                      Close plan: {string.Join(" | ", play.ClosePlan)}
+                      """;
+        var payload = new
+        {
+            session.SessionId,
+            Kind = "usage-expansion",
+            Title = $"Usage recommendation: {session.Prospect.Company}",
+            ForSeller = seller.Trim(),
+            Company = session.Prospect.Company,
+            Email = session.Prospect.Email,
+            LeadId = session.CrmLeadId,
+            ContactId = session.Prospect.SalesforceContactId,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        await File.WriteAllTextAsync(
+            Path.Combine(root, $"{session.SessionId}.json"),
+            JsonSerializer.Serialize(payload, new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            }),
+            ct);
+    }
 
     private async Task<ChatResponse> HandleDealDeskAsync(ConversationSession session, string kind, CancellationToken ct)
     {
