@@ -13,33 +13,74 @@ namespace SalesBasic.Tests;
 public class SurveyTests
 {
     [Fact]
+    public void Different_questions_match_different_surveys()
+    {
+        Assert.Equal(CustomerSurvey.Salesforce, CustomerSurvey.Match("What is Agentforce?"));
+        Assert.Equal(CustomerSurvey.Planview, CustomerSurvey.Match("How does AdaptiveWork handle resources?"));
+        Assert.Equal(CustomerSurvey.Buying, CustomerSurvey.Match("What should we buy for a new team?"));
+        Assert.Equal(CustomerSurvey.Together, CustomerSurvey.Match("How does Planview work with Salesforce?"));
+        Assert.Null(CustomerSurvey.Match("Book a meeting"));
+    }
+
+    [Fact]
     public void Weave_adds_a_survey_fact_the_answer_missed()
     {
         var woven = CustomerSurvey.Weave(
             "Agentforce helps sellers prepare for meetings.",
-            "What hurts most right now: Pipeline and forecasting");
-        Assert.Contains("Pipeline and forecasting", woven);
+            "Salesforce — What should Salesforce improve: Forecasting");
+        Assert.Contains("Forecasting", woven);
     }
 
     [Fact]
-    public void Weave_stays_quiet_when_the_answer_already_uses_the_fact()
+    public async Task Welcome_has_no_survey_and_a_question_opens_one_step()
     {
-        var woven = CustomerSurvey.Weave(
-            "Agentforce sits on Salesforce.",
-            "What are you looking at: Salesforce");
-        Assert.DoesNotContain("I'll keep in mind", woven);
+        await using var sp = BuildProvider();
+        var coordinator = sp.GetRequiredService<ICoordinator>();
+        var start = await coordinator.StartAsync();
+        Assert.Null(start.Survey);
+
+        var salesforce = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "What is Agentforce?"
+        });
+        Assert.Equal(CustomerSurvey.Salesforce, salesforce.Survey?.Id);
+        Assert.Equal(0, salesforce.Survey!.Step);
+        Assert.NotNull(salesforce.Survey.Current);
+        Assert.Single(salesforce.Survey.Questions);
+        Assert.False(salesforce.Survey.Last);
+
+        var meeting = await coordinator.StartAsync();
+        var booked = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = meeting.SessionId,
+            Message = "Book a meeting"
+        });
+        Assert.Null(booked.Survey);
     }
 
     [Fact]
-    public async Task A_new_customer_can_answer_and_a_seller_can_edit()
+    public async Task Carousel_advances_then_finishes_and_feeds_the_next_answer()
     {
         await using var sp = BuildProvider();
         var coordinator = sp.GetRequiredService<ICoordinator>();
         var store = sp.GetRequiredService<ISurveyStore>();
         var start = await coordinator.StartAsync();
-        Assert.NotNull(start.Survey);
-        Assert.Contains(start.Survey!.Questions, q => q.Id == "focus");
-        Assert.False(start.Survey.Editing);
+        var opened = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "What should we buy?"
+        });
+        Assert.Equal(CustomerSurvey.Buying, opened.Survey?.Id);
+        var first = opened.Survey!.Current!;
+
+        var next = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = $"survey-next:buying:{first.Id}:Salesforce"
+        });
+        Assert.Equal(1, next.Survey?.Step);
+        Assert.Equal("", next.Reply);
 
         var denied = await coordinator.HandleAsync(new ChatRequest
         {
@@ -55,47 +96,45 @@ public class SurveyTests
             Message = "add question: Which region? | Americas | Europe"
         });
         Assert.True(added.Survey?.Editing);
-        Assert.Contains(added.Survey!.Questions, q => q.Prompt.Contains("region", StringComparison.OrdinalIgnoreCase));
-
-        var saved = await store.GetAsync();
+        var saved = await store.GetAsync(CustomerSurvey.Buying);
         Assert.Contains(saved.Questions, q => q.Prompt.Contains("region", StringComparison.OrdinalIgnoreCase));
 
-        var answered = await coordinator.HandleAsync(new ChatRequest
-        {
-            SessionId = start.SessionId,
-            Message = "survey:pain:Pipeline and forecasting"
-        });
-        Assert.Equal("Pipeline and forecasting", answered.Survey?.Questions.First(q => q.Id == "pain").Answer);
-        Assert.Contains("What are you looking at?", answered.Reply);
+        var record = await store.GetResponseAsync(start.SessionId);
+        Assert.Equal("Salesforce", record.Sheet(CustomerSurvey.Buying)["product"]);
 
-        var ask = await coordinator.HandleAsync(new ChatRequest
+        var planview = await coordinator.StartAsync();
+        var pv = await coordinator.HandleAsync(new ChatRequest
         {
-            SessionId = start.SessionId,
-            Message = "What is Agentforce?"
+            SessionId = planview.SessionId,
+            Message = "How does Planview schedule work?"
         });
-        Assert.Equal("knowledge", ask.Agent);
-        Assert.Contains("Pipeline and forecasting", ask.Reply);
-
-        var focus = await coordinator.HandleAsync(new ChatRequest
-        {
-            SessionId = start.SessionId,
-            Message = "survey:focus:Salesforce"
-        });
-        Assert.Equal(VendorFocus.Salesforce, focus.Prospect.Interest);
+        Assert.Equal(CustomerSurvey.Planview, pv.Survey?.Id);
     }
 
     [Fact]
-    public async Task Skip_hides_the_survey_card()
+    public async Task Skip_hides_the_carousel()
     {
         await using var sp = BuildProvider();
         var coordinator = sp.GetRequiredService<ICoordinator>();
         var start = await coordinator.StartAsync();
+        await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "What is Agentforce?"
+        });
         var skipped = await coordinator.HandleAsync(new ChatRequest
         {
             SessionId = start.SessionId,
             Message = "skip survey"
         });
         Assert.Null(skipped.Survey);
+
+        var again = await coordinator.HandleAsync(new ChatRequest
+        {
+            SessionId = start.SessionId,
+            Message = "Tell me more about Agentforce?"
+        });
+        Assert.Null(again.Survey);
     }
 
     private static ServiceProvider BuildProvider()

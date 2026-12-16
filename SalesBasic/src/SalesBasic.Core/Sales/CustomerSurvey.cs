@@ -2,52 +2,79 @@ using SalesBasic.Core.Models;
 
 namespace SalesBasic.Core.Sales;
 
-/// <summary>New-customer survey: the default questions, chat edits, and the text RAG should see.</summary>
+/// <summary>
+/// Requirement-specific surveys. A survey opens after a matching question, one step at a time.
+/// </summary>
 public static class CustomerSurvey
 {
-    public const string Id = "new-customer";
+    public const string Salesforce = "salesforce";
+    public const string Planview = "planview";
+    public const string Buying = "buying";
+    public const string Together = "together";
 
-    public static SurveyDefinition Default() => new()
+    public static readonly string[] All = [Salesforce, Planview, Buying, Together];
+
+    public static bool Known(string? surveyId) =>
+        All.Any(id => id.Equals(surveyId?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public static SurveyDefinition Default(string surveyId) => (surveyId.Trim().ToLowerInvariant()) switch
     {
-        Id = Id,
-        Title = "New customer",
-        Audience = Id,
-        Intro = "A few answers help me recommend the right fit.",
-        UpdatedAt = DateTimeOffset.UtcNow,
-        Questions =
-        [
-            new SurveyQuestion
-            {
-                Id = "focus",
-                Prompt = "What are you looking at?",
-                Options = ["Salesforce", "Planview", "Both", "Not sure yet"]
-            },
-            new SurveyQuestion
-            {
-                Id = "pain",
-                Prompt = "What hurts most right now?",
-                Options = ["Pipeline and forecasting", "Project delivery", "Both revenue and delivery", "Just exploring"]
-            },
-            new SurveyQuestion
-            {
-                Id = "timing",
-                Prompt = "When do you need this?",
-                Options = ["This quarter", "Next quarter", "Later"]
-            },
-            new SurveyQuestion
-            {
-                Id = "size",
-                Prompt = "About how many people would use it?",
-                Options = ["Under 50", "50 to 200", "More than 200"]
-            }
-        ]
+        Planview => PlanviewSurvey(),
+        Buying => BuyingSurvey(),
+        Together => TogetherSurvey(),
+        _ => SalesforceSurvey()
     };
 
-    public static bool IsOpen(string message) =>
-        Normalized(message) is "a few questions" or "quick questions" or "start the survey" or "start survey" or "change my answers";
+    public static string? Match(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || IsSurveyTraffic(message))
+        {
+            return null;
+        }
+
+        var lower = message.Trim().ToLowerInvariant();
+        var asks = lower.Contains('?')
+                   || lower.Contains("what ")
+                   || lower.Contains("how ")
+                   || lower.Contains("which ")
+                   || lower.Contains("recommend")
+                   || lower.Contains("buy");
+        if (!asks)
+        {
+            return null;
+        }
+
+        var salesforce = lower.Contains("salesforce") || lower.Contains("agentforce") || lower.Contains("sales cloud");
+        var planview = lower.Contains("planview") || lower.Contains("adaptivework") || lower.Contains("agileplace")
+                       || lower.Contains("projectplace") || lower.Contains("ppm");
+        var buying = lower.Contains("recommend") || lower.Contains("what to buy") || lower.Contains("should we buy")
+                     || lower.Contains("should i buy") || lower.Contains("package") || lower.Contains("pricing")
+                     || lower.Contains("price") || lower.Contains("license");
+        if (buying)
+        {
+            return Buying;
+        }
+
+        if (salesforce && planview)
+        {
+            return Together;
+        }
+
+        if (planview)
+        {
+            return Planview;
+        }
+
+        if (salesforce)
+        {
+            return Salesforce;
+        }
+
+        return null;
+    }
 
     public static bool IsSkip(string message) =>
-        Normalized(message) is "skip survey" or "skip the survey" or "not now";
+        Normalized(message) is "skip survey" or "skip the survey";
 
     public static bool IsCloseEditor(string message) =>
         Normalized(message) is "done editing" or "close survey editor" or "finish editing";
@@ -62,29 +89,29 @@ public static class CustomerSurvey
                || lower.StartsWith("remove question", StringComparison.Ordinal);
     }
 
-    public static bool TryParseAnswer(string message, out string questionId, out string answer)
+    public static bool TryParseStep(string message, out string surveyId, out string questionId, out string answer)
     {
+        surveyId = "";
         questionId = "";
         answer = "";
-        const string prefix = "survey:";
+        const string prefix = "survey-next:";
         if (!message.Trim().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        var rest = message.Trim()[prefix.Length..];
-        var split = rest.IndexOf(':');
-        if (split <= 0 || split >= rest.Length - 1)
+        var parts = message.Trim()[prefix.Length..].Split(':', 3);
+        if (parts.Length < 3)
         {
             return false;
         }
 
-        questionId = rest[..split].Trim();
-        answer = rest[(split + 1)..].Trim();
-        return questionId.Length > 0 && answer.Length > 0 && answer.Length <= 240;
+        surveyId = parts[0].Trim().ToLowerInvariant();
+        questionId = parts[1].Trim();
+        answer = parts[2].Trim();
+        return Known(surveyId) && questionId.Length > 0 && answer.Length > 0 && answer.Length <= 240;
     }
 
-    /// <summary>Applies an edit command to the definition. Returns an error sentence, or null when it saved.</summary>
     public static string? ApplyEdit(SurveyDefinition definition, string message)
     {
         var lower = message.Trim();
@@ -154,14 +181,14 @@ public static class CustomerSurvey
         return "Say edit survey, add question, change question, or remove question.";
     }
 
-    public static string Context(SurveyDefinition definition, SurveyResponseRecord response)
+    public static string Context(SurveyDefinition definition, IReadOnlyDictionary<string, string> answers)
     {
         var lines = new List<string>();
         foreach (var question in definition.Questions)
         {
-            if (response.Answers.TryGetValue(question.Id, out var answer) && !string.IsNullOrWhiteSpace(answer))
+            if (answers.TryGetValue(question.Id, out var answer) && !string.IsNullOrWhiteSpace(answer))
             {
-                lines.Add($"{question.Prompt.Trim().TrimEnd('?')}: {answer.Trim()}");
+                lines.Add($"{definition.Title} — {question.Prompt.Trim().TrimEnd('?')}: {answer.Trim()}");
             }
         }
 
@@ -194,26 +221,30 @@ public static class CustomerSurvey
         return $"{answer.Trim()} I'll keep in mind what you told me: {string.Join(", ", values)}.";
     }
 
-    public static SurveyView ToView(SurveyDefinition definition, SurveyResponseRecord response, bool editing)
+    public static SurveyView ToStep(SurveyDefinition definition, IReadOnlyDictionary<string, string> answers, int step, bool editing)
     {
         var questions = definition.Questions.Select(q => new SurveyQuestionView
         {
             Id = q.Id,
             Prompt = q.Prompt,
             Options = q.Options,
-            Answer = response.Answers.TryGetValue(q.Id, out var answer) ? answer : null
+            Answer = answers.TryGetValue(q.Id, out var answer) ? answer : null
         }).ToList();
-        var answered = questions.Count(q => !string.IsNullOrWhiteSpace(q.Answer));
+        var total = questions.Count;
+        var index = total == 0 ? 0 : Math.Clamp(step, 0, total - 1);
         return new SurveyView
         {
             Id = definition.Id,
             Title = definition.Title,
             Intro = definition.Intro,
             Editing = editing,
-            Complete = questions.Count > 0 && answered >= questions.Count,
-            Answered = answered,
-            Total = questions.Count,
-            Questions = questions
+            Step = index,
+            Total = total,
+            Last = total == 0 || index >= total - 1,
+            Answered = questions.Count(q => !string.IsNullOrWhiteSpace(q.Answer)),
+            Complete = total > 0 && questions.All(q => !string.IsNullOrWhiteSpace(q.Answer)),
+            Current = editing || total == 0 ? null : questions[index],
+            Questions = editing ? questions : total == 0 ? [] : [questions[index]]
         };
     }
 
@@ -221,15 +252,20 @@ public static class CustomerSurvey
     {
         var value = answer.Trim();
         var lower = value.ToLowerInvariant();
-        if (questionId.Equals("focus", StringComparison.OrdinalIgnoreCase))
+        if (questionId.Equals("focus", StringComparison.OrdinalIgnoreCase)
+            || questionId.Equals("product", StringComparison.OrdinalIgnoreCase)
+            || questionId.Equals("priority", StringComparison.OrdinalIgnoreCase)
+            || questionId.Equals("area", StringComparison.OrdinalIgnoreCase))
         {
-            prospect.Interest = lower switch
-            {
-                "salesforce" => VendorFocus.Salesforce,
-                "planview" => VendorFocus.Planview,
-                "both" => VendorFocus.Both,
-                _ => prospect.Interest
-            };
+            prospect.Interest = lower.Contains("planview") && lower.Contains("salesforce")
+                ? VendorFocus.Both
+                : lower.Contains("planview") || lower.Contains("adaptive") || lower.Contains("agileplace") || lower.Contains("projectplace")
+                    ? VendorFocus.Planview
+                    : lower.Contains("salesforce") || lower.Contains("agentforce") || lower.Contains("sales cloud")
+                        ? VendorFocus.Salesforce
+                        : lower == "both" || lower.Contains("together")
+                            ? VendorFocus.Both
+                            : prospect.Interest;
         }
 
         if (questionId.Equals("timing", StringComparison.OrdinalIgnoreCase))
@@ -246,10 +282,75 @@ public static class CustomerSurvey
                     : "Mid-market";
         }
 
-        if (questionId.Equals("pain", StringComparison.OrdinalIgnoreCase))
+        if (questionId.Equals("pain", StringComparison.OrdinalIgnoreCase) || questionId.Equals("goal", StringComparison.OrdinalIgnoreCase))
         {
             prospect.PainPoint ??= value;
         }
+    }
+
+    private static SurveyDefinition SalesforceSurvey() => new()
+    {
+        Id = Salesforce,
+        Title = "Salesforce",
+        Audience = Salesforce,
+        Intro = "One detail helps me answer this Salesforce question.",
+        Questions =
+        [
+            new() { Id = "area", Prompt = "Which Salesforce area is this about?", Options = ["Sales Cloud", "Agentforce", "Service Cloud", "Not sure yet"] },
+            new() { Id = "goal", Prompt = "What should Salesforce improve?", Options = ["Pipeline", "Forecasting", "Seller productivity", "Just learning"] },
+            new() { Id = "who", Prompt = "Who would use it?", Options = ["Sellers", "Managers", "A small pilot"] }
+        ]
+    };
+
+    private static SurveyDefinition PlanviewSurvey() => new()
+    {
+        Id = Planview,
+        Title = "Planview",
+        Audience = Planview,
+        Intro = "One detail helps me answer this Planview question.",
+        Questions =
+        [
+            new() { Id = "product", Prompt = "Which Planview product is this about?", Options = ["AdaptiveWork", "AgilePlace", "ProjectPlace", "Not sure yet"] },
+            new() { Id = "goal", Prompt = "What should Planview improve?", Options = ["Delivery dates", "Resource planning", "Portfolio visibility", "Just learning"] },
+            new() { Id = "today", Prompt = "How are projects run today?", Options = ["Spreadsheets", "Another tool", "Already on Planview"] }
+        ]
+    };
+
+    private static SurveyDefinition BuyingSurvey() => new()
+    {
+        Id = Buying,
+        Title = "What to buy",
+        Audience = Buying,
+        Intro = "A few choices help me recommend the right package.",
+        Questions =
+        [
+            new() { Id = "product", Prompt = "What are you trying to buy?", Options = ["Salesforce", "Planview", "Both"] },
+            new() { Id = "pain", Prompt = "What hurts most?", Options = ["Pipeline and forecasting", "Project delivery", "Both revenue and delivery"] },
+            new() { Id = "timing", Prompt = "When do you need it?", Options = ["This quarter", "Next quarter", "Later"] },
+            new() { Id = "size", Prompt = "How many people would use it?", Options = ["Under 50", "50 to 200", "More than 200"] }
+        ]
+    };
+
+    private static SurveyDefinition TogetherSurvey() => new()
+    {
+        Id = Together,
+        Title = "Salesforce and Planview",
+        Audience = Together,
+        Intro = "Two choices help me answer how these work together.",
+        Questions =
+        [
+            new() { Id = "priority", Prompt = "Which side matters more right now?", Options = ["Salesforce", "Planview", "They need to work together"] },
+            new() { Id = "goal", Prompt = "What should the connection improve?", Options = ["Pipeline to delivery", "Status for executives", "License fit"] }
+        ]
+    };
+
+    private static bool IsSurveyTraffic(string message)
+    {
+        var lower = message.Trim().ToLowerInvariant();
+        return lower.StartsWith("survey-next:", StringComparison.Ordinal)
+               || IsSkip(message)
+               || IsCloseEditor(message)
+               || IsEditCommand(message);
     }
 
     private static string Normalized(string message) => message.Trim().ToLowerInvariant();

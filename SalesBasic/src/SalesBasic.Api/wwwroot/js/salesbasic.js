@@ -196,9 +196,12 @@
       return;
     }
 
-    appendMessage("user", extras.display || text);
-    renderQuickReplies([]);
-    setBusy(true, "Thinking…");
+    const quiet = !!extras.quiet;
+    if (!quiet) {
+      appendMessage("user", extras.display || text);
+      renderQuickReplies([]);
+    }
+    setBusy(true, quiet ? "Saving…" : "Thinking…");
     try {
       const payload = {
         sessionId,
@@ -226,10 +229,14 @@
       paintDeal(data);
       paintPlay(data);
       paintSurvey(data);
-      appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
-      const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
-      const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
-      renderQuickReplies(chips);
+      if (!quiet || (data.reply && data.reply.trim() && !data.survey)) {
+        appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
+      }
+      if (!quiet) {
+        const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
+        const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
+        renderQuickReplies(chips);
+      }
       if (lower.includes("start over")) {
         localStorage.removeItem("salesbasic.sessionId");
         sessionId = null;
@@ -296,7 +303,8 @@
     const survey = data?.survey;
     if (!card) return;
     card.innerHTML = "";
-    if (!survey || !survey.questions?.length) {
+    const question = survey?.current;
+    if (!survey || (survey.editing ? !(survey.questions || []).length : !question)) {
       card.hidden = true;
       return;
     }
@@ -307,48 +315,52 @@
     }
     const title = document.createElement("h2");
     title.textContent = survey.title || "A few questions";
-    const intro = document.createElement("p");
-    intro.className = "survey-intro";
-    intro.textContent = survey.intro || "A few answers help me recommend the right fit.";
     const progress = document.createElement("p");
     progress.className = "survey-progress";
-    progress.textContent = `${survey.answered || 0} of ${survey.total || survey.questions.length} answered`;
-    card.append(title, intro, progress);
-    survey.questions.forEach((question) => {
-      const block = document.createElement("div");
-      block.className = "survey-q";
-      const prompt = document.createElement("p");
-      prompt.textContent = question.prompt;
-      const options = document.createElement("div");
-      options.className = "survey-options";
-      (question.options || []).forEach((option) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = option;
-        if (question.answer && question.answer.toLowerCase() === option.toLowerCase()) btn.className = "picked";
-        btn.addEventListener("click", () => sendMessage(`survey:${question.id}:${option}`, { display: option }));
-        options.appendChild(btn);
+    progress.textContent = `Step ${(survey.step || 0) + 1} of ${survey.total || 1}`;
+    const prompt = document.createElement("p");
+    prompt.className = "survey-prompt";
+    prompt.textContent = question.prompt;
+    const options = document.createElement("div");
+    options.className = "survey-options";
+    let picked = question.answer || "";
+    (question.options || []).forEach((option) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = option;
+      if (picked && picked.toLowerCase() === option.toLowerCase()) btn.className = "picked";
+      btn.addEventListener("click", () => {
+        picked = option;
+        options.querySelectorAll("button").forEach((el) => el.classList.remove("picked"));
+        btn.classList.add("picked");
       });
-      block.append(prompt, options);
-      card.appendChild(block);
+      options.appendChild(btn);
     });
     const actions = document.createElement("div");
     actions.className = "survey-actions";
+    const skip = document.createElement("button");
+    skip.type = "button";
+    skip.textContent = "Skip";
+    skip.addEventListener("click", () => sendMessage("skip survey", { display: "Skip" }));
     const edit = document.createElement("button");
     edit.type = "button";
     edit.textContent = "Edit questions";
     edit.addEventListener("click", () => sendMessage("edit survey", { display: "Edit questions" }));
-    const skip = document.createElement("button");
-    skip.type = "button";
-    skip.textContent = "Skip";
-    skip.addEventListener("click", () => sendMessage("skip survey", { display: "Skip the questions" }));
-    actions.append(edit, skip);
-    card.appendChild(actions);
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "survey-save";
+    next.textContent = survey.last ? "Finish" : "Next";
+    next.addEventListener("click", () => {
+      if (!picked) return;
+      sendMessage(`survey-next:${survey.id}:${question.id}:${picked}`, { quiet: true, display: picked });
+    });
+    actions.append(skip, edit, next);
+    card.append(title, progress, prompt, options, actions);
   }
 
   function paintSurveyEditor(card, survey) {
     const title = document.createElement("h2");
-    title.textContent = "Edit the new-customer survey";
+    title.textContent = `Edit the ${survey.title || "survey"} questions`;
     const intro = document.createElement("p");
     intro.className = "survey-intro";
     intro.textContent = "Change a prompt or the choices, then save. Separate choices with a vertical bar.";
@@ -401,13 +413,13 @@
       prompt: row.prompt.value.trim(),
       options: row.options.value.split("|").map((part) => part.trim()).filter(Boolean)
     })).filter((q) => q.prompt);
-    const res = await fetch("/api/surveys/new-customer", {
+    const res = await fetch(`/api/surveys/${encodeURIComponent(survey.id || "salesforce")}`, {
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: "new-customer",
-        title: survey.title || "New customer",
+        id: survey.id,
+        title: survey.title,
         intro: survey.intro,
         questions
       })
@@ -422,7 +434,7 @@
     }
     const saved = await res.json();
     paintSurvey({ survey: saved });
-    appendMessage("assistant", "Saved. New customers will see these questions.", "survey");
+    appendMessage("assistant", "Saved. This survey will use these steps the next time that kind of question comes up.", "survey");
   }
 
   function appendMessage(role, content, agent, data) {

@@ -9,23 +9,34 @@ namespace SalesBasic.Api.Controllers;
 [Route("api/surveys")]
 public sealed class SurveysController(ISurveyStore surveys) : ControllerBase
 {
-    [HttpGet("new-customer")]
-    public async Task<SurveyDefinition> Get(CancellationToken ct) => await surveys.GetAsync(ct);
+    [HttpGet("{id}")]
+    public async Task<ActionResult<SurveyDefinition>> Get(string id, CancellationToken ct)
+    {
+        if (!CustomerSurvey.Known(id))
+        {
+            return NotFound();
+        }
 
-    [HttpPut("new-customer")]
-    public async Task<ActionResult<SurveyView>> Put([FromBody] SurveyDefinition body, CancellationToken ct)
+        return await surveys.GetAsync(id, ct);
+    }
+
+    [HttpPut("{id}")]
+    public async Task<ActionResult<SurveyView>> Put(string id, [FromBody] SurveyDefinition body, CancellationToken ct)
     {
         if (User.Identity?.IsAuthenticated != true)
         {
             return Unauthorized(new { message = "Sign in to change the survey questions." });
         }
 
-        body.Id = CustomerSurvey.Id;
-        body.Audience = CustomerSurvey.Id;
-        body.Title = string.IsNullOrWhiteSpace(body.Title) ? "New customer" : body.Title.Trim();
-        body.Intro = string.IsNullOrWhiteSpace(body.Intro)
-            ? "A few answers help me recommend the right fit."
-            : body.Intro.Trim();
+        if (!CustomerSurvey.Known(id))
+        {
+            return NotFound();
+        }
+
+        body.Id = id.Trim().ToLowerInvariant();
+        var fallback = CustomerSurvey.Default(body.Id);
+        body.Title = string.IsNullOrWhiteSpace(body.Title) ? fallback.Title : body.Title.Trim();
+        body.Intro = string.IsNullOrWhiteSpace(body.Intro) ? fallback.Intro : body.Intro.Trim();
         body.Questions = (body.Questions ?? [])
             .Where(q => !string.IsNullOrWhiteSpace(q.Prompt))
             .Select(q =>
@@ -43,6 +54,6 @@ public sealed class SurveysController(ISurveyStore surveys) : ControllerBase
         }
 
         await surveys.SaveDefinitionAsync(body, ct);
-        return CustomerSurvey.ToView(body, new SurveyResponseRecord(), editing: true);
+        return CustomerSurvey.ToStep(body, new Dictionary<string, string>(), 0, editing: true);
     }
 }

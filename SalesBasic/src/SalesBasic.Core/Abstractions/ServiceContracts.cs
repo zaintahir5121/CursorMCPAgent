@@ -23,7 +23,7 @@ public interface IRagAnswerer
 
 public interface ISurveyStore
 {
-    Task<SurveyDefinition> GetAsync(CancellationToken ct = default);
+    Task<SurveyDefinition> GetAsync(string surveyId, CancellationToken ct = default);
     Task SaveDefinitionAsync(SurveyDefinition definition, CancellationToken ct = default);
     Task<SurveyResponseRecord> GetResponseAsync(string sessionId, CancellationToken ct = default);
     Task SaveResponseAsync(SurveyResponseRecord response, CancellationToken ct = default);

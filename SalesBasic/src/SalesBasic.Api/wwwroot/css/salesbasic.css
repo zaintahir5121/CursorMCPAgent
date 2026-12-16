@@ -1160,6 +1160,7 @@ body.chat-only .chat-rail { display: none !important; }
   border: 1px solid rgba(37, 99, 235, 0.18);
 }
 .survey-card h2 { margin: 0 0 4px; font-size: 0.95rem; }
+.survey-prompt { margin: 0 0 8px; font-weight: 700; }
 .survey-card .survey-intro, .survey-card .survey-progress { margin: 0 0 8px; color: var(--sb-muted); font-size: 0.84rem; }
 .survey-q { margin: 0 0 10px; }
 .survey-q p { margin: 0 0 6px; font-weight: 650; }

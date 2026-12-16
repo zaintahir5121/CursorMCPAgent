@@ -21,7 +21,7 @@ public sealed class SurveyDefinitionEntity
 public sealed class SurveyResponseEntity
 {
     public string SessionId { get; set; } = string.Empty;
-    public string SurveyId { get; set; } = CustomerSurvey.Id;
+    public string SurveyId { get; set; } = CustomerSurvey.Salesforce;
     public string? Company { get; set; }
     public string? Email { get; set; }
     public string AnswersJson { get; set; } = "{}";
@@ -38,17 +38,18 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
     private readonly SemaphoreSlim _gate = new(1, 1);
     private int _ensured;
 
-    public async Task<SurveyDefinition> GetAsync(CancellationToken ct = default)
+    public async Task<SurveyDefinition> GetAsync(string surveyId, CancellationToken ct = default)
     {
+        var id = CustomerSurvey.Known(surveyId) ? surveyId.Trim().ToLowerInvariant() : CustomerSurvey.Salesforce;
         if (_sql)
         {
             using var hold = DbHold.Open(scopes);
             await EnsureSqlAsync(hold.Db, ct);
             var row = await hold.Db.Set<SurveyDefinitionEntity>().AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == CustomerSurvey.Id, ct);
+                .FirstOrDefaultAsync(s => s.Id == id, ct);
             if (row is null)
             {
-                var created = CustomerSurvey.Default();
+                var created = CustomerSurvey.Default(id);
                 await SaveDefinitionAsync(created, ct);
                 return created;
             }
@@ -59,16 +60,16 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
         await _gate.WaitAsync(ct);
         try
         {
-            var path = DefinitionPath();
+            var path = DefinitionPath(id);
             if (!File.Exists(path))
             {
-                var created = CustomerSurvey.Default();
+                var created = CustomerSurvey.Default(id);
                 Directory.CreateDirectory(_root);
                 await File.WriteAllTextAsync(path, SalesJson.Serialize(created), ct);
                 return created;
             }
 
-            return SalesJson.Deserialize<SurveyDefinition>(await File.ReadAllTextAsync(path, ct)) ?? CustomerSurvey.Default();
+            return SalesJson.Deserialize<SurveyDefinition>(await File.ReadAllTextAsync(path, ct)) ?? CustomerSurvey.Default(id);
         }
         finally
         {
@@ -78,8 +79,9 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
 
     public async Task SaveDefinitionAsync(SurveyDefinition definition, CancellationToken ct = default)
     {
-        definition.Id = CustomerSurvey.Id;
-        definition.Audience = CustomerSurvey.Id;
+        var id = CustomerSurvey.Known(definition.Id) ? definition.Id.Trim().ToLowerInvariant() : CustomerSurvey.Salesforce;
+        definition.Id = id;
+        definition.Audience = id;
         definition.UpdatedAt = DateTimeOffset.UtcNow;
         definition.Questions ??= [];
         if (_sql)
@@ -109,7 +111,7 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
         try
         {
             Directory.CreateDirectory(_root);
-            await File.WriteAllTextAsync(DefinitionPath(), SalesJson.Serialize(definition), ct);
+            await File.WriteAllTextAsync(DefinitionPath(definition.Id), SalesJson.Serialize(definition), ct);
         }
         finally
         {
@@ -131,25 +133,24 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
             var row = await hold.Db.Set<SurveyResponseEntity>().AsNoTracking()
                 .FirstOrDefaultAsync(s => s.SessionId == sessionId, ct);
             return row is null
-                ? new SurveyResponseRecord { SessionId = sessionId, SurveyId = CustomerSurvey.Id }
+                ? new SurveyResponseRecord { SessionId = sessionId }
                 : FromRow(row);
         }
 
         var path = ResponsePath(sessionId);
         if (!File.Exists(path))
         {
-            return new SurveyResponseRecord { SessionId = sessionId, SurveyId = CustomerSurvey.Id };
+            return new SurveyResponseRecord { SessionId = sessionId };
         }
 
         return SalesJson.Deserialize<SurveyResponseRecord>(await File.ReadAllTextAsync(path, ct))
-               ?? new SurveyResponseRecord { SessionId = sessionId, SurveyId = CustomerSurvey.Id };
+               ?? new SurveyResponseRecord { SessionId = sessionId };
     }
 
     public async Task SaveResponseAsync(SurveyResponseRecord response, CancellationToken ct = default)
     {
-        response.SurveyId = CustomerSurvey.Id;
         response.UpdatedAt = DateTimeOffset.UtcNow;
-        response.Answers ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        response.Sheets ??= new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         if (_sql)
         {
             using var hold = DbHold.Open(scopes);
@@ -164,7 +165,7 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
             {
                 row.Company = response.Company;
                 row.Email = response.Email;
-                row.AnswersJson = SalesJson.Serialize(response.Answers);
+                row.AnswersJson = SalesJson.Serialize(response.Sheets);
                 row.UpdatedAt = response.UpdatedAt;
             }
 
@@ -206,7 +207,7 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
         await db.Database.ExecuteSqlRawAsync(sql, ct);
     }
 
-    private string DefinitionPath() => Path.Combine(_root, "new-customer.json");
+    private string DefinitionPath(string surveyId) => Path.Combine(_root, surveyId + ".json");
     private string ResponsePath(string sessionId) => Path.Combine(_root, "responses", sessionId + ".json");
 
     private static string ResolveRoot(SalesBasicOptions o)
@@ -248,8 +249,7 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
         Company = row.Company,
         Email = row.Email,
         UpdatedAt = row.UpdatedAt,
-        Answers = SalesJson.Deserialize<Dictionary<string, string>>(row.AnswersJson)
-                  ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        Sheets = ReadSheets(row.AnswersJson)
     };
 
     private static SurveyResponseEntity ToRow(SurveyResponseRecord response) => new()
@@ -258,7 +258,34 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
         SurveyId = response.SurveyId,
         Company = response.Company,
         Email = response.Email,
-        AnswersJson = SalesJson.Serialize(response.Answers),
+        AnswersJson = SalesJson.Serialize(response.Sheets),
         UpdatedAt = response.UpdatedAt
     };
+
+    private static Dictionary<string, Dictionary<string, string>> ReadSheets(string json)
+    {
+        try
+        {
+            var sheets = SalesJson.Deserialize<Dictionary<string, Dictionary<string, string>>>(json);
+            if (sheets is not null && sheets.Count > 0 && sheets.Values.All(v => v is not null))
+            {
+                return new Dictionary<string, Dictionary<string, string>>(sheets, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Older rows stored one flat answer map.
+        }
+
+        var flat = SalesJson.Deserialize<Dictionary<string, string>>(json);
+        if (flat is null || flat.Count == 0)
+        {
+            return new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        return new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CustomerSurvey.Salesforce] = new Dictionary<string, string>(flat, StringComparer.OrdinalIgnoreCase)
+        };
+    }
 }

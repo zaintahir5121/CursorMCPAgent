@@ -54,12 +54,11 @@ public sealed class SalesCoordinator(
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
-        session.Metadata["survey-open"] = "1";
         await sessions.SaveAsync(session, ct);
         var start = ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
         start.GuideUrl = null;
         start.ConnectActions = [];
-        return await WithSurvey(start, session, ct);
+        return start;
     }
 
     public async Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default)
@@ -217,9 +216,7 @@ public sealed class SalesCoordinator(
             session.Stage = ConversationStage.Nurture;
         }
 
-        var surveyContext = CustomerSurvey.Context(
-            await surveys.GetAsync(ct),
-            await surveys.GetResponseAsync(session.SessionId, ct));
+        var surveyContext = await SurveyContextAsync(session.SessionId, ct);
         if (string.IsNullOrWhiteSpace(surveyContext))
         {
             session.Metadata.Remove("survey-context");
@@ -386,36 +383,36 @@ public sealed class SalesCoordinator(
         var message = request.Message ?? string.Empty;
         if (CustomerSurvey.IsSkip(message))
         {
-            session.Metadata["survey-skipped"] = "1";
-            session.Metadata.Remove("survey-open");
+            if (session.Metadata.TryGetValue("survey-active", out var skipped))
+            {
+                session.Metadata["survey-skip:" + skipped] = "1";
+            }
+
+            session.Metadata.Remove("survey-active");
+            session.Metadata.Remove("survey-step");
             session.Metadata.Remove("survey-editing");
-            return await SurveyReply(session, "No problem. Ask me anything, and you can come back to those questions later.", ct);
+            return await SurveyReply(session, "No problem. Ask me something else whenever you want.", ct);
         }
 
         if (CustomerSurvey.IsCloseEditor(message))
         {
             session.Metadata.Remove("survey-editing");
-            return await SurveyReply(session, "The saved questions are what a new customer will see.", ct);
-        }
-
-        if (CustomerSurvey.IsOpen(message))
-        {
-            session.Metadata["survey-open"] = "1";
-            session.Metadata.Remove("survey-skipped");
-            session.Metadata.Remove("survey-editing");
-            session.Metadata.Remove("survey-complete");
-            var definition = await surveys.GetAsync(ct);
-            return await SurveyReply(session, definition.Intro, ct);
+            return await SurveyReply(session, "Saved. The next person who asks this kind of question will see these steps.", ct);
         }
 
         if (CustomerSurvey.IsEditCommand(message))
         {
-            if (!request.CanEditSurvey)
+            if (!session.Metadata.TryGetValue("survey-active", out var active))
             {
-                return await SurveyReply(session, "Sign in to change the survey questions. Anyone in the chat can still answer them.", ct);
+                return await SurveyReply(session, "Ask about Salesforce, Planview, or what to buy. The matching survey opens, and then you can edit it.", ct);
             }
 
-            var definition = await surveys.GetAsync(ct);
+            if (!request.CanEditSurvey)
+            {
+                return await SurveyReply(session, "Sign in to change these questions. Anyone can still answer them.", ct);
+            }
+
+            var definition = await surveys.GetAsync(active, ct);
             var error = CustomerSurvey.ApplyEdit(definition, message);
             if (error is not null)
             {
@@ -433,78 +430,117 @@ public sealed class SalesCoordinator(
             }
 
             session.Metadata["survey-editing"] = "1";
-            session.Metadata["survey-open"] = "1";
             var reply = changed
-                ? $"Updated. The survey now has {definition.Questions.Count} questions."
-                : "Change the questions below, then save. New customers will see this version.";
+                ? $"Updated. This survey now has {definition.Questions.Count} steps."
+                : "Change this survey, then save. It shows the next time someone asks this kind of question.";
             return await SurveyReply(session, reply, ct);
         }
 
-        string? questionId = null;
-        string? answer = null;
-        if (CustomerSurvey.TryParseAnswer(message, out var parsedId, out var parsedAnswer))
-        {
-            questionId = parsedId;
-            answer = parsedAnswer;
-        }
-
-        if (questionId is null || answer is null)
+        if (!CustomerSurvey.TryParseStep(message, out var surveyId, out var questionId, out var answer))
         {
             return null;
         }
 
-        var survey = await surveys.GetAsync(ct);
+        var survey = await surveys.GetAsync(surveyId, ct);
         var question = survey.Questions.FirstOrDefault(q => q.Id.Equals(questionId, StringComparison.OrdinalIgnoreCase));
         if (question is null)
         {
-            return await SurveyReply(session, "That question is no longer on the survey.", ct);
+            return await SurveyReply(session, "That step is no longer on the survey.", ct);
         }
 
         var record = await surveys.GetResponseAsync(session.SessionId, ct);
         record.SessionId = session.SessionId;
+        record.SurveyId = surveyId;
         record.Company = session.Prospect.Company;
         record.Email = session.Prospect.Email;
-        record.Answers[question.Id] = answer;
+        record.Sheet(surveyId)[question.Id] = answer;
         await surveys.SaveResponseAsync(record, ct);
         CustomerSurvey.ApplyToProspect(session.Prospect, question.Id, answer);
-        session.Metadata["survey-context"] = CustomerSurvey.Context(survey, record);
-        session.Metadata["survey-open"] = "1";
-        session.Metadata.Remove("survey-skipped");
-        var view = CustomerSurvey.ToView(survey, record, false);
-        if (view.Complete)
+        session.Metadata["survey-context"] = await SurveyContextAsync(session.SessionId, ct);
+        session.Metadata["survey-active"] = surveyId;
+        session.Metadata.Remove("survey-editing");
+
+        var step = 0;
+        if (session.Metadata.TryGetValue("survey-step", out var raw) && int.TryParse(raw, out var parsed))
         {
-            session.Metadata["survey-complete"] = "1";
-            session.Metadata.Remove("survey-open");
-            return await SurveyReply(session, "Thanks. I'll use those answers when I respond.", ct);
+            step = parsed;
         }
 
-        var next = view.Questions.First(q => string.IsNullOrWhiteSpace(q.Answer));
-        return await SurveyReply(session, $"{answer}. {next.Prompt}", ct);
+        var next = step + 1;
+        if (next >= survey.Questions.Count)
+        {
+            session.Metadata["survey-done:" + surveyId] = "1";
+            session.Metadata.Remove("survey-active");
+            session.Metadata.Remove("survey-step");
+            return await SurveyReply(session, "Thanks. I'll use that when I answer.", ct);
+        }
+
+        session.Metadata["survey-step"] = next.ToString();
+        return await SurveyReply(session, "", ct);
+    }
+
+    private async Task<string> SurveyContextAsync(string sessionId, CancellationToken ct)
+    {
+        var record = await surveys.GetResponseAsync(sessionId, ct);
+        var lines = new List<string>();
+        foreach (var id in CustomerSurvey.All)
+        {
+            var definition = await surveys.GetAsync(id, ct);
+            var text = CustomerSurvey.Context(definition, record.Sheet(id));
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                lines.Add(text);
+            }
+        }
+
+        return string.Join("\n", lines);
     }
 
     private async Task<ChatResponse> SurveyReply(ConversationSession session, string reply, CancellationToken ct)
     {
-        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "survey", Content = reply });
+        if (!string.IsNullOrWhiteSpace(reply))
+        {
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "survey", Content = reply });
+        }
+
         await sessions.SaveAsync(session, ct);
         var response = ToResponse(session, reply, "survey", [], costMonitor.Record("survey", 20, 30));
-        return await WithSurvey(response, session, ct);
+        return await WithSurvey(response, session, ct, offer: false);
     }
 
-    private async Task<ChatResponse> WithSurvey(ChatResponse response, ConversationSession session, CancellationToken ct)
+    private async Task<ChatResponse> WithSurvey(ChatResponse response, ConversationSession session, CancellationToken ct, bool offer = true)
     {
         var editing = session.Metadata.ContainsKey("survey-editing");
-        var show = editing || (session.Metadata.ContainsKey("survey-open")
-                               && !session.Prospect.IsExistingCustomer
-                               && !session.Metadata.ContainsKey("survey-skipped"));
-        if (!show)
+        if (offer && !editing && !session.Metadata.ContainsKey("survey-active"))
+        {
+            var last = session.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
+            var matched = CustomerSurvey.Match(last);
+            if (matched is not null
+                && !session.Metadata.ContainsKey("survey-done:" + matched)
+                && !session.Metadata.ContainsKey("survey-skip:" + matched))
+            {
+                session.Metadata["survey-active"] = matched;
+                session.Metadata["survey-step"] = "0";
+                await sessions.SaveAsync(session, ct);
+            }
+        }
+
+        if (!editing && !session.Metadata.TryGetValue("survey-active", out _))
         {
             response.Survey = null;
             return response;
         }
 
-        var definition = await surveys.GetAsync(ct);
-        var answers = await surveys.GetResponseAsync(session.SessionId, ct);
-        response.Survey = CustomerSurvey.ToView(definition, answers, editing);
+        var surveyId = session.Metadata.GetValueOrDefault("survey-active") ?? CustomerSurvey.Salesforce;
+        var definition = await surveys.GetAsync(surveyId, ct);
+        var record = await surveys.GetResponseAsync(session.SessionId, ct);
+        var step = 0;
+        if (session.Metadata.TryGetValue("survey-step", out var raw) && int.TryParse(raw, out var parsed))
+        {
+            step = parsed;
+        }
+
+        response.Survey = CustomerSurvey.ToStep(definition, record.Sheet(surveyId), step, editing);
         return response;
     }
 
