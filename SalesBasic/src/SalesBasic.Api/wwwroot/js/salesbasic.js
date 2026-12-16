@@ -169,6 +169,8 @@
   async function sendMessage(text, extras = {}) {
     if (busy) return;
     if (!started) await boot();
+    if (!extras.quiet) call.armVoice();
+    call.interrupt();
 
     const lower = text.toLowerCase();
     if (lower === "open settings") {
@@ -539,6 +541,7 @@
 
     if (on) {
       showThinking(label);
+      call.hold();
       if (statusPill) {
         statusBeforeBusy = statusPill.textContent || statusBeforeBusy;
         statusPill.textContent = label;
@@ -546,9 +549,9 @@
       if (composerHint) composerHint.textContent = "Please wait — SalesBasic is working…";
     } else {
       hideThinking();
+      call.release();
       if (statusPill && statusBeforeBusy) statusPill.textContent = statusBeforeBusy;
-      if (composerHint) composerHint.textContent = "Press Enter to send";
-      input?.focus();
+      if (composerHint) composerHint.textContent = call.hint();
     }
   }
 
@@ -644,6 +647,7 @@
   }
 
   let lastConnectedKey = null;
+  const call = createCall();
 
   function onTenantConnected(data) {
     if (!data || data.type !== "salesbasic-connected") return;
@@ -688,116 +692,247 @@
 
   consumePendingConnection();
   boot();
-  setupTalk();
 
-  function setupTalk() {
-    const stage = document.getElementById("talkStage");
-    const canvas = document.getElementById("talkFace");
-    const status = document.getElementById("talkStatus");
-    const ctx = canvas?.getContext("2d");
-    let open = false;
+  function createCall() {
+    const frame = document.getElementById("videoFrame");
+    const caption = document.getElementById("callCaption");
+    const joinBtn = document.getElementById("callJoin");
+    const muteBtn = document.getElementById("callMute");
+    const selfView = document.getElementById("selfView");
+    let joined = false;
+    let muted = false;
     let speaking = false;
-    let mouth = 0.12;
-    let timer = null;
+    let listening = false;
+    let voiceOn = false;
+    let lastAssistant = "";
+    let lastSent = "";
+    let lastSentAt = 0;
+    let rec = null;
+    let selfStream = null;
+    let voice = null;
+    let speakGen = 0;
+    let speakTimer = null;
+    let micBlocked = false;
 
-    function draw() {
-      if (!ctx || !canvas) return;
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#dbe7ff");
-      g.addColorStop(1, "#8eaae8");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2 - 6, 108, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#f4d7c4";
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h / 2 + 8, 72, 84, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.ellipse(w / 2 - 24, h / 2 - 8, 7, speaking ? 6 : 8, 0, 0, Math.PI * 2);
-      ctx.ellipse(w / 2 + 24, h / 2 - 8, 7, speaking ? 6 : 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#9a3412";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h / 2 + 36, 18, 6 + mouth * 22, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    function setMode(mode) {
+      if (frame) frame.dataset.mode = mode;
     }
 
-    function setSpeaking(on) {
-      speaking = on;
-      if (timer) clearInterval(timer);
-      timer = null;
-      if (!on) {
-        mouth = 0.12;
-        draw();
+    function setCaption(text) {
+      if (caption) caption.textContent = text;
+    }
+
+    function pickVoice() {
+      const synth = window.speechSynthesis;
+      if (!synth) return null;
+      const voices = synth.getVoices() || [];
+      const female = /aria|jenny|samantha|zira|libby|sara|natasha|female|woman|karen|moira|serena/i;
+      voice = voices.find((item) => female.test(item.name) && /^en/i.test(item.lang))
+        || voices.find((item) => female.test(item.name))
+        || voices.find((item) => /^en/i.test(item.lang))
+        || null;
+      return voice;
+    }
+
+    function stopListen() {
+      listening = false;
+      try { rec?.abort(); } catch { try { rec?.stop(); } catch { /* already stopped */ } }
+    }
+
+    function startListen() {
+      if (!joined || muted || speaking || busy) return;
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) {
+        setMode("idle");
+        setCaption("This browser has no microphone. Type, and I will still answer on the call.");
         return;
       }
-      timer = setInterval(() => {
-        mouth = 0.2 + Math.random() * 0.8;
-        draw();
-      }, 120);
+      if (!rec) {
+        rec = new Rec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = "en-US";
+        rec.onresult = onHeard;
+        rec.onerror = (ev) => {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            listening = false;
+            micBlocked = true;
+            setMode("idle");
+            if (!speaking) setCaption("Microphone is off. Type, and I still answer on the call.");
+          }
+        };
+        rec.onend = () => {
+          if (!listening) return;
+          setTimeout(() => {
+            if (!listening || speaking || muted || busy) return;
+            try { rec.start(); } catch { /* already running */ }
+          }, 250);
+        };
+      }
+      listening = true;
+      setMode("listening");
+      setCaption("Listening… ask about Salesforce, Planview, or a meeting.");
+      try { rec.start(); } catch { /* already running */ }
+    }
+
+    function onHeard(ev) {
+      if (!listening || speaking || busy) return;
+      let interim = "";
+      let finalText = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const piece = ev.results[i][0]?.transcript || "";
+        if (ev.results[i].isFinal) finalText += piece;
+        else interim += piece;
+      }
+      const live = (interim || finalText).trim();
+      if (live) setCaption(live);
+      const said = finalText.trim().replace(/\s+/g, " ");
+      if (said.length < 2) return;
+      const key = said.toLowerCase();
+      const now = Date.now();
+      if (key === lastSent && now - lastSentAt < 4000) return;
+      lastSent = key;
+      lastSentAt = now;
+      sendMessage(said, { display: said });
+    }
+
+    function finishSpeaking(gen) {
+      if (gen !== speakGen || !speaking) return;
+      speaking = false;
+      if (speakTimer) clearTimeout(speakTimer);
+      speakTimer = null;
+      if (joined && !muted && !busy && !micBlocked) startListen();
     }
 
     function speak(text) {
-      if (!text || !window.speechSynthesis) return;
-      const plain = text.replace(/[*_`#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
+      const plain = String(text || "").replace(/[*_`#]/g, " ").replace(/\s+/g, " ").trim();
       if (!plain) return;
+      const spoken = plain.length > 1400 ? plain.slice(0, 1400).replace(/\s+\S*$/, "") : plain;
+      const gen = ++speakGen;
+      if (speakTimer) clearTimeout(speakTimer);
+      stopListen();
+      speaking = true;
+      setMode("speaking");
+      setCaption(spoken.length > 220 ? spoken.slice(0, 220).replace(/\s+\S*$/, "") + "…" : spoken);
+      const done = () => finishSpeaking(gen);
+      if (!window.speechSynthesis) {
+        speakTimer = setTimeout(done, 1600);
+        return;
+      }
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(plain);
-      utter.onstart = () => {
-        if (status) status.textContent = "Speaking…";
-        setSpeaking(true);
-      };
-      utter.onend = () => {
-        setSpeaking(false);
-        if (status) status.textContent = "Tap Listen and ask.";
-      };
+      const utter = new SpeechSynthesisUtterance(spoken);
+      const chosen = pickVoice();
+      if (chosen) utter.voice = chosen;
+      utter.lang = chosen?.lang || "en-US";
+      utter.rate = 1.02;
+      utter.pitch = 1.04;
+      utter.onend = done;
+      utter.onerror = done;
+      speakTimer = setTimeout(done, 25000);
       window.speechSynthesis.speak(utter);
     }
+
+    async function openMedia() {
+      if (!navigator.mediaDevices?.getUserMedia) return;
+      try {
+        selfStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: { facingMode: "user", width: { ideal: 320 } }
+        });
+      } catch {
+        try {
+          selfStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true }
+          });
+        } catch {
+          setCaption("Camera and microphone stayed off. Type, and I will still answer on the call.");
+          return;
+        }
+      }
+      const videoTrack = selfStream.getVideoTracks()[0];
+      if (videoTrack && selfView) {
+        selfView.srcObject = selfStream;
+        selfView.hidden = false;
+      }
+    }
+
+    joinBtn?.addEventListener("click", async () => {
+      joined = true;
+      voiceOn = true;
+      joinBtn.hidden = true;
+      if (muteBtn) muteBtn.hidden = false;
+      await openMedia();
+      if (lastAssistant) speak(lastAssistant);
+      else startListen();
+    });
+
+    muteBtn?.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+      muteBtn.textContent = muted ? "Unmute" : "Mute";
+      selfStream?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
+      if (muted) {
+        speakGen += 1;
+        if (speakTimer) clearTimeout(speakTimer);
+        speakTimer = null;
+        speaking = false;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopListen();
+        setMode("muted");
+        setCaption("Muted. Type in the thread, or unmute to speak.");
+      } else {
+        startListen();
+      }
+    });
+
+    window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
+    pickVoice();
 
     const originalAppend = appendMessage;
     appendMessage = function (role, content, agent, data) {
       originalAppend(role, content, agent, data);
-      if (open && role === "assistant" && content && content.trim()) speak(content);
+      if (role === "assistant" && content && String(content).trim()) {
+        lastAssistant = content;
+        if (voiceOn) speak(content);
+      }
     };
 
-    document.getElementById("talkBtn")?.addEventListener("click", () => {
-      open = true;
-      if (stage) stage.hidden = false;
-      draw();
-      if (status) status.textContent = "Tap Listen and ask. I will answer out loud.";
+    window.addEventListener("pagehide", () => {
+      stopListen();
+      selfStream?.getTracks().forEach((track) => track.stop());
     });
-    document.getElementById("talkClose")?.addEventListener("click", () => {
-      open = false;
-      if (stage) stage.hidden = true;
-      window.speechSynthesis?.cancel();
-      setSpeaking(false);
-    });
-    document.getElementById("talkMic")?.addEventListener("click", () => {
-      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Rec) {
-        if (status) status.textContent = "This browser cannot use the microphone. Type your question and I will speak the answer.";
-        return;
+
+    return {
+      armVoice() { voiceOn = true; },
+      interrupt() {
+        speakGen += 1;
+        if (speakTimer) clearTimeout(speakTimer);
+        speakTimer = null;
+        speaking = false;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopListen();
+      },
+      hold() {
+        stopListen();
+        if (!speaking && (joined || voiceOn)) {
+          setMode("thinking");
+          setCaption("Working on the answer…");
+        }
+      },
+      release() {
+        if (speaking) return;
+        if (joined && !muted && !micBlocked) startListen();
+        else if (!joined) {
+          setMode("idle");
+          setCaption("Join the call and speak. I answer out loud, and the thread keeps the same steps.");
+        }
+      },
+      isJoined() { return joined; },
+      hint() {
+        return joined && !muted
+          ? "Speak on the call, or type. Both use the same answers."
+          : "Type a question, or join the call to speak.";
       }
-      const rec = new Rec();
-      rec.lang = "en-US";
-      rec.onresult = (ev) => {
-        const text = ev.results?.[0]?.[0]?.transcript || "";
-        if (text.trim()) sendMessage(text, { display: text });
-      };
-      rec.onerror = () => {
-        if (status) status.textContent = "I could not hear that. Try Listen again, or type.";
-      };
-      if (status) status.textContent = "Listening…";
-      mouth = 0.4;
-      draw();
-      rec.start();
-    });
-    draw();
+    };
   }
 })();
