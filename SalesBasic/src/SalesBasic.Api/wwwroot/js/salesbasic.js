@@ -961,6 +961,7 @@
       voiceOn = false;
       open = false;
       muted = false;
+      document.body.classList.remove("agent-open");
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopListen();
       if (panel) panel.hidden = true;
@@ -979,6 +980,7 @@
     function openCall() {
       open = true;
       voiceOn = true;
+      document.body.classList.add("agent-open");
       if (panel) panel.hidden = false;
       if (talkBtn) {
         talkBtn.textContent = "End call";

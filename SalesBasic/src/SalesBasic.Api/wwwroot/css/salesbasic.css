@@ -1169,30 +1169,61 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
 .talk-agent[aria-pressed="true"] { background: #9b2c2c; }
 .agent-call[hidden] { display: none !important; }
 .agent-call {
-  margin: 0 16px 8px;
-  padding: 10px 14px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.94);
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  width: min(260px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(31, 80, 175, 0.16);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
-.agent-face { width: 132px; height: auto; }
-.agent-side { display: grid; gap: 8px; justify-items: start; min-width: 0; }
-.agent-face.is-speaking { animation: agentNod 0.42s ease-in-out infinite; }
-#lidLeft, #lidRight {
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scaleY(0.08);
+.agent-frame {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  background: #0f172a;
+}
+.agent-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  display: block;
+}
+.agent-call.is-speaking .agent-frame {
+  box-shadow: 0 0 0 3px #7dffb3;
+}
+.agent-call.is-speaking .agent-frame img { animation: agentTalk 0.7s ease-in-out infinite; }
+body.agent-open .composer,
+body.agent-open .widget-messages,
+body.agent-open .quick-replies,
+body.agent-open .survey-card { padding-right: 292px; }
+.agent-live {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 800;
 }
 .agent-caption {
   margin: 0;
-  text-align: left;
   color: var(--sb-ink);
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.35;
+  font-size: 0.84rem;
+  max-height: 4.2em;
+  overflow: auto;
 }
 .agent-controls { display: flex; gap: 8px; }
 .agent-controls button {
@@ -1206,9 +1237,9 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
   cursor: pointer;
 }
 #callMute[aria-pressed="true"] { background: #9b2c2c; color: white; border-color: #9b2c2c; }
-@keyframes agentNod {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(3px); }
+@keyframes agentTalk {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
 }
 .deal-strip[hidden] { display: none !important; }
 .survey-card[hidden] { display: none !important; }
@@ -1338,6 +1369,9 @@ body.piper-home .widget-messages { flex: 1 0 auto; min-height: 280px; }
   .piper-rail { min-height: 0; }
   .deal-card { margin-top: 0; }
   .chat-main { height: auto; min-height: 70vh; }
-  .agent-call { grid-template-columns: 104px minmax(0, 1fr); }
-  .agent-face { width: 104px; }
+  .agent-call { width: min(200px, calc(100vw - 20px)); right: 10px; bottom: 10px; }
+  body.agent-open .composer,
+  body.agent-open .widget-messages,
+  body.agent-open .quick-replies,
+  body.agent-open .survey-card { padding-right: 16px; }
 }
