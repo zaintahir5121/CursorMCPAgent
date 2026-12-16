@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 using SalesBasic.Infrastructure.Ai;
 
 namespace SalesBasic.Infrastructure.Mcp;
@@ -16,6 +17,7 @@ public sealed class TenantMcpBridgeService(
     IPlanviewTenantClient planview,
     ICustomerConnectionStore connections,
     IIntegrationSettings settings,
+    IKnowledgeSearch knowledge,
     AzureOpenAiClient openAi,
     ILogger<TenantMcpBridgeService> logger) : ITenantMcpBridge
 {
@@ -148,6 +150,21 @@ public sealed class TenantMcpBridgeService(
         };
     }
 
+    private async Task<string> RelevantNotesAsync(string question, CancellationToken ct)
+    {
+        var hits = await knowledge.SearchAsync(question, null, 5, ct);
+        var relevant = hits
+            .Where(h => SalesReplyStyle.IsRelevantHit(question, h.Title, h.Snippet, h.Score))
+            .Take(3)
+            .ToList();
+        if (relevant.Count == 0)
+        {
+            return "(none matched this question — answer from the tenant data and sales knowledge)";
+        }
+
+        return string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title}\n{h.Snippet}"));
+    }
+
     private async Task<(string Text, bool UsedLlm, string? LlmSkipReason)> SynthesizeAsync(
         string question,
         string customerKey,
@@ -178,17 +195,22 @@ public sealed class TenantMcpBridgeService(
         }
         else
         {
-            var system = """
-                You are SalesBasic, a company AI bridge for Salesforce and Planview customers.
-                You receive MCP tool JSON from the customer's connected tenant (admin-consent OAuth).
-                Answer the user's question clearly using ONLY that MCP data.
-                Be concise, factual, and helpful. Use short bullet lists for records.
-                If a tool failed or returned empty, say so and suggest Connect or a more specific ask.
-                Never invent CRM rows. Never ask for or repeat passwords.
-                """;
+            var detailed = SalesReplyStyle.WantsMoreDetail(question);
+            var notes = await RelevantNotesAsync(question, ct);
+            var system = SalesReplyStyle.SystemPrompt(
+                detailed,
+                $"The customer has a connected {provider} tenant `{customerKey}`. Discuss that tenant using the MCP data. Also use approved notes when they match the question. If a tool failed, still answer what you can and say what to ask next on this tenant. Never invent rows that are not in the MCP data. Never ask for or repeat passwords.");
+            var user = $"""
+                Customer question: {question}
+                Connected tenant: {provider} `{customerKey}`
 
-            var user = $"CustomerKey: {customerKey}\nProvider: {provider}\nQuestion: {question}\n\nMCP tool results:\n{payload}";
-            var llm = await openAi.ChatAsync(system, user, ct);
+                MCP data from that tenant:
+                {payload}
+
+                Approved notes (use only if they match the question):
+                {notes}
+                """;
+            var llm = await openAi.ChatAsync(system, user, ct, detailed ? 640 : 360);
             if (!string.IsNullOrWhiteSpace(llm))
             {
                 return (llm.Trim(), true, null);

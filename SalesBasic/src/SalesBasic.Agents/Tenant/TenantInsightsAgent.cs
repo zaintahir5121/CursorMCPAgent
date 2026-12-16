@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Agents.Tenant;
 
@@ -74,6 +75,15 @@ public sealed class TenantInsightsAgent(
         var allowDemo = view.AllowDemoIntegrations;
         var sfLive = IsLiveConnection(sf, allowDemo);
         var pvLive = IsLiveConnection(pv, allowDemo);
+        if (string.IsNullOrWhiteSpace(session.Prospect.BoundProvider))
+        {
+            var who = sfLive ? "Salesforce" : pvLive ? "Planview" : null;
+            if (!string.IsNullOrWhiteSpace(who))
+            {
+                session.Prospect.BoundProvider = who;
+                session.Metadata["boundProvider"] = who;
+            }
+        }
 
         if (!sfLive && !pvLive)
         {
@@ -93,57 +103,27 @@ public sealed class TenantInsightsAgent(
         var sb = new StringBuilder();
         if (mcpUseful)
         {
-            sb.AppendLine(bridge.Answer);
-            sb.AppendLine();
-            var llmNote = bridge.UsedLlm
-                ? "answered by company LLM"
-                : $"MCP tool result only — {bridge.LlmSkipReason ?? "company LLM was not used"}";
-            sb.AppendLine($"_MCP tools: {string.Join(", ", bridge.ToolsUsed.Select(t => $"`{t}`"))} · {llmNote}_");
-            if (bridge.ToolResults.Any(t => !t.Ok))
+            sb.AppendLine(bridge.Answer.Trim());
+            if (!bridge.Answer.Contains(key, StringComparison.OrdinalIgnoreCase))
             {
-                sb.AppendLine();
-                sb.AppendLine("**MCP errors (partial):**");
-                foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
-                {
-                    sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
-                }
+                sb.AppendLine(SalesReplyStyle.TenantInvite(bridge.Provider ?? preferred, key));
             }
+
+            sb.AppendLine();
+            sb.AppendLine(bridge.UsedLlm
+                ? $"_From your connected {bridge.Provider ?? "tenant"} via MCP._"
+                : $"_MCP tool result · {bridge.LlmSkipReason ?? "company LLM was not used"}_");
         }
         else
         {
             var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
-            sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, $"MCP did not return usable tenant data for `{key}`."));
-            if (!string.IsNullOrWhiteSpace(bridge.LlmSkipReason))
-            {
-                sb.AppendLine($"_LLM note: {bridge.LlmSkipReason}_");
-            }
-
-            if (bridge.ToolResults.Count > 0)
+            sb.AppendLine(ragAnswer.Answer.Trim());
+            sb.AppendLine(SalesReplyStyle.TenantInvite(preferred ?? bridge.Provider, key));
+            if (bridge.ToolResults.Any(t => !t.Ok))
             {
                 sb.AppendLine();
-                sb.AppendLine("**What went wrong with MCP:**");
-                foreach (var fail in bridge.ToolResults.Where(t => !t.Ok))
-                {
-                    sb.AppendLine($"• `{fail.ToolName}`: {fail.Error ?? fail.Summary}");
-                }
-
-                if (bridge.ToolResults.All(t => t.Ok))
-                {
-                    sb.AppendLine("• Tools ran but produced no answer the bridge could use.");
-                }
+                sb.AppendLine("_The live pull did not complete. Ask again about Accounts, pipeline, health, or usage on this tenant._");
             }
-            else if (!bridge.Connected)
-            {
-                sb.AppendLine();
-                sb.AppendLine("_No MCP connection for this customer key — Connect your Salesforce / Planview when you need live org data._");
-            }
-
-            sb.AppendLine();
-            sb.AppendLine(ragAnswer.Answer);
-            sb.AppendLine();
-            sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
-            sb.AppendLine();
-            sb.AppendLine("I can still **book a meeting**, **email you a summary**, or **hand you to our sales team** (creates a Salesforce Lead/Contact).");
         }
 
         return new AgentResult
@@ -154,10 +134,10 @@ public sealed class TenantInsightsAgent(
             Reply = sb.ToString().Trim(),
             QuickReplies =
             [
+                "More details",
+                "Show my Accounts",
                 "Book a meeting",
-                "Email me a summary",
-                "Talk to sales",
-                "Show my Accounts"
+                "Talk to sales"
             ],
             ConnectActions = [],
             GuideUrl = null
@@ -175,22 +155,18 @@ public sealed class TenantInsightsAgent(
     {
         var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
         var sb = new StringBuilder();
-        sb.AppendLine($"**Advisory mode** for `{key}` — Salesforce/Planview MCP not connected yet.");
-        sb.AppendLine("Admin signs in with email/password (or SSO) **on Salesforce/Planview**, clicks Allow, then chat routes questions through MCP + your LLM.");
+        sb.AppendLine(ragAnswer.Answer.Trim());
         sb.AppendLine();
+        sb.AppendLine($"To discuss the live **{key}** org, connect Salesforce or Planview. The admin signs in on the vendor page — the password is never stored here — and grants admin consent.");
+        if (!view.SalesforceConfigured && !view.PlanviewConfigured)
+        {
+            sb.AppendLine($"Callback to register: `{view.SalesforceCallbackUrl}`.");
+        }
         if (sf is { AuthMode: ConnectionAuthMode.Demo } || pv is { AuthMode: ConnectionAuthMode.Demo })
         {
-            sb.AppendLine("_A previous demo connection was ignored. Reconnect with real admin consent after setting OAuth credentials in appsettings.json._");
             sb.AppendLine();
+            sb.AppendLine("_A previous demo connection was ignored. Reconnect with real admin consent after OAuth credentials are in appsettings.json._");
         }
-
-        sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, "Connect Salesforce/Planview for live org rows."));
-        sb.AppendLine();
-        sb.AppendLine(ragAnswer.Answer);
-        sb.AppendLine();
-        sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
-        sb.AppendLine();
-        sb.AppendLine($"OAuth callback (from PublicBaseUrl): `{view.SalesforceCallbackUrl}`");
 
         return new AgentResult
         {
@@ -216,25 +192,12 @@ public sealed class TenantInsightsAgent(
                            || IsLiveCrmQuestion(lower);
 
         var sb = new StringBuilder();
+        var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
+        sb.AppendLine(ragAnswer.Answer.Trim());
         if (needsConnect)
         {
-            sb.AppendLine("**Live org data needs a connected customer tenant**");
-            sb.AppendLine("I don't have Salesforce/Planview MCP linked for this chat yet, so I can't list your Accounts, Opportunities, or usage from a real org.");
             sb.AppendLine();
-            sb.AppendLine("Tap **Connect your Salesforce** or **Connect your Planview** — the admin signs in on the vendor page (password never stored here), then I answer via MCP → company LLM.");
-            sb.AppendLine();
-            sb.AppendLine("Or I can **book a meeting**, **email a summary**, or **talk to sales** (creates a Salesforce Lead/Contact for our team).");
-        }
-        else
-        {
-            var ragAnswer = await rag.AnswerAsync(userMessage, DetectVendor(userMessage), ct);
-            sb.AppendLine(RagFallbackHeading(ragAnswer.Mode, "No live tenant linked yet."));
-            sb.AppendLine();
-            sb.AppendLine(ragAnswer.Answer);
-            sb.AppendLine();
-            sb.AppendLine(RagFallbackFooter(ragAnswer.Mode));
-            sb.AppendLine();
-            sb.AppendLine("I can also book a meeting, email a summary, or hand you to sales.");
+            sb.AppendLine("Connect **Salesforce** or **Planview** and I will discuss that tenant — Accounts, pipeline, health, and usage. The admin signs in on the vendor page; the password is never stored here.");
         }
 
         return new AgentResult
@@ -244,8 +207,8 @@ public sealed class TenantInsightsAgent(
             ActiveGoal = SdrGoal.Engage,
             Reply = sb.ToString().Trim(),
             QuickReplies = needsConnect
-                ? ["Connect your Salesforce", "Connect your Planview", "Book a meeting", "Talk to sales"]
-                : ["Book a meeting", "Talk to sales", "What is Agentforce?", "Email me a summary"],
+                ? ["Connect your Salesforce", "Connect your Planview", "More details", "Book a meeting"]
+                : ["More details", "Recommend a package", "Book a meeting", "Talk to sales"],
             ConnectActions = needsConnect
                 ?
                 [
@@ -280,29 +243,18 @@ public sealed class TenantInsightsAgent(
         BindKey(session, inferredKey);
 
         var sb = new StringBuilder();
-        sb.AppendLine("**SalesBasic MCP bridge — connect a customer**");
-        sb.AppendLine("1. Configure Connected App / Planview OAuth + Azure OpenAI in `appsettings.json` (**SalesBasic** section), then restart the API.");
-        sb.AppendLine("2. Customer admin clicks Connect → signs in with **email/password or SSO on Salesforce/Planview** → **Allow** (admin consent).");
-        sb.AppendLine("3. SalesBasic stores only the OAuth refresh token (never the password).");
-        sb.AppendLine("4. Ask anything about that org — **MCP tools** fetch data → **company LLM** answers (or MCP result if LLM is unavailable).");
+        sb.AppendLine("**Answer**");
+        sb.AppendLine("Connect the customer org and I can discuss that tenant with you — Accounts, pipeline, health, and what they bought.");
         sb.AppendLine();
+        sb.AppendLine("- The admin signs in on Salesforce or Planview. The password is never stored here; we keep only the OAuth token after admin consent.");
+        sb.AppendLine($"- Customer key: **`{inferredKey}`**" + (string.IsNullOrWhiteSpace(email) ? "" : $" · login hint `{email}`"));
         if (!view.SalesforceConfigured && !view.PlanviewConfigured)
         {
-            sb.AppendLine("**First:** set `SalesforceClientId` / `SalesforceClientSecret` (and Planview keys) in appsettings.json.");
-            sb.AppendLine($"Salesforce callback to register: `{view.SalesforceCallbackUrl}`");
-            sb.AppendLine($"Planview callback to register: `{view.PlanviewCallbackUrl}`");
-            sb.AppendLine();
-        }
-        else
-        {
-            sb.AppendLine($"Salesforce app configured: {(view.SalesforceConfigured ? "yes" : "**no — edit appsettings.json**")}");
-            sb.AppendLine($"Planview app configured: {(view.PlanviewConfigured ? "yes" : "**no — edit appsettings.json**")}");
-            sb.AppendLine();
+            sb.AppendLine($"- Register callbacks `{view.SalesforceCallbackUrl}` and `{view.PlanviewCallbackUrl}`, then set the client id and secret in appsettings.json.");
         }
 
-        sb.AppendLine($"Customer key: **`{inferredKey}`**" + (string.IsNullOrWhiteSpace(email) ? "" : $" · login hint `{email}`"));
         sb.AppendLine();
-        sb.AppendLine("**MCP ask-anything tools:** `salesforce_ask`, `planview_ask`, `tenant_mcp_ask` (+ health/fetch/snapshot). Endpoint: `/mcp`.");
+        sb.AppendLine("**Next:** Tap Connect Salesforce or Connect Planview, then ask about that org.");
 
         return new AgentResult
         {
@@ -329,16 +281,6 @@ public sealed class TenantInsightsAgent(
         LoginHint = email ?? session.Prospect.Email,
         StartPath = provider == "Planview" ? "/api/connections/planview/start" : "/api/connections/salesforce/start"
     };
-
-    private static string RagFallbackHeading(string? mode, string contextNote) =>
-        $"**Sales advisor** — {contextNote}";
-
-    private static string RagFallbackFooter(string? mode) =>
-        string.Equals(mode, "llm-general", StringComparison.OrdinalIgnoreCase)
-            ? "_Answered with company GPT (no handbook match). Connect a tenant for live Accounts / Opportunities / usage._"
-            : string.Equals(mode, "hybrid-rag", StringComparison.OrdinalIgnoreCase)
-                ? "_Grounded in our knowledge base + company GPT._"
-                : "_From our knowledge base when available._";
 
     private static void CaptureSignals(ConversationSession session, string message)
     {

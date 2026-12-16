@@ -4,6 +4,7 @@ using SalesBasic.Agents.Discovery;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Agents.Coordinator;
 
@@ -168,10 +169,12 @@ public sealed class SalesCoordinator(
             return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
         }
 
-        // VIP proactive greeting when company first captured — skip if this turn is a tenant-bridge ask
+        // VIP greeting when the buyer only names the company. A real question still gets answered.
         var tenantAgentEarly = agents.FirstOrDefault(a => a.Name == "tenant");
         var tenantBridgeTurn = tenantAgentEarly is not null && tenantAgentEarly.CanHandle(session, request.Message);
-        if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && !tenantBridgeTurn)
+        var answeringQuestion = LooksLikeQuestion(request.Message.ToLowerInvariant())
+                                || SalesReplyStyle.WantsMoreDetail(request.Message);
+        if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && !tenantBridgeTurn && !answeringQuestion)
         {
             session.Metadata["vip-greeted"] = "1";
             var guide = guides.GetById(session.Prospect.AccountGuideId ?? "target-account-vip");
@@ -193,8 +196,20 @@ public sealed class SalesCoordinator(
             session.Stage = ConversationStage.Nurture;
         }
 
-        var agent = SelectAgent(session, request.Message);
-        var result = await agent.HandleAsync(session, request.Message, ct);
+        var effectiveMessage = SalesReplyStyle.WithDetailContext(
+            session.Messages.Select(m => (m.Role, m.Content)),
+            request.Message);
+        var agent = SelectAgent(session, effectiveMessage);
+        var result = await agent.HandleAsync(session, effectiveMessage, ct);
+        if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && answeringQuestion)
+        {
+            session.Metadata["vip-greeted"] = "1";
+            if (!string.IsNullOrWhiteSpace(session.Prospect.TargetAccountOwner))
+            {
+                result.Reply = result.Reply.Trim()
+                    + $"\n\n_Target account — I've alerted **{session.Prospect.TargetAccountOwner}**._";
+            }
+        }
 
         // After discovery completes, auto-qualify nudge
         if (result.Agent == "discovery" && result.NextStage == ConversationStage.Recommendation &&

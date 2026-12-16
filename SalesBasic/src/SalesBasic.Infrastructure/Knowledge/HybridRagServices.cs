@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
 using SalesBasic.Infrastructure.Ai;
 
 namespace SalesBasic.Infrastructure.Knowledge;
@@ -65,7 +66,6 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             Score = h.Score > 1.5 ? Math.Min(1.0, h.Score / 8.0) : h.Score
         };
 
-        // Prefer at least one uploaded/handbook hit when present.
         var merged = fileHits.Select(Normalize)
             .Concat(localHits)
             .Concat(azureHits)
@@ -74,10 +74,12 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             .OrderByDescending(h => h.Score)
             .ToList();
 
+        // Only prefer an uploaded handbook when it scores with the best hit. A weak upload must not crowd out the question.
+        var best = merged.FirstOrDefault()?.Score ?? 0;
         var handbook = merged.FirstOrDefault(h =>
             h.Vendor.Equals("handbook", StringComparison.OrdinalIgnoreCase)
             || h.Source.StartsWith("upload:", StringComparison.OrdinalIgnoreCase));
-        if (handbook is not null)
+        if (handbook is not null && best > 0 && handbook.Score >= best * 0.75)
         {
             merged.Remove(handbook);
             merged.Insert(0, handbook);
@@ -389,31 +391,28 @@ public sealed class HybridRagAnswerer(
 {
     public async Task<RagAnswer> AnswerAsync(string question, string? vendor = null, CancellationToken ct = default)
     {
-        var hits = await search.SearchAsync(question, vendor, top: 5, ct);
-        if (hits.Count == 0)
+        var detailed = SalesReplyStyle.WantsMoreDetail(question);
+        var hits = await search.SearchAsync(question, vendor, top: 6, ct);
+        var relevant = hits
+            .Where(h => SalesReplyStyle.IsRelevantHit(question, h.Title, h.Snippet, h.Score))
+            .OrderByDescending(h => SalesReplyStyle.TermOverlap(question, h.Title, h.Snippet))
+            .ThenByDescending(h => h.Score)
+            .Take(detailed ? 4 : 3)
+            .ToList();
+
+        if (relevant.Count == 0)
         {
-            // No RAG hits → company GPT (when configured) with a clear sales-advisor answer
             if (ai.IsConfigured)
             {
                 var general = await ai.ChatAsync(
-                    """
-                    You are SalesBasic, a helpful B2B sales advisor for Salesforce and Planview partners.
-                    The knowledge base has no matching handbook snippets for this question.
-                    Answer clearly and accurately from general product knowledge.
-                    Structure the reply for chat:
-                    - Start with a one-sentence direct answer
-                    - Then 3–6 short bullets for key points
-                    - End with one short suggested next step (meeting, package recommendation, or clarifying question)
-                    Do not invent customer CRM records, prices, or tenant-specific data.
-                    Do not mention "RAG", "embeddings", or internal retrieval.
-                    Keep it concise and scannable.
-                    """,
-                    $"Customer question: {question}\nVendor focus hint: {vendor ?? "general"}",
-                    ct);
+                    SalesReplyStyle.SystemPrompt(detailed, "No approved note matched this question. Answer it yourself as the sales agent."),
+                    $"Customer question: {question}\nVendor focus: {vendor ?? "general"}",
+                    ct,
+                    SalesReplyStyle.MaxOutputTokens(detailed));
 
                 if (!string.IsNullOrWhiteSpace(general))
                 {
-                    logger.LogInformation("RAG empty → company LLM general answer");
+                    logger.LogInformation("No relevant knowledge hit → company LLM sales answer");
                     return new RagAnswer
                     {
                         Answer = general.Trim(),
@@ -426,57 +425,38 @@ public sealed class HybridRagAnswerer(
 
             return new RagAnswer
             {
-                Answer =
-                    "I don't have handbook coverage for that yet, and the company LLM isn't available right now.\n\n" +
-                    "Try asking about Agentforce, Sales Cloud, Planview AdaptiveWork, licensing, or upload a handbook PDF. " +
-                    "I can also **book a meeting** or **talk to sales**.",
+                Answer = SalesReplyStyle.FallbackAnswer(question),
                 Citations = [],
                 UsedLlm = false,
-                Mode = "empty"
+                Mode = "sales-fallback"
             };
         }
 
-        var context = string.Join("\n\n", hits.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}\nSource: {h.Source}"));
+        var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await ai.ChatAsync(
-            """
-            You are SalesBasic, a sales advisor for Salesforce and Planview partners.
-            Answer primarily from the provided context and cite sources as [n].
-            Structure for chat: one-sentence lead, then short bullets, then one next-step line.
-            If context is thin, say what is known vs what needs a human / connected tenant.
-            Do not invent CRM rows or live org facts.
-            """,
-            $"Question: {question}\n\nContext:\n{context}",
-            ct);
+            SalesReplyStyle.SystemPrompt(detailed, "Approved notes are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer."),
+            $"Customer question: {question}\nVendor focus: {vendor ?? "general"}\n\nApproved notes:\n{context}",
+            ct,
+            SalesReplyStyle.MaxOutputTokens(detailed));
 
         if (!string.IsNullOrWhiteSpace(llm))
         {
             return new RagAnswer
             {
                 Answer = llm.Trim(),
-                Citations = hits,
+                Citations = relevant,
                 UsedLlm = true,
                 Mode = "hybrid-rag"
             };
         }
 
-        var sb = new StringBuilder();
-        sb.AppendLine("Here's what I found in our knowledge base:");
-        sb.AppendLine();
-        foreach (var hit in hits.Take(3))
-        {
-            sb.AppendLine($"**{hit.Title}** ({hit.Vendor})");
-            sb.AppendLine(hit.Snippet);
-            sb.AppendLine($"_Source: {hit.Source}_");
-            sb.AppendLine();
-        }
-
-        logger.LogInformation("RAG fell back to citation summary (no LLM reply)");
+        logger.LogInformation("Knowledge hits formatted without LLM");
         return new RagAnswer
         {
-            Answer = sb.ToString().Trim(),
-            Citations = hits,
+            Answer = SalesReplyStyle.FormatRetrieved(question, relevant.Select(h => (h.Title, h.Snippet)).ToList()),
+            Citations = relevant,
             UsedLlm = false,
-            Mode = ai.IsConfigured ? "retrieval-only" : "keyword"
+            Mode = "retrieval-only"
         };
     }
 }

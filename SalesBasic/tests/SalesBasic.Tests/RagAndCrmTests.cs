@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using SalesBasic.Agents.DependencyInjection;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 using SalesBasic.Infrastructure.DependencyInjection;
 using Xunit;
 
@@ -65,7 +66,50 @@ public class RagAndCrmTests
 
         var answer = await rag.AnswerAsync("What does the handbook say about Agentforce licensing?");
         Assert.False(string.IsNullOrWhiteSpace(answer.Answer));
+        Assert.Contains("Agentforce", answer.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("I don't have", answer.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.NotEmpty(answer.Citations);
+    }
+
+    [Fact]
+    public async Task Off_topic_question_is_answered_without_unrelated_handbook()
+    {
+        await using var sp = BuildProvider();
+        var ingester = sp.GetRequiredService<IDocumentIngester>();
+        var rag = sp.GetRequiredService<IRagAnswerer>();
+        var bytes = Encoding.UTF8.GetBytes(
+            "Avantra partner handbook. Agentforce seat licensing requires named-user SKUs.");
+        await using var stream = new MemoryStream(bytes);
+        await ingester.IngestAsync(stream, "partner-handbook.txt", "handbook", "Partner handbook");
+
+        var question = "How should a Nordic manufacturer run a QBR for multi-cloud observability in 2027?";
+        var answer = await rag.AnswerAsync(question);
+        Assert.Contains("**Answer**", answer.Answer);
+        Assert.DoesNotContain("I don't have", answer.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("named-user", answer.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(answer.Citations);
+        Assert.True(answer.Answer.Split('\n').Length < 18);
+    }
+
+    [Fact]
+    public void More_details_reuses_the_previous_question()
+    {
+        var expanded = SalesReplyStyle.WithDetailContext(
+            [("user", "What is Agentforce?"), ("assistant", "short"), ("user", "More details")],
+            "More details");
+        Assert.Contains("What is Agentforce?", expanded);
+        Assert.True(SalesReplyStyle.WantsMoreDetail("More details"));
+        Assert.False(SalesReplyStyle.WantsMoreDetail("What is Agentforce?"));
+        Assert.True(SalesReplyStyle.IsRelevantHit(
+            "What is Agentforce?",
+            "Agentforce Sales agents",
+            "Agentforce Sales provides AI agents for prospecting.",
+            0.4));
+        Assert.False(SalesReplyStyle.IsRelevantHit(
+            "How should a Nordic manufacturer run a QBR for multi-cloud observability in 2027?",
+            "Agentforce Sales agents",
+            "Agentforce seat licensing requires named-user SKUs.",
+            0.2));
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public sealed class AzureOpenAiClient
         }
     }
 
-    public async Task<string> ChatAsync(string systemPrompt, string userPrompt, CancellationToken ct = default)
+    public async Task<string> ChatAsync(string systemPrompt, string userPrompt, CancellationToken ct = default, int maxOutputTokens = 220)
     {
         if (_client is null)
         {
@@ -59,12 +59,17 @@ public sealed class AzureOpenAiClient
         try
         {
             var chat = _client.GetChatClient(_options.EffectiveChatDeployment);
+            var options = new ChatCompletionOptions
+            {
+                MaxOutputTokenCount = Math.Clamp(maxOutputTokens, 80, 800),
+                Temperature = 0.3f
+            };
             var completion = await chat.CompleteChatAsync(
             [
                 new SystemChatMessage(systemPrompt),
                 new UserChatMessage(userPrompt)
-            ], cancellationToken: ct);
-            return completion.Value.Content[0].Text;
+            ], options, ct);
+            return completion.Value.Content.Count > 0 ? completion.Value.Content[0].Text : string.Empty;
         }
         catch (Exception ex)
         {

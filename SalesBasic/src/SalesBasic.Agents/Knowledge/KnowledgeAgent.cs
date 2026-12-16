@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Agents.Knowledge;
 
@@ -63,32 +64,33 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
         }
 
         var reply = answer.Answer.Trim();
-        if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceContextSummary))
+        var tenantKey = session.Prospect.BoundCustomerKey
+                        ?? session.Metadata.GetValueOrDefault("boundCustomerKey");
+        var provider = session.Prospect.BoundProvider
+                       ?? session.Metadata.GetValueOrDefault("boundProvider");
+        if (!string.IsNullOrWhiteSpace(tenantKey) && !reply.Contains(tenantKey, StringComparison.OrdinalIgnoreCase))
         {
-            reply += $"\n\n_Linked Salesforce context: {session.Prospect.SalesforceContextSummary}_";
-        }
-        else if (!string.IsNullOrWhiteSpace(session.Prospect.PlanviewContextSummary))
-        {
-            reply += $"\n\n_Linked Planview context: {session.Prospect.PlanviewContextSummary}_";
+            reply += SalesReplyStyle.TenantInvite(provider, tenantKey);
         }
 
-        // Light footer — avoid burying the answer in internal RAG jargon
-        reply += answer.Mode switch
-        {
-            "llm-general" => "\n\n_Answered with company GPT (no handbook match). For live Accounts / usage, connect your Salesforce or Planview tenant._",
-            "hybrid-rag" => answer.UsedLlm
-                ? "\n\n_Grounded in our knowledge base + company GPT._"
-                : "\n\n_From our knowledge base._",
-            "empty" => "",
-            _ => "\n\n_From our knowledge base._"
-        };
+        var quick = string.IsNullOrWhiteSpace(tenantKey)
+            ? new[] { "More details", "Recommend a package", "Book a meeting", "Talk to sales" }
+            : new[]
+            {
+                provider?.Contains("planview", StringComparison.OrdinalIgnoreCase) == true
+                    ? "Discuss my Planview tenant"
+                    : "Discuss my Salesforce tenant",
+                "More details",
+                "Recommend a package",
+                "Book a meeting"
+            };
 
         return new AgentResult
         {
             Agent = Name,
             NextStage = ConversationStage.Knowledge,
             Reply = reply.Trim(),
-            QuickReplies = ["Recommend a package", "Book a meeting", "Talk to sales", "Email me a summary"],
+            QuickReplies = quick,
             ConnectActions = []
         };
     }
