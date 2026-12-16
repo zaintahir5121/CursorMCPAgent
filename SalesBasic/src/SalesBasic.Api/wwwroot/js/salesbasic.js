@@ -698,26 +698,23 @@
   function createCall() {
     const panel = document.getElementById("agentCall");
     const face = document.getElementById("agentFace");
-    const caption = document.getElementById("callCaption");
+    const stage = document.getElementById("agentStage");
     const stateLabel = document.getElementById("agentState");
     const talkBtn = document.getElementById("talkAgent");
     const endBtn = document.getElementById("callEnd");
-    const cave = document.getElementById("mouthCave");
-    const teeth = document.getElementById("mouthTeeth");
-    const lip = document.getElementById("lipLine");
-    const lower = document.getElementById("lowerLip");
-    const mouthGroup = document.getElementById("agentMouth");
-    const lids = [document.getElementById("lidLeft"), document.getElementById("lidRight")];
-    const shapes = {
-      rest: { rx: 52, ry: 7, teeth: 0, smile: 12 },
-      M: { rx: 44, ry: 3, teeth: 0, smile: 5 },
-      FV: { rx: 50, ry: 14, teeth: 0.35, smile: 7 },
-      L: { rx: 40, ry: 24, teeth: 0.65, smile: 8 },
-      E: { rx: 62, ry: 20, teeth: 0.9, smile: 10 },
-      AA: { rx: 48, ry: 38, teeth: 1, smile: 12 },
-      O: { rx: 28, ry: 34, teeth: 0.55, smile: 10 },
-      U: { rx: 18, ry: 22, teeth: 0.3, smile: 8 }
-    };
+    const ctx = stage?.getContext("2d");
+    const scratch = document.createElement("canvas");
+    scratch.width = 864;
+    scratch.height = 1152;
+    const sctx = scratch.getContext("2d");
+    const photo = new Image();
+    photo.src = "/assets/call-avatar.jpg";
+    const talk = { ee: new Image(), ah: new Image(), oh: new Image() };
+    talk.ee.src = "/assets/agent-ee.jpg";
+    talk.ah.src = "/assets/agent-ah.jpg";
+    talk.oh.src = "/assets/agent-oh.jpg";
+    photo.onload = () => paintFace();
+    Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
     let open = false;
     let muted = false;
     let speaking = false;
@@ -731,8 +728,9 @@
     let speakTimer = null;
     let micBlocked = false;
     let loopOn = false;
-    let mouth = { rx: 52, ry: 7, teeth: 0, smile: 12 };
-    let blinkTimer = null;
+    let viseme = "rest";
+    let visemeFrom = "rest";
+    let visemeMix = 1;
     let lips = { text: "", index: 0, at: 0 };
     const greeting = "Hi. I'm Sales Basic, the A G One sales agent. Ask me about Salesforce, Planview, what to buy, or a meeting.";
 
@@ -742,58 +740,79 @@
       if (stateLabel) stateLabel.textContent = mode === "speaking" ? "Speaking" : "Listening";
     }
 
-    function shapeFor(ch) {
-      const c = (ch || " ").toLowerCase();
-      if (" \n\t.,!?;:—-".includes(c)) return "rest";
+    function shapeFor(text, index) {
+      const slice = (text || "").slice(Math.max(0, index), index + 2).toLowerCase();
+      const c = slice[0] || " ";
+      if (".!?;:".includes(c)) return "rest";
+      if (" \n\t,—-".includes(c)) return "hold";
+      if (slice.includes("o")) return "O";
+      if (/[uqw]/.test(slice)) return "U";
+      if (slice.includes("a")) return "AA";
       if ("mbp".includes(c)) return "M";
-      if ("fv".includes(c)) return "FV";
-      if ("wqu".includes(c)) return "U";
-      if (c === "o") return "O";
-      if (c === "a") return "AA";
-      if ("eiy".includes(c)) return "E";
-      if ("lr".includes(c)) return "L";
       return "E";
     }
 
-    function renderMouth(now) {
-      const name = speaking && lips.text
-        ? shapeFor(lips.text[Math.min(lips.text.length - 1, lips.index)] || " ")
-        : "rest";
-      const target = shapes[name] || shapes.rest;
-      mouth.rx += (target.rx - mouth.rx) * 0.45;
-      mouth.ry += (target.ry - mouth.ry) * 0.45;
-      mouth.teeth += (target.teeth - mouth.teeth) * 0.45;
-      mouth.smile += (target.smile - mouth.smile) * 0.45;
-      cave?.setAttribute("rx", mouth.rx.toFixed(2));
-      cave?.setAttribute("ry", Math.max(1.2, mouth.ry).toFixed(2));
-      teeth?.setAttribute("opacity", mouth.teeth.toFixed(2));
-      teeth?.setAttribute("rx", (mouth.rx * 0.62).toFixed(2));
-      teeth?.setAttribute("ry", Math.max(1, mouth.ry * 0.38).toFixed(2));
-      const half = mouth.rx.toFixed(1);
-      const dip = (mouth.smile * 0.45).toFixed(1);
-      const top = (2 - mouth.ry * 0.35).toFixed(1);
-      const bot = (8 + mouth.ry * 0.95).toFixed(1);
-      lip?.setAttribute("d", `M-${half} ${top} Q0 ${Number(top) + Number(dip)} ${half} ${top}`);
-      lower?.setAttribute("d", `M-${half} ${Number(top) + 3} Q0 ${bot} ${half} ${Number(top) + 3} Z`);
-      if (mouthGroup) mouthGroup.style.opacity = speaking ? "1" : "0";
-      if (face) face.dataset.viseme = name;
-      if (speaking && lips.text) {
-        const step = Math.floor((now - lips.at) / 68);
-        if (step > 0) {
-          lips.index = Math.min(lips.text.length - 1, lips.index + step);
-          lips.at += step * 68;
-        }
-      }
+    function frameFor(name) {
+      if (name === "AA") return talk.ah;
+      if (name === "O" || name === "U") return talk.oh;
+      if (name === "rest" || name === "M") return null;
+      return talk.ee;
     }
 
-    function armBlink() {
-      if (blinkTimer) clearTimeout(blinkTimer);
-      blinkTimer = setTimeout(() => {
-        if (!open) return;
-        lids.forEach((lid) => { if (lid) lid.style.transform = "scaleY(1)"; });
-        setTimeout(() => lids.forEach((lid) => { if (lid) lid.style.transform = ""; }), 160);
-        armBlink();
-      }, 1400 + Math.random() * 1800);
+    function stampMouth(src, alpha) {
+      if (!sctx || !src || alpha < 0.04 || !src.complete || !src.naturalWidth) return;
+      const cx = 432;
+      const cy = 456;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = "source-over";
+      sctx.globalAlpha = 1;
+      sctx.clearRect(0, 0, 864, 1152);
+      sctx.drawImage(src, 0, 0, 864, 1152);
+      sctx.save();
+      sctx.translate(cx, cy);
+      sctx.scale(1.45, 0.78);
+      sctx.translate(-cx, -cy);
+      sctx.globalCompositeOperation = "destination-in";
+      const mask = sctx.createRadialGradient(cx, cy, 18, cx, cy, 74);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.55, "rgba(0,0,0,0.92)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      sctx.fillStyle = mask;
+      sctx.fillRect(cx - 160, cy - 160, 320, 320);
+      sctx.restore();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(scratch, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+
+    function paintFace() {
+      if (!ctx || !photo.complete || !photo.naturalWidth) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, 864, 1152);
+      ctx.drawImage(photo, 0, 0, 864, 1152);
+      if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
+      stampMouth(frameFor(viseme), visemeMix);
+    }
+
+    function renderMouth(now) {
+      let name = speaking && lips.text ? shapeFor(lips.text, lips.index) : "rest";
+      if (name === "hold") name = viseme === "rest" ? "E" : viseme;
+      if (name !== viseme) {
+        visemeFrom = viseme;
+        viseme = name;
+        visemeMix = 0;
+      }
+      visemeMix = Math.min(1, visemeMix + 0.12);
+      if (face) face.dataset.viseme = viseme;
+      paintFace();
+      if (speaking && lips.text) {
+        const step = Math.floor((now - lips.at) / 120);
+        if (step > 0) {
+          lips.index = Math.min(lips.text.length - 1, lips.index + step);
+          lips.at += step * 120;
+        }
+      }
     }
 
     function ensureLoop() {
@@ -812,7 +831,7 @@
     }
 
     function setCaption(text) {
-      if (caption) caption.textContent = text;
+      if (face && text) face.setAttribute("aria-label", text);
     }
 
     function pickVoice() {
@@ -974,9 +993,10 @@
       open = false;
       muted = false;
       document.body.classList.remove("agent-open");
-      if (blinkTimer) clearTimeout(blinkTimer);
-      blinkTimer = null;
-      if (mouthGroup) mouthGroup.style.opacity = "0";
+      viseme = "rest";
+      visemeFrom = "rest";
+      visemeMix = 1;
+      paintFace();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopListen();
       if (panel) panel.hidden = true;
@@ -992,7 +1012,6 @@
       if (panel) panel.hidden = false;
       if (talkBtn) talkBtn.setAttribute("aria-pressed", "true");
       ensureLoop();
-      armBlink();
       speak(greeting);
     }
 
@@ -1004,6 +1023,7 @@
 
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
     pickVoice();
+    photo.onload = () => paintFace();
 
     const originalAppend = appendMessage;
     appendMessage = function (role, content, agent, data) {

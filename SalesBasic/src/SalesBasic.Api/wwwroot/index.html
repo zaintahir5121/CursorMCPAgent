@@ -71,34 +71,10 @@
 
   <section class="agent-call" id="agentCall" hidden aria-label="Sales Basic speaking">
     <div class="agent-frame" id="agentFace" data-mode="idle">
-      <img src="/assets/call-avatar.jpg" alt="AI sales agent" />
-      <svg class="agent-lips" viewBox="0 0 864 1152" aria-hidden="true">
-        <defs>
-          <radialGradient id="skinCover" cx="50%" cy="42%" r="58%">
-            <stop offset="0" stop-color="#e0b7a4"/>
-            <stop offset="0.62" stop-color="#d2a492"/>
-            <stop offset="1" stop-color="#d2a492" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="lidShade" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#c99884"/>
-            <stop offset="0.7" stop-color="#c99884"/>
-            <stop offset="1" stop-color="#c99884" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <g id="agentMouth" transform="translate(432 446)" opacity="0">
-          <ellipse id="mouthSkin" cx="0" cy="4" rx="78" ry="46" fill="url(#skinCover)"/>
-          <path id="lowerLip" d="M-48 6 Q0 18 48 6 Z" fill="#c47d78"/>
-          <ellipse id="mouthCave" cx="0" cy="6" rx="48" ry="4" fill="#5c2433"/>
-          <ellipse id="mouthTeeth" cx="0" cy="1" rx="28" ry="2" fill="#fff8f2" opacity="0"/>
-          <path id="lipLine" d="M-48 2 Q0 10 48 2" stroke="#a85d62" stroke-width="5" fill="none" stroke-linecap="round"/>
-        </g>
-        <ellipse id="lidLeft" cx="365" cy="304" rx="46" ry="22" fill="url(#lidShade)"/>
-        <ellipse id="lidRight" cx="502" cy="300" rx="46" ry="22" fill="url(#lidShade)"/>
-      </svg>
+      <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
       <span class="agent-state" id="agentState">Listening</span>
       <button type="button" class="agent-close" id="callEnd" aria-label="Close">×</button>
     </div>
-    <p class="agent-caption" id="callCaption">She listens, then speaks the same answer as the chat.</p>
   </section>
 
   <dialog class="connect-dialog" id="connectDialog">
