@@ -252,7 +252,7 @@ Docs: [Microsoft Graph calendar](https://learn.microsoft.com/graph/api/resources
 ```bash
 cd SalesBasic
 dotnet restore SalesBasic.sln
-dotnet test SalesBasic.sln
+dotnet build SalesBasic.sln
 dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 

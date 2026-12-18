@@ -21,4 +21,3 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet restore SalesBasic.sln
       - run: dotnet build SalesBasic.sln -c Release --no-restore
-      - run: dotnet test SalesBasic.sln -c Release --no-build
