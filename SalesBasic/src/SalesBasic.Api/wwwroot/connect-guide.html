@@ -134,19 +134,24 @@
     <section id="planview" class="guide-card">
       <h2>Planview — create a trial, then connect it</h2>
       <p>Open one Planview tenant, connect it, then repeat the connect for every other customer with their own tenant and their own customer key. Sales Basic stores the refresh token only. The password stays on Planview.</p>
+      <div class="callout">
+        <strong>AdaptiveWork has no self-signup</strong>
+        <p>You cannot create an AdaptiveWork (Clarizen) account yourself on the website. There is no instant free signup. Planview must provision that tenant and email the login. For a tenant you can open today, use AgilePlace or ProjectPlace below, then match that trial’s login host in <code>appsettings</code>. Word guide: <code>SalesBasic/docs/SalesBasic-Planview-Connect-Guide.docx</code>.</p>
+      </div>
 
       <h3 id="planview-trial">1. Create the trial</h3>
-      <p>Planview publishes the trial list on <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">planview.com/demos</a>. Two products can be opened by you, with no credit card, for 30 days:</p>
+      <p>Planview publishes the trial list on <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">planview.com/demos</a>.</p>
+      <p><strong>Self-signup today (no credit card, 30 days):</strong></p>
       <ul>
         <li><a href="https://www.planview.com/products-solutions/products/agileplace/get-agileplace/" target="_blank" rel="noopener">AgilePlace trial</a> — Kanban boards, formerly LeanKit</li>
         <li><a href="https://www.planview.com/products-solutions/products/projectplace/enterprise-trial/" target="_blank" rel="noopener">ProjectPlace trial</a> — projects, boards, and documents</li>
       </ul>
-      <p>AdaptiveWork (formerly Clarizen) is the product this agent’s default OAuth host is set up for. Planview does not offer that as an instant signup on the demos page. Request it from <a href="https://www.planview.com/products-solutions/products/adaptivework/" target="_blank" rel="noopener">the AdaptiveWork page</a> or <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">the demos page</a>. When Planview provisions the tenant, they send the login.</p>
       <ol>
-        <li>Submit the trial form with your work email and company</li>
+        <li>Open one of those two links and submit with your work email and company</li>
         <li>Open the email from Planview and finish account setup</li>
         <li>Sign in once on Planview and confirm you can see the workspace</li>
       </ol>
+      <p><strong>AdaptiveWork (request only — not self-serve):</strong> This is the product this agent’s default OAuth host (<code>app2.planview.com</code>) is set up for. Request it from <a href="https://www.planview.com/products-solutions/products/adaptivework/" target="_blank" rel="noopener">the AdaptiveWork page</a> or <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">the demos page</a>. When Planview provisions the tenant, they send the login. Until that email arrives, use AgilePlace or ProjectPlace.</p>
 
       <h3>2. Note the tenant before you connect</h3>
       <p>Planview sign-in asks for your email, then the organization subdomain, then a password or SSO. That pattern is documented in <a href="https://success.planview.com/Planview_Admin/Getting_Started/Signing_in_to_Planview_Admin" target="_blank" rel="noopener">Signing in to Planview Admin</a>.</p>
