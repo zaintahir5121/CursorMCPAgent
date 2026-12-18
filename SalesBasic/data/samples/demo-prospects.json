@@ -1,0 +1,32 @@
+[
+  {
+    "fullName": "Aisha Rahman",
+    "email": "aisha.rahman@northwind.example",
+    "company": "Northwind Analytics",
+    "role": "VP Sales Ops",
+    "companySize": "Mid-market",
+    "interest": "Salesforce",
+    "painPoint": "Need Salesforce licenses & implementation for a 120-person sales team",
+    "timeline": "This quarter"
+  },
+  {
+    "fullName": "Marcus Chen",
+    "email": "mchen@brightline.example",
+    "company": "Brightline Delivery",
+    "role": "PMO Director",
+    "companySize": "Enterprise",
+    "interest": "Planview",
+    "painPoint": "Need Planview PPM / AdaptiveWork to replace spreadsheets",
+    "timeline": "Next quarter"
+  },
+  {
+    "fullName": "Elena Vogt",
+    "email": "elena.vogt@helixops.example",
+    "company": "HelixOps",
+    "role": "CIO",
+    "companySize": "Enterprise",
+    "interest": "Both",
+    "painPoint": "Integrating Salesforce with Planview after opportunity close",
+    "timeline": "This quarter"
+  }
+]

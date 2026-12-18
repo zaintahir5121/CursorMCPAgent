@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your AG ONE Sales Agent</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="ai-auth">
+  <div class="shell-atmosphere" aria-hidden="true">
+    <div class="shell-orb shell-orb-a"></div>
+    <div class="shell-orb shell-orb-b"></div>
+    <div class="ai-grid"></div>
+  </div>
+  <main class="ai-auth-layout ai-auth-simple">
+    <section class="ai-auth-card">
+      <h1>Your AG ONE Sales Agent</h1>
+      <div id="ssoAction"></div>
+      <form id="loginForm" class="ai-form">
+        <label>Username
+          <input id="email" type="text" autocomplete="username" required />
+        </label>
+        <label>Password
+          <input id="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" id="submitBtn">
+          <span class="btn-label">Sign in</span>
+          <span class="btn-wait" hidden>Signing in…</span>
+        </button>
+        <p id="loginError" class="ai-error" role="alert"></p>
+      </form>
+    </section>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const next = params.get("returnUrl") || params.get("return") || "/";
+    const ssoAction = document.getElementById("ssoAction");
+    const form = document.getElementById("loginForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const error = document.getElementById("loginError");
+
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (res.ok) {
+        location.href = next;
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      if (body.sso) {
+        ssoAction.innerHTML = `<a class="ai-sso" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Continue with Microsoft</a>`;
+      }
+    });
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      error.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.querySelector(".btn-label").hidden = true;
+      submitBtn.querySelector(".btn-wait").hidden = false;
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: document.getElementById("email").value,
+          password: document.getElementById("password").value
+        })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        error.textContent = body.message || "Sign-in failed.";
+        submitBtn.disabled = false;
+        submitBtn.querySelector(".btn-label").hidden = false;
+        submitBtn.querySelector(".btn-wait").hidden = true;
+        return;
+      }
+      location.href = next;
+    });
+  </script>
+</body>
+</html>

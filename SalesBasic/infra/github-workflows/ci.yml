@@ -1,0 +1,23 @@
+name: SalesBasic CI
+
+on:
+  push:
+    paths:
+      - "SalesBasic/**"
+  pull_request:
+    paths:
+      - "SalesBasic/**"
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SalesBasic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - run: dotnet restore SalesBasic.sln
+      - run: dotnet build SalesBasic.sln -c Release --no-restore

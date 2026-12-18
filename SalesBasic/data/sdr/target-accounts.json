@@ -1,0 +1,34 @@
+[
+  {
+    "company": "HelixOps",
+    "domain": "helixops.example",
+    "tier": "Tier-1",
+    "owner": "Jordan Lee (AE)",
+    "slackChannel": "#abm-helixops",
+    "guideId": "target-account-vip"
+  },
+  {
+    "company": "Northwind Analytics",
+    "domain": "northwind.example",
+    "tier": "Tier-2",
+    "owner": "Sam Ortiz (AE)",
+    "slackChannel": "#sales-inbound",
+    "guideId": "mid-market-buyer"
+  },
+  {
+    "company": "Brightline Delivery",
+    "domain": "brightline.example",
+    "tier": "Tier-1",
+    "owner": "Priya Shah (AE)",
+    "slackChannel": "#abm-brightline",
+    "guideId": "pmo-buyer"
+  },
+  {
+    "company": "Contoso Manufacturing",
+    "domain": "contoso.example",
+    "tier": "Tier-1",
+    "owner": "Alex Kim (AE)",
+    "slackChannel": "#abm-contoso",
+    "guideId": "enterprise-buyer"
+  }
+]

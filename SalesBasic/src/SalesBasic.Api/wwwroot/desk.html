@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales desk — SalesBasic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="seller-desk">
+  <div class="shell-atmosphere" aria-hidden="true">
+    <div class="shell-orb shell-orb-a"></div>
+    <div class="shell-orb shell-orb-b"></div>
+  </div>
+  <header class="desk-top">
+    <a class="desk-brand" href="/"><span>SB</span> SalesBasic</a>
+    <div class="desk-top-actions">
+      <span id="who" class="desk-who">Checking sign-in…</span>
+      <button type="button" id="signOut" class="btn-ghost">Sign out</button>
+    </div>
+  </header>
+  <main class="desk-main">
+    <section class="desk-hero" id="hero">
+      <p class="ai-kicker">Best next step</p>
+      <h1 id="hello">Opening your desk…</h1>
+      <p class="ai-lead" id="why">The newest customer work is first.</p>
+      <a class="btn-primary desk-go" id="go" href="/handoffs.html">Open handoffs</a>
+    </section>
+    <section class="desk-path" aria-label="Where to go">
+      <a class="desk-card" id="cardHandoff" href="/handoffs.html">
+        <span class="desk-step">1</span>
+        <strong>New-customer briefs</strong>
+        <p id="handoffBlurb">Who they are, what they asked, and the first call.</p>
+      </a>
+      <a class="desk-card" href="/integrations.html">
+        <span class="desk-step">2</span>
+        <strong>Integrations</strong>
+        <p id="connectBlurb">See where Sales Basic is connected, and disconnect an org.</p>
+      </a>
+      <a class="desk-card" href="/knowledge.html">
+        <span class="desk-step">3</span>
+        <strong>Knowledge</strong>
+        <p>Add a handbook so the agent answers the next question from your material.</p>
+      </a>
+    </section>
+    <p class="desk-chat"><a href="/">Back to the customer chat</a></p>
+  </main>
+  <script>
+    const hello = document.getElementById("hello");
+    const why = document.getElementById("why");
+    const go = document.getElementById("go");
+    const who = document.getElementById("who");
+    const handoffBlurb = document.getElementById("handoffBlurb");
+    const connectBlurb = document.getElementById("connectBlurb");
+    const cardHandoff = document.getElementById("cardHandoff");
+
+    function nameFrom(me) {
+      const raw = (me.name || me.email || "there").split("@")[0];
+      return raw.replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    async function load() {
+      const meRes = await fetch("/api/auth/me", { credentials: "include" });
+      if (!meRes.ok) {
+        location.href = "/login.html?returnUrl=/desk.html";
+        return;
+      }
+      const me = await meRes.json();
+      const person = nameFrom(me);
+      who.textContent = me.email || person;
+
+      const [handoffRes, connectionRes] = await Promise.all([
+        fetch("/api/handoffs", { credentials: "include" }),
+        fetch("/api/connections", { credentials: "include" })
+      ]);
+      const handoffs = handoffRes.ok ? await handoffRes.json() : [];
+      const connections = connectionRes.ok ? await connectionRes.json() : [];
+      const newest = handoffs[0];
+      const company = newest && (newest.company || newest.title || "a new customer");
+
+      if (newest) {
+        hello.textContent = `${person}, start with ${company}.`;
+        why.textContent = "That brief already has who they are, what they asked, and the first call. Teams has the same note.";
+        go.href = "/handoffs.html";
+        go.textContent = "Open the brief";
+        cardHandoff.classList.add("is-next");
+        handoffBlurb.textContent = `${handoffs.length} brief${handoffs.length === 1 ? "" : "s"} waiting. Newest: ${company}.`;
+      } else {
+        hello.textContent = `Welcome, ${person}.`;
+        why.textContent = "No new-customer brief yet. The chat writes one when a buyer says Talk to sales. Until then, check the tenants or add knowledge.";
+        go.href = "/integrations.html";
+        go.textContent = "Check connections";
+        handoffBlurb.textContent = "Empty for now. The next Talk to sales lands here.";
+      }
+
+      const live = connections.filter((c) => (c.status || c.Status || "").toLowerCase() !== "disconnected").length;
+      connectBlurb.textContent = live
+        ? `${live} org${live === 1 ? "" : "s"} connected. Open Integrations to disconnect one.`
+        : "No org connected yet. Connect one from the chat when a customer needs it.";
+    }
+
+    document.getElementById("signOut").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      location.href = "/login.html?returnUrl=/desk.html";
+    });
+
+    load();
+  </script>
+</body>
+</html>

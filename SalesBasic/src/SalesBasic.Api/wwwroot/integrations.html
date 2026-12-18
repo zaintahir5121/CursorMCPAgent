@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Integrations — Sales Basic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand"><strong>Sales Basic</strong><span>Integrations</span></div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>Integrations</h1>
+      <p class="lede">These are the places Sales Basic is connected. Disconnect an org and the agent stops using it until you connect it again.</p>
+      <p id="intNote" class="lede" role="status"></p>
+      <div id="orgBoard">Checking connections…</div>
+    </section>
+    <section class="guide-card">
+      <h2>App services</h2>
+      <p class="lede">These are on or off from configuration. They are not customer orgs, so they are not disconnected here.</p>
+      <div id="serviceBoard" class="int-services">Checking…</div>
+    </section>
+  </main>
+  <script>
+    const providers = [
+      { id: "Salesforce", blurb: "Accounts, pipeline, health, and leads.", guide: "/connect-guide.html#salesforce" },
+      { id: "Planview", blurb: "What they bought, what they used, and tenant health.", guide: "/connect-guide.html#planview-trial" },
+      { id: "Entra", blurb: "Microsoft sign-in for the sales desk.", guide: "/connect-guide.html" }
+    ];
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function pill(kind, text) {
+      const cls = kind === "ok" ? "" : kind === "bad" ? "bad" : "warn";
+      return `<span class="status-pill ${cls}">${esc(text)}</span>`;
+    }
+
+    function when(value) {
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return esc(value);
+      return esc(date.toLocaleString());
+    }
+
+    async function load() {
+      const note = document.getElementById("intNote");
+      const [listRes, statusRes] = await Promise.all([
+        fetch("/api/connections", { credentials: "include" }),
+        fetch("/api/connections/status", { credentials: "include" })
+      ]);
+      if (!listRes.ok) {
+        document.getElementById("orgBoard").innerHTML = "<p>Connections could not be loaded.</p>";
+        return;
+      }
+      const list = await listRes.json();
+      const status = statusRes.ok ? await statusRes.json() : {};
+      renderOrgs(list);
+      renderServices(status);
+      note.textContent = list.length
+        ? `${list.length} org${list.length === 1 ? "" : "s"} connected.`
+        : "No customer org is connected yet.";
+    }
+
+    function renderOrgs(list) {
+      const board = document.getElementById("orgBoard");
+      board.innerHTML = providers.map((provider) => {
+        const rows = list.filter((c) => (c.provider || c.Provider) === provider.id);
+        const body = rows.length
+          ? rows.map((c) => orgCard(c)).join("")
+          : `<p class="int-empty">${pill("warn", "Not connected")} ${esc(provider.blurb)} <a href="${provider.guide}">How to connect</a></p>`;
+        return `<section class="int-provider"><h2>${esc(provider.id)}</h2>${body}</section>`;
+      }).join("");
+      board.querySelectorAll("[data-disconnect]").forEach((btn) => {
+        btn.addEventListener("click", () => disconnect(btn));
+      });
+    }
+
+    function orgCard(c) {
+      const id = c.connectionId || c.ConnectionId;
+      const name = c.customerName || c.CustomerName || c.customerKey || c.CustomerKey;
+      const key = c.customerKey || c.CustomerKey;
+      const status = c.status || c.Status || "Connected";
+      const mode = c.authMode || c.AuthMode || "";
+      const instance = c.instanceUrl || c.InstanceUrl || "";
+      return `<article class="int-card">
+        <div>
+          <h3>${esc(name)}</h3>
+          <p>${pill("ok", status)} <code>${esc(key)}</code></p>
+          <p class="lede">${esc(mode)}${instance ? " · " + esc(instance) : ""}</p>
+          <p class="lede">Connected ${when(c.connectedAt || c.ConnectedAt)}</p>
+        </div>
+        <button type="button" class="int-disconnect" data-disconnect="${esc(id)}" data-name="${esc(name)}">Disconnect</button>
+      </article>`;
+    }
+
+    async function disconnect(btn) {
+      const id = btn.dataset.disconnect;
+      const name = btn.dataset.name || "this org";
+      if (!window.confirm(`Disconnect ${name}? Sales Basic will stop using it until you connect it again.`)) return;
+      btn.disabled = true;
+      btn.textContent = "Disconnecting…";
+      const res = await fetch(`/api/connections/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include"
+      });
+      const note = document.getElementById("intNote");
+      if (res.status === 204) {
+        note.textContent = `${name} is disconnected.`;
+        await load();
+        note.textContent = `${name} is disconnected.`;
+        return;
+      }
+      btn.disabled = false;
+      btn.textContent = "Disconnect";
+      note.textContent = res.status === 404
+        ? `${name} was already disconnected.`
+        : "Disconnect did not complete. Try again.";
+    }
+
+    function renderServices(status) {
+      const items = [
+        ["Calendly", status.calendly],
+        ["Teams channel", status.teams],
+        ["Company model", status.companyModel],
+        ["Knowledge index", status.knowledgeIndex],
+        ["Microsoft mail", status.graphMail],
+        ["SQL Server", status.sql === "ready"]
+      ];
+      document.getElementById("serviceBoard").innerHTML = items.map(([label, on]) =>
+        `<p>${pill(on ? "ok" : "warn", on ? "On" : "Not set")} ${esc(label)}</p>`
+      ).join("");
+    }
+
+    load();
+  </script>
+</body>
+</html>

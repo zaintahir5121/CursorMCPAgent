@@ -1,0 +1,84 @@
+[
+  {
+    "id": "enterprise-buyer",
+    "segment": "EnterpriseBuyer",
+    "greeting": "Welcome — I can help enterprise teams evaluate Salesforce and Planview with a partner-led path.",
+    "valueProp": "Avantra Partners packages licenses, implementation, and CRM↔PPM integration so revenue and delivery stay aligned.",
+    "talkingPoints": [
+      "Enterprise edition licensing + volume guidance",
+      "Agentforce / AdaptiveWork rollout patterns",
+      "Hub integration from opportunity to project"
+    ],
+    "objections": [
+      "We already have an SI — we co-sell and specialize on SF + Planview dual-stack.",
+      "Budget cycle is later — I can nurture with a short briefing and book a future slot."
+    ],
+    "cta": "Book a meeting"
+  },
+  {
+    "id": "mid-market-buyer",
+    "segment": "MidMarketBuyer",
+    "greeting": "Happy to help you pick the right Salesforce or Planview package for a growing team.",
+    "valueProp": "Faster time-to-value with right-sized licenses and partner onboarding — without enterprise bloat.",
+    "talkingPoints": [
+      "Right-sized Sales Cloud / AdaptiveWork editions",
+      "Onboarding in weeks, not quarters",
+      "Clear catalogue pricing before sales confirms quote"
+    ],
+    "objections": [
+      "Too expensive — we start with catalogue options and scale seats later."
+    ],
+    "cta": "Recommend a package"
+  },
+  {
+    "id": "pmo-buyer",
+    "segment": "PmoBuyer",
+    "greeting": "Looking at Planview for PMO / delivery? I can map AdaptiveWork and Hub patterns to your Salesforce process.",
+    "valueProp": "Connect won deals to delivery projects so PMO and sales share one customer truth.",
+    "talkingPoints": [
+      "AdaptiveWork templates for services delivery",
+      "Salesforce opportunity → project sync",
+      "Resource visibility for PMO leaders"
+    ],
+    "objections": [],
+    "cta": "Book a meeting"
+  },
+  {
+    "id": "target-account-vip",
+    "segment": "TargetAccountVip",
+    "greeting": "Great to see you here — you're on our priority account list. I can brief your account owner and book time immediately.",
+    "valueProp": "White-glove partner path for named accounts with Slack alerts to your AE and tailored dual-stack guidance.",
+    "talkingPoints": [
+      "Named-account routing to your AE",
+      "Priority meeting slots",
+      "Executive briefing pack after the chat"
+    ],
+    "objections": [],
+    "cta": "Book a meeting"
+  },
+  {
+    "id": "plg-trial",
+    "segment": "ExistingCustomer",
+    "greeting": "Welcome back — I can help with trial onboarding, expansion SKUs, or connecting you to your account manager.",
+    "valueProp": "Surface product-qualified moments and book expansion conversations with the right owner.",
+    "talkingPoints": [
+      "Trial activation checklist",
+      "Upsell / cross-sell package ideas",
+      "AM handoff with usage context"
+    ],
+    "objections": [],
+    "cta": "Talk to my account manager"
+  },
+  {
+    "id": "deflect-self-serve",
+    "segment": "StudentOrResearch",
+    "greeting": "I can share public product overviews. For careers or academic projects, self-serve docs are the best path.",
+    "valueProp": "Public Salesforce and Planview knowledge without burning sales calendar time.",
+    "talkingPoints": [
+      "Public product FAQs",
+      "Trailhead / vendor docs pointers"
+    ],
+    "objections": [],
+    "cta": "Browse knowledge"
+  }
+]

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knowledge index — SalesBasic</title>
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand"><strong>Knowledge index</strong><span>Azure AI Search · not stored in SQL Server</span></div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>Inject knowledge</h1>
+      <p class="lede">Upload a handbook, battle card, or price note. Add AG ONE product notes here when you have them. Sales Basic uses those notes when they match the question. Chunks go into the Azure AI Search index. SQL Server keeps only the file name and chunk count.</p>
+      <p id="indexStatus">Checking the index…</p>
+      <form id="uploadForm" class="console-form">
+        <label>Title <input id="title" type="text" placeholder="Partner handbook" /></label>
+        <label>Vendor
+          <select id="vendor">
+            <option value="handbook">General</option>
+            <option value="salesforce">Salesforce</option>
+            <option value="planview">Planview</option>
+            <option value="ag-one">AG ONE</option>
+          </select>
+        </label>
+        <label>File <input id="file" type="file" accept=".pdf,.docx,.txt,.md,.csv" required /></label>
+        <button type="submit">Add to AI Search</button>
+        <p id="uploadResult" class="lede"></p>
+      </form>
+    </section>
+    <section class="guide-card">
+      <h2>Indexed documents</h2>
+      <div id="docList">Loading…</div>
+    </section>
+  </main>
+  <script>
+    async function requireUser() {
+      const me = await fetch("/api/auth/me", { credentials: "include" });
+      if (!me.ok) location.href = "/login.html?return=/knowledge.html";
+    }
+    async function load() {
+      await requireUser();
+      const status = await fetch("/api/documents/status").then((r) => r.json());
+      const pill = status.azureSearch
+        ? `<span class="status-pill">AI Search · ${status.searchIndex}</span>`
+        : `<span class="status-pill warn">AI Search not configured — set AzureSearchEndpoint and AzureSearchApiKey. Uploads stay local until then.</span>`;
+      document.getElementById("indexStatus").innerHTML = `${pill} <span class="status-pill ${status.sqlServer === "ready" ? "" : "warn"}">SQL ${status.sqlServer}</span>`;
+      const list = await fetch("/api/documents", { credentials: "include" });
+      if (!list.ok) {
+        document.getElementById("docList").textContent = "Sign in to see indexed documents.";
+        return;
+      }
+      const docs = await list.json();
+      document.getElementById("docList").innerHTML = docs.length
+        ? "<ul>" + docs.map((d) => `<li><strong>${d.fileName || d.FileName}</strong> — ${d.chunkCount ?? d.ChunkCount} chunks · ${d.indexMode || d.IndexMode}</li>`).join("") + "</ul>"
+        : "<p>Nothing indexed yet.</p>";
+    }
+    document.getElementById("uploadForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const data = new FormData();
+      data.append("file", document.getElementById("file").files[0]);
+      data.append("title", document.getElementById("title").value);
+      data.append("vendor", document.getElementById("vendor").value);
+      const res = await fetch("/api/documents/upload", { method: "POST", body: data, credentials: "include" });
+      const body = await res.json().catch(() => ({}));
+      document.getElementById("uploadResult").textContent = res.ok
+        ? `Indexed ${body.chunkCount ?? body.ChunkCount} chunks (${body.indexMode || body.IndexMode}).`
+        : (body.message || "Upload failed.");
+      if (res.ok) load();
+    });
+    load();
+  </script>
+</body>
+</html>

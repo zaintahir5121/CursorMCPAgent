@@ -1,0 +1,1097 @@
+(() => {
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const messages = document.getElementById("messages");
+  const quickReplies = document.getElementById("quickReplies");
+  const statusPill = document.getElementById("sdrStatus");
+  const connectDialog = document.getElementById("connectDialog");
+  const connectForm = document.getElementById("connectForm");
+  const tenantStatus = document.getElementById("tenantStatus");
+  const composerHint = document.getElementById("composerHint");
+  const sendBtn = document.getElementById("sendBtn");
+
+  let sessionId = localStorage.getItem("salesbasic.sessionId") || null;
+  let boundCustomerKey = localStorage.getItem("salesbasic.boundCustomerKey") || null;
+  let boundProvider = localStorage.getItem("salesbasic.boundProvider") || null;
+  let started = false;
+  let busy = false;
+  let thinkingEl = null;
+  let thinkingTimer = null;
+  let statusBeforeBusy = null;
+  const params = new URLSearchParams(window.location.search);
+
+  const THINKING_LABELS = [
+    "Thinking…",
+    "Working on it…",
+    "Almost there…",
+    "One moment…"
+  ];
+
+  function persistBoundTenant(customerKey, provider) {
+    if (!customerKey) return;
+    boundCustomerKey = customerKey;
+    boundProvider = provider || boundProvider || "Salesforce";
+    localStorage.setItem("salesbasic.boundCustomerKey", boundCustomerKey);
+    localStorage.setItem("salesbasic.boundProvider", boundProvider);
+  }
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    await sendMessage(text);
+  });
+
+  const signInLink = document.getElementById("signInLink");
+  if (signInLink) {
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (!res.ok) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      signInLink.textContent = "Sign out";
+      signInLink.href = "/login.html";
+      signInLink.title = "Sign out";
+      signInLink.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+        location.href = "/login.html";
+      });
+    }).catch(() => {});
+  }
+
+  document.getElementById("newChat")?.addEventListener("click", async () => {
+    if (busy) return;
+    localStorage.removeItem("salesbasic.sessionId");
+    sessionId = null;
+    started = false;
+    messages.innerHTML = "";
+    renderQuickReplies([]);
+    await boot();
+  });
+
+  function openConnectDialog(provider, defaults = {}) {
+    document.getElementById("tenantProvider").value = provider || "Salesforce";
+    document.getElementById("tenantCustomerKey").value = defaults.customerKey || boundCustomerKey || "";
+    document.getElementById("tenantCustomerName").value = defaults.customerName || "";
+    document.getElementById("tenantLoginHint").value = defaults.loginHint || "";
+    document.getElementById("connectDialogTitle").textContent =
+      provider === "Planview" ? "Connect your Planview" : "Connect your Salesforce";
+    if (tenantStatus) tenantStatus.textContent = "";
+    connectDialog?.showModal();
+    document.getElementById("tenantCustomerKey")?.focus();
+  }
+
+  connectForm?.addEventListener("submit", async (e) => {
+    const submitter = e.submitter;
+    if (submitter?.value === "cancel") return;
+    e.preventDefault();
+    const provider = document.getElementById("tenantProvider")?.value || "Salesforce";
+    const customerKey = document.getElementById("tenantCustomerKey")?.value?.trim();
+    const customerName = document.getElementById("tenantCustomerName")?.value?.trim();
+    const loginHint = document.getElementById("tenantLoginHint")?.value?.trim();
+    if (!customerKey) return;
+    if (tenantStatus) tenantStatus.textContent = "Starting real admin consent…";
+    try {
+      const data = await startOAuth({ provider, customerKey, customerName, loginHint });
+      if (data.requiresSettings || !data.authorizeUrl) {
+        if (tenantStatus) {
+          tenantStatus.textContent = data.message || "Not configured — set SalesBasic:* in appsettings.json and restart the API.";
+        }
+        return;
+      }
+      if (tenantStatus) tenantStatus.textContent = "Consent window opened — finish Allow on the vendor page.";
+      setTimeout(() => connectDialog?.close(), 800);
+      appendMessage("assistant", data.message || `Started **${provider}** admin consent for \`${customerKey}\`.`, "tenant");
+    } catch (err) {
+      console.error(err);
+      if (tenantStatus) tenantStatus.textContent = "Could not start OAuth.";
+    }
+  });
+
+  async function startOAuth({ provider, customerKey, customerName, loginHint }) {
+    const path = provider === "Planview"
+      ? "/api/connections/planview/start"
+      : "/api/connections/salesforce/start";
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerKey,
+        customerName: customerName || customerKey,
+        loginHint,
+        returnUrl: "/"
+      })
+    });
+    const data = await res.json();
+    if (data.authorizeUrl) {
+      // Keep window.opener so the consent popup can notify this chat (do not use noopener).
+      const popup = window.open(data.authorizeUrl, "salesbasic-oauth", "width=720,height=780");
+      if (!popup) {
+        appendMessage(
+          "assistant",
+          "Popup blocked — allow popups for this site, then tap Connect again. After Allow, you'll stay in this chat.",
+          "tenant"
+        );
+      } else {
+        appendMessage(
+          "assistant",
+          `Opened **${provider}** admin consent. Finish **Allow** in that window — this chat will confirm when it's connected.`,
+          "tenant"
+        );
+      }
+    }
+    return data;
+  }
+
+  async function boot() {
+    if (started) return;
+    started = true;
+    await startConversation();
+  }
+
+  async function startConversation() {
+    setBusy(true, "Starting…");
+    try {
+      const res = await fetch("/api/chat/start", { method: "POST", credentials: "include" });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      const data = await res.json();
+      sessionId = data.sessionId;
+      localStorage.setItem("salesbasic.sessionId", sessionId);
+      updateStatus(data);
+      paintDeal(data);
+      paintPlay(data);
+      appendMessage("assistant", data.reply, data.agent, data);
+      paintSurvey(data);
+      renderQuickReplies(data.quickReplies || []);
+    } catch (err) {
+      appendMessage("assistant", "I couldn't start the session. Please refresh.");
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendMessage(text, extras = {}) {
+    if (busy) return;
+    if (!started) await boot();
+    if (call.isOpen()) {
+      if (!extras.quiet) call.armVoice();
+      call.interrupt();
+    }
+
+    const lower = text.toLowerCase();
+    if (lower === "open settings") {
+      appendMessage("user", text);
+      appendMessage(
+        "assistant",
+        "There is no Settings UI. Put Salesforce / Planview / Azure OpenAI / Graph values in `SalesBasic/src/SalesBasic.Api/appsettings.json` under the **SalesBasic** section, then restart the API. See [/connect-guide.html](/connect-guide.html).",
+        "tenant"
+      );
+      renderQuickReplies(["Book a meeting", "Talk to sales", "What is Agentforce?"]);
+      return;
+    }
+    if (lower === "open connect guide") {
+      window.open("/connect-guide.html", "_blank", "noopener");
+      appendMessage("user", text);
+      appendMessage("assistant", "Opened the production connect guide.", "tenant", { guideUrl: "/connect-guide.html" });
+      return;
+    }
+    if (isConnectChip(lower)) {
+      appendMessage("user", extras.display || text);
+      openConnectDialog(
+        lower.includes("planview") ? "Planview" : "Salesforce",
+        { customerKey: boundCustomerKey || "my-org" }
+      );
+      return;
+    }
+
+    const quiet = !!extras.quiet;
+    if (!quiet) {
+      appendMessage("user", extras.display || text);
+      renderQuickReplies([]);
+    } else if (extras.display) {
+      appendMessage("user", extras.display);
+    }
+    setBusy(true, quiet ? "Saving…" : "Thinking…");
+    try {
+      const payload = {
+        sessionId,
+        message: text,
+        channel: "web",
+        campaignSource: extras.campaignSource || params.get("campaign") || undefined,
+        companyDomainHint: extras.companyDomainHint || params.get("domain") || boundCustomerKey || undefined,
+        boundCustomerKey: extras.boundCustomerKey || boundCustomerKey || undefined,
+        boundProvider: extras.boundProvider || boundProvider || undefined,
+        formSubmitted: !!extras.formSubmitted || params.get("form") === "1",
+        isTrialUser: params.get("trial") === "1",
+        isExistingCustomer: params.get("customer") === "1"
+      };
+      const res = await fetch("/api/chat/message", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      const data = await res.json();
+      sessionId = data.sessionId;
+      localStorage.setItem("salesbasic.sessionId", sessionId);
+      updateStatus(data);
+      const showSlots = (data.meetingSlots || []).length > 0 && !data.meeting && (data.activeGoal === "BookMeeting" || data.stage === "BookMeeting");
+      paintDeal(data);
+      paintPlay(data);
+      paintSurvey(data);
+      if (!quiet || (data.reply && data.reply.trim())) {
+        appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
+      }
+      if (!quiet) {
+        const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
+        const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
+        renderQuickReplies(chips);
+      }
+      if (lower.includes("start over")) {
+        localStorage.removeItem("salesbasic.sessionId");
+        sessionId = null;
+        started = false;
+      }
+    } catch (err) {
+      appendMessage("assistant", "Something went wrong sending that message.");
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function isConnectChip(lower) {
+    return lower === "connect salesforce"
+      || lower === "connect planview"
+      || lower === "connect your salesforce"
+      || lower === "connect your planview";
+  }
+
+  function updateStatus(data) {
+    if (!statusPill) return;
+    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "BookMeeting", "LiveHandoff", "Nurture", "Deflect", "ClosedWonPath"]);
+    const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
+    const qual = enumLabel(rawQual, ["Unknown", "Gathering", "Qualified", "Nurture", "Disqualified"]);
+    statusBeforeBusy = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
+    if (!busy) statusPill.textContent = statusBeforeBusy;
+  }
+
+  function enumLabel(value, names) {
+    if (typeof value === "number" && names[value] != null) return names[value];
+    if (typeof value === "string" && value.length) return value;
+    return names[0] || "Unknown";
+  }
+
+  function paintDeal(data) {
+    const deal = data?.deal;
+    const strip = document.getElementById("dealStrip");
+    if (!deal || !strip) return;
+    const named = deal.deal && deal.deal !== "This conversation" && deal.deal !== "Waiting for a company";
+    strip.hidden = !named;
+    const name = document.getElementById("dealName");
+    const action = document.getElementById("dealAction");
+    const risk = document.getElementById("dealRisk");
+    const momentum = document.getElementById("dealMomentum");
+    if (name) name.textContent = deal.deal || "This deal";
+    if (action) action.textContent = deal.nextAction || "";
+    if (risk) {
+      risk.textContent = `Risk · ${deal.risk || "—"}`;
+      risk.className = `deal-pill risk-${deal.risk || "low"}`;
+    }
+    if (momentum) {
+      momentum.textContent = `Momentum · ${deal.momentum || "—"}`;
+      momentum.className = `deal-pill momentum-${deal.momentum || "steady"}`;
+    }
+  }
+
+  function paintPlay() {
+    // Deal-room gaps are suggested as chips when a company is on the deal, not as side buttons.
+  }
+
+  function paintSurvey(data) {
+    const card = document.getElementById("surveyCard");
+    const survey = data?.survey;
+    if (!card) return;
+    card.innerHTML = "";
+    const question = survey?.current;
+    if (!survey || (survey.editing ? !(survey.questions || []).length : !question)) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    if (survey.editing) {
+      paintSurveyEditor(card, survey);
+      return;
+    }
+    const prompt = document.createElement("p");
+    prompt.className = "survey-prompt";
+    prompt.textContent = question.prompt;
+    const options = document.createElement("div");
+    options.className = "survey-options";
+    (question.options || []).forEach((option) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = option;
+      btn.addEventListener("click", () => {
+        sendMessage(`survey-next:${survey.id}:${question.id}:${option}`, { quiet: true, display: option });
+      });
+      options.appendChild(btn);
+    });
+    const actions = document.createElement("div");
+    actions.className = "survey-actions";
+    const skip = document.createElement("button");
+    skip.type = "button";
+    skip.textContent = "Not now";
+    skip.addEventListener("click", () => sendMessage("skip survey", { display: "Not now" }));
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit questions";
+    edit.addEventListener("click", () => sendMessage("edit survey", { display: "Edit questions" }));
+    actions.append(skip, edit);
+    card.append(prompt, options, actions);
+  }
+
+  function paintSurveyEditor(card, survey) {
+    const title = document.createElement("h2");
+    title.textContent = `Edit the ${survey.title || "survey"} questions`;
+    const intro = document.createElement("p");
+    intro.className = "survey-intro";
+    intro.textContent = "Change a prompt or the choices, then save. Separate choices with a vertical bar.";
+    card.append(title, intro);
+    const rows = [];
+    const actions = document.createElement("div");
+    actions.className = "survey-actions";
+    card.appendChild(actions);
+    function addRow(question) {
+      const row = document.createElement("div");
+      row.className = "survey-edit-row";
+      const prompt = document.createElement("input");
+      prompt.value = question?.prompt || "";
+      prompt.placeholder = "Question";
+      const options = document.createElement("input");
+      options.value = (question?.options || []).join(" | ");
+      options.placeholder = "Choice one | Choice two";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      const entry = { prompt, options, id: question?.id || "" };
+      remove.addEventListener("click", () => {
+        row.remove();
+        rows.splice(rows.indexOf(entry), 1);
+      });
+      row.append(prompt, options, remove);
+      card.insertBefore(row, actions);
+      rows.push(entry);
+    }
+    survey.questions.forEach(addRow);
+    const add = document.createElement("button");
+    add.type = "button";
+    add.textContent = "Add question";
+    add.addEventListener("click", () => addRow(null));
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "survey-save";
+    save.textContent = "Save questions";
+    save.addEventListener("click", () => saveSurvey(rows, survey));
+    const done = document.createElement("button");
+    done.type = "button";
+    done.textContent = "Done";
+    done.addEventListener("click", () => sendMessage("close survey editor", { display: "Done editing" }));
+    actions.append(add, save, done);
+  }
+
+  async function saveSurvey(rows, survey) {
+    const questions = rows.map((row) => ({
+      id: row.id,
+      prompt: row.prompt.value.trim(),
+      options: row.options.value.split("|").map((part) => part.trim()).filter(Boolean)
+    })).filter((q) => q.prompt);
+    const res = await fetch(`/api/surveys/${encodeURIComponent(survey.id || "salesforce")}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: survey.id,
+        title: survey.title,
+        intro: survey.intro,
+        questions
+      })
+    });
+    if (res.status === 401) {
+      appendMessage("assistant", "Sign in to change the survey questions.", "survey");
+      return;
+    }
+    if (!res.ok) {
+      appendMessage("assistant", "I couldn't save those questions.", "survey");
+      return;
+    }
+    const saved = await res.json();
+    paintSurvey({ survey: saved });
+    appendMessage("assistant", "Saved. This survey will use these steps the next time that kind of question comes up.", "survey");
+  }
+
+  function appendMessage(role, content, agent, data) {
+    const el = document.createElement("div");
+    el.className = `msg ${role}`;
+    if (role === "assistant" && agent) {
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = agent;
+      el.appendChild(meta);
+    }
+    const body = document.createElement("div");
+    body.innerHTML = formatMarkdown(content);
+    el.appendChild(body);
+
+    if (data?.meetingSlots?.length) {
+      const slotWrap = document.createElement("div");
+      slotWrap.className = "slot-cards";
+      data.meetingSlots.forEach((slot) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-card";
+        btn.textContent = slot.label;
+        btn.addEventListener("click", () => sendMessage(slot.label));
+        slotWrap.appendChild(btn);
+      });
+      el.appendChild(slotWrap);
+    }
+
+    const actions = data?.connectActions || data?.ConnectActions;
+    if (actions?.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "connect-cards";
+      actions.forEach((action) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "connect-card";
+        btn.innerHTML = `<strong>${escapeHtml(action.label || `Connect your ${action.provider}`)}</strong><span>${escapeHtml(action.provider)} · ${escapeHtml(action.customerKey || "")}</span>`;
+        btn.addEventListener("click", () => openConnectDialog(action.provider || "Salesforce", {
+          customerKey: action.customerKey,
+          customerName: action.customerName,
+          loginHint: action.loginHint
+        }));
+        wrap.appendChild(btn);
+      });
+      el.appendChild(wrap);
+    }
+
+    const schedulingUrl = data?.schedulingUrl || data?.SchedulingUrl;
+    if (schedulingUrl && !data?.meeting) {
+      const book = document.createElement("button");
+      book.type = "button";
+      book.className = "calendly-card";
+      book.textContent = "Pick a time on Calendly";
+      book.addEventListener("click", () => openCalendly(schedulingUrl));
+      el.appendChild(book);
+    }
+
+    if (data?.guideUrl || data?.GuideUrl) {
+      const link = document.createElement("p");
+      link.style.margin = "10px 0 0";
+      link.innerHTML = `<a href="${escapeHtml(data.guideUrl || data.GuideUrl)}" target="_blank" rel="noopener">Open production connect guide →</a>`;
+      el.appendChild(link);
+    }
+
+    messages.appendChild(el);
+    scrollMessagesToEnd();
+  }
+
+  function renderQuickReplies(items) {
+    quickReplies.innerHTML = "";
+    (items || []).forEach((label) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        if (busy) return;
+        const lower = label.toLowerCase();
+        if (isConnectChip(lower)) {
+          openConnectDialog(lower.includes("planview") ? "Planview" : "Salesforce", {
+            customerKey: boundCustomerKey || "my-org"
+          });
+          return;
+        }
+        sendMessage(label);
+      });
+      quickReplies.appendChild(btn);
+    });
+    scrollMessagesToEnd();
+  }
+
+  function scrollMessagesToEnd() {
+    requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
+  }
+
+  function setBusy(on, label = "Thinking…") {
+    busy = on;
+    form?.classList.toggle("is-busy", on);
+    quickReplies?.classList.toggle("is-busy", on);
+    if (input) input.disabled = on;
+    if (sendBtn) sendBtn.disabled = on;
+
+    if (on) {
+      showThinking(label);
+      call.hold();
+      if (statusPill) {
+        statusBeforeBusy = statusPill.textContent || statusBeforeBusy;
+        statusPill.textContent = label;
+      }
+      if (composerHint) composerHint.textContent = "Please wait — SalesBasic is working…";
+    } else {
+      hideThinking();
+      call.release();
+      if (statusPill && statusBeforeBusy) statusPill.textContent = statusBeforeBusy;
+      if (composerHint) composerHint.textContent = call.hint();
+    }
+  }
+
+  function showThinking(label) {
+    hideThinking();
+    thinkingEl = document.createElement("div");
+    thinkingEl.className = "msg assistant thinking";
+    thinkingEl.setAttribute("aria-live", "polite");
+    thinkingEl.innerHTML = `
+      <div class="thinking-orb" aria-hidden="true"></div>
+      <div class="thinking-copy">
+        <div class="thinking-label">${escapeHtml(label)}</div>
+        <div class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>`;
+    messages.appendChild(thinkingEl);
+    scrollMessagesToEnd();
+
+    let i = 0;
+    thinkingTimer = setInterval(() => {
+      if (!thinkingEl) return;
+      i = (i + 1) % THINKING_LABELS.length;
+      const labelEl = thinkingEl.querySelector(".thinking-label");
+      if (labelEl) labelEl.textContent = THINKING_LABELS[i];
+      if (statusPill) statusPill.textContent = THINKING_LABELS[i];
+      if (composerHint) composerHint.textContent = THINKING_LABELS[i];
+    }, 1600);
+  }
+
+  function hideThinking() {
+    if (thinkingTimer) {
+      clearInterval(thinkingTimer);
+      thinkingTimer = null;
+    }
+    if (thinkingEl) {
+      thinkingEl.remove();
+      thinkingEl = null;
+    }
+  }
+
+  function formatMarkdown(text) {
+    let html = escapeHtml(text || "");
+    html = html
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/^### (.+)$/gm, '<div class="md-h3">$1</div>')
+      .replace(/^## (.+)$/gm, '<div class="md-h2">$1</div>')
+      .replace(/^\s*[-*] (.+)$/gm, '<div class="md-li">$1</div>')
+      .replace(/^\s*\d+\.\s+(.+)$/gm, '<div class="md-li">$1</div>')
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/_(.+?)_/g, "<em>$1</em>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\n{2,}/g, "<br/><br/>")
+      .replace(/\n/g, "<br/>")
+      .replace(/(<\/div>)(?:\s*<br\s*\/?>)+/g, "$1");
+    return html;
+  }
+
+  function openCalendly(url) {
+    const popup = () => {
+      if (window.Calendly && typeof window.Calendly.initPopupWidget === "function") {
+        window.Calendly.initPopupWidget({ url });
+        return;
+      }
+      window.open(url, "_blank", "noopener");
+    };
+    if (window.Calendly) {
+      popup();
+      return;
+    }
+    if (!document.querySelector("link[data-calendly]")) {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "https://assets.calendly.com/assets/external/widget.css";
+      css.setAttribute("data-calendly", "1");
+      document.head.appendChild(css);
+    }
+    const existing = document.querySelector("script[data-calendly]");
+    if (existing) {
+      existing.addEventListener("load", popup, { once: true });
+      existing.addEventListener("error", () => window.open(url, "_blank", "noopener"), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://assets.calendly.com/assets/external/widget.js";
+    script.async = true;
+    script.setAttribute("data-calendly", "1");
+    script.onload = popup;
+    script.onerror = () => window.open(url, "_blank", "noopener");
+    document.body.appendChild(script);
+  }
+
+  function escapeHtml(text) {
+    return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  }
+
+  let lastConnectedKey = null;
+  const call = createCall();
+
+  function onTenantConnected(data) {
+    if (!data || data.type !== "salesbasic-connected") return;
+    const key = data.customerKey || boundCustomerKey;
+    const provider = data.provider || "Salesforce";
+    const dedupe = `${provider}:${key || ""}`;
+    if (dedupe === lastConnectedKey) return;
+    lastConnectedKey = dedupe;
+    try { localStorage.removeItem("salesbasic.pendingConnection"); } catch { /* ignore */ }
+
+    persistBoundTenant(key, provider);
+    try { window.focus(); } catch { /* ignore */ }
+    appendMessage(
+      "assistant",
+      `**${provider} connected** for \`${key || "org"}\`.\n\nYou're back in this chat. Password stayed on ${provider}'s page — we only kept the OAuth token for MCP.\n\nAsk about **Accounts**, **Opportunities**, health, or usage.`,
+      "tenant"
+    );
+    renderQuickReplies(["Show my Accounts", "Show Opportunities", "Book a meeting", "Talk to sales"]);
+    if (key) {
+      sendMessage(`Use connected tenant ${key}`, { boundCustomerKey: key, boundProvider: provider });
+    }
+  }
+
+  function consumePendingConnection() {
+    try {
+      const raw = localStorage.getItem("salesbasic.pendingConnection");
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      onTenantConnected(data);
+    } catch { /* ignore */ }
+  }
+
+  window.addEventListener("message", (ev) => onTenantConnected(ev.data));
+  window.addEventListener("focus", consumePendingConnection);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") consumePendingConnection();
+  });
+  try {
+    const bc = new BroadcastChannel("salesbasic-oauth");
+    bc.onmessage = (ev) => onTenantConnected(ev.data);
+  } catch { /* BroadcastChannel unsupported */ }
+
+  consumePendingConnection();
+  boot();
+
+  function createCall() {
+    const panel = document.getElementById("agentCall");
+    const face = document.getElementById("agentFace");
+    const stage = document.getElementById("agentStage");
+    const stateLabel = document.getElementById("agentState");
+    const talkBtn = document.getElementById("talkAgent");
+    const endBtn = document.getElementById("callEnd");
+    const ctx = stage?.getContext("2d");
+    const scratch = document.createElement("canvas");
+    scratch.width = 864;
+    scratch.height = 1152;
+    const sctx = scratch.getContext("2d");
+    const photo = new Image();
+    photo.src = "/assets/call-avatar.jpg";
+    const talk = { ee: new Image(), ah: new Image(), oh: new Image() };
+    talk.ee.src = "/assets/agent-ee.jpg";
+    talk.ah.src = "/assets/agent-ah.jpg";
+    talk.oh.src = "/assets/agent-oh.jpg";
+    photo.onload = () => paintFace();
+    Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
+    let open = false;
+    let muted = false;
+    let speaking = false;
+    let listening = false;
+    let voiceOn = false;
+    let lastSent = "";
+    let lastSentAt = 0;
+    let rec = null;
+    let voice = null;
+    let speakGen = 0;
+    let speakStartedAt = 0;
+    let speakTimer = null;
+    let micBlocked = false;
+    let loopOn = false;
+    let viseme = "rest";
+    let visemeFrom = "rest";
+    let visemeMix = 1;
+    let lips = { text: "", index: 0, at: 0 };
+    const greeting = "Hi. I'm Sales Basic, the A G One sales agent. Ask me about Salesforce, Planview, what to buy, or a meeting.";
+
+    function setMode(mode) {
+      if (face) face.dataset.mode = mode;
+      panel?.classList.toggle("is-speaking", mode === "speaking");
+      if (stateLabel) stateLabel.textContent = mode === "speaking" ? "Speaking" : "Listening";
+    }
+
+    function shapeFor(text, index) {
+      const slice = (text || "").slice(Math.max(0, index), index + 2).toLowerCase();
+      const c = slice[0] || " ";
+      if (".!?;:".includes(c)) return "rest";
+      if (" \n\t,—-".includes(c)) return "hold";
+      if (slice.includes("o")) return "O";
+      if (/[uqw]/.test(slice)) return "U";
+      if (slice.includes("a")) return "AA";
+      if ("mbp".includes(c)) return "M";
+      return "E";
+    }
+
+    function frameFor(name) {
+      if (name === "AA") return talk.ah;
+      if (name === "O" || name === "U") return talk.oh;
+      if (name === "rest" || name === "M") return null;
+      return talk.ee;
+    }
+
+    function stampMouth(src, alpha) {
+      if (!sctx || !src || alpha < 0.04 || !src.complete || !src.naturalWidth) return;
+      const cx = 432;
+      const cy = 456;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = "source-over";
+      sctx.globalAlpha = 1;
+      sctx.clearRect(0, 0, 864, 1152);
+      sctx.drawImage(src, 0, 0, 864, 1152);
+      sctx.save();
+      sctx.translate(cx, cy);
+      sctx.scale(1.45, 0.78);
+      sctx.translate(-cx, -cy);
+      sctx.globalCompositeOperation = "destination-in";
+      const mask = sctx.createRadialGradient(cx, cy, 18, cx, cy, 74);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.55, "rgba(0,0,0,0.92)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      sctx.fillStyle = mask;
+      sctx.fillRect(cx - 160, cy - 160, 320, 320);
+      sctx.restore();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(scratch, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+
+    function paintFace() {
+      if (!ctx || !photo.complete || !photo.naturalWidth) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, 864, 1152);
+      ctx.drawImage(photo, 0, 0, 864, 1152);
+      if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
+      stampMouth(frameFor(viseme), visemeMix);
+    }
+
+    function renderMouth(now) {
+      let name = speaking && lips.text ? shapeFor(lips.text, lips.index) : "rest";
+      if (name === "hold") name = viseme === "rest" ? "E" : viseme;
+      if (name !== viseme) {
+        visemeFrom = viseme;
+        viseme = name;
+        visemeMix = 0;
+      }
+      visemeMix = Math.min(1, visemeMix + 0.12);
+      if (face) face.dataset.viseme = viseme;
+      paintFace();
+      if (speaking && lips.text) {
+        const step = Math.floor((now - lips.at) / 120);
+        if (step > 0) {
+          lips.index = Math.min(lips.text.length - 1, lips.index + step);
+          lips.at += step * 120;
+        }
+      }
+    }
+
+    function ensureLoop() {
+      if (loopOn) return;
+      loopOn = true;
+      const frame = (now) => {
+        if (!open && !speaking) {
+          loopOn = false;
+          renderMouth(now);
+          return;
+        }
+        renderMouth(now);
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }
+
+    function setCaption(text) {
+      if (face && text) face.setAttribute("aria-label", text);
+    }
+
+    function voiceScore(item) {
+      const name = item?.name || "";
+      const lang = item?.lang || "";
+      let score = 0;
+      if (/^en/i.test(lang)) score += 4;
+      if (/en[-_]GB|en[-_]US/i.test(lang)) score += 2;
+      if (/natural|neural|premium|enhanced|online/i.test(name)) score += 10;
+      if (/aria|jenny|samantha|libby|sara|natasha|serena|fiona|karen|moira|zira|female|woman/i.test(name)) score += 5;
+      if (/\bmale\b|david|mark/i.test(name)) score -= 4;
+      if (/espeak|compact/i.test(name)) score -= 6;
+      return score;
+    }
+
+    function pickVoice() {
+      const synth = window.speechSynthesis;
+      if (!synth) return null;
+      const voices = synth.getVoices() || [];
+      voice = voices.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
+      return voice;
+    }
+
+    function looksLikeEcho(said) {
+      const stop = new Set(["what", "about", "the", "and", "for", "you", "your", "how", "can", "does", "with", "that", "this", "from", "just", "please"]);
+      const words = (value) => value.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 3 && !stop.has(word));
+      const heard = words(said);
+      const spoken = new Set(words(lips.text || ""));
+      if (!heard.length) {
+        const plain = said.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        return (lips.text || "").toLowerCase().includes(plain);
+      }
+      return heard.every((word) => spoken.has(word));
+    }
+
+    function stopListen() {
+      listening = false;
+      try { rec?.abort(); } catch { try { rec?.stop(); } catch { /* already stopped */ } }
+    }
+
+    function startListen() {
+      if (!open || muted || busy) return;
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) {
+        setMode("idle");
+        setCaption("No microphone here. Type, and she will still speak the answer.");
+        return;
+      }
+      if (!rec) {
+        rec = new Rec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = "en-US";
+        rec.onresult = onHeard;
+        rec.onerror = (ev) => {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            listening = false;
+            micBlocked = true;
+            setMode("idle");
+          }
+        };
+        rec.onend = () => {
+          if (!listening) return;
+          setTimeout(() => {
+            if (!listening || muted || busy) return;
+            try { rec.start(); } catch { /* already running */ }
+          }, 250);
+        };
+      }
+      listening = true;
+      setMode("listening");
+      setCaption("Listening");
+      try { rec.start(); } catch { /* already running */ }
+    }
+
+    function onHeard(ev) {
+      if (!listening || busy) return;
+      let interim = "";
+      let finalText = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const piece = ev.results[i][0]?.transcript || "";
+        if (ev.results[i].isFinal) finalText += piece;
+        else interim += piece;
+      }
+      const live = (interim || finalText).trim();
+      if (live && !speaking) setCaption(live);
+      const said = finalText.trim().replace(/\s+/g, " ");
+      if (said.length < 2) return;
+      if (speaking) {
+        if (Date.now() - speakStartedAt < 800 || looksLikeEcho(said) || said.split(/\s+/).length < 2) return;
+        sendMessage(said, { display: said });
+        return;
+      }
+      const key = said.toLowerCase();
+      const now = Date.now();
+      if (key === lastSent && now - lastSentAt < 4000) return;
+      lastSent = key;
+      lastSentAt = now;
+      sendMessage(said, { display: said });
+    }
+
+    function spokenText(raw) {
+      return String(raw || "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[*_`#]/g, " ")
+        .replace(/\bAG ONE\b/gi, "A G One")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function sentences(text) {
+      const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+      return parts.map((part) => part.trim()).filter(Boolean).slice(0, 8);
+    }
+
+    function finishSpeaking(gen) {
+      if (gen !== speakGen || !speaking) return;
+      speaking = false;
+      lips = { text: "", index: 0, at: 0 };
+      if (speakTimer) clearTimeout(speakTimer);
+      speakTimer = null;
+      if (open && !muted && !busy && !micBlocked) startListen();
+    }
+
+    function sayNext(gen, queue) {
+      if (gen !== speakGen) return;
+      const line = queue.shift();
+      if (!line) {
+        finishSpeaking(gen);
+        return;
+      }
+      speaking = true;
+      setMode("speaking");
+      setCaption(line);
+      lips = { text: line, index: 0, at: performance.now() };
+      ensureLoop();
+      let moved = false;
+      const started = performance.now();
+      const minHold = Math.min(2600, 480 + line.length * 26);
+      const done = () => {
+        if (moved || gen !== speakGen) return;
+        moved = true;
+        if (speakTimer) clearTimeout(speakTimer);
+        const wait = Math.max(140, minHold - (performance.now() - started));
+        speakTimer = setTimeout(() => sayNext(gen, queue), wait);
+      };
+      if (!window.speechSynthesis) {
+        speakTimer = setTimeout(done, Math.min(4200, 700 + line.length * 42));
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(line);
+      const chosen = pickVoice();
+      if (chosen) utter.voice = chosen;
+      utter.lang = chosen?.lang || "en-US";
+      utter.rate = 0.9;
+      utter.pitch = 1;
+      utter.onboundary = (ev) => {
+        if (gen !== speakGen || typeof ev.charIndex !== "number") return;
+        lips.index = ev.charIndex;
+        lips.at = performance.now();
+      };
+      utter.onend = done;
+      utter.onerror = done;
+      speakTimer = setTimeout(done, 12000);
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speak(text) {
+      const plain = spokenText(text);
+      if (!plain || !open) return;
+      const gen = ++speakGen;
+      if (speakTimer) clearTimeout(speakTimer);
+      speakStartedAt = Date.now();
+      speaking = true;
+      if (!listening) startListen();
+      sayNext(gen, sentences(plain));
+    }
+
+    function closeCall() {
+      speakGen += 1;
+      if (speakTimer) clearTimeout(speakTimer);
+      speakTimer = null;
+      speaking = false;
+      voiceOn = false;
+      open = false;
+      muted = false;
+      document.body.classList.remove("agent-open");
+      viseme = "rest";
+      visemeFrom = "rest";
+      visemeMix = 1;
+      paintFace();
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      stopListen();
+      if (panel) panel.hidden = true;
+      if (talkBtn) talkBtn.setAttribute("aria-pressed", "false");
+      setMode("idle");
+      lips = { text: "", index: 0, at: 0 };
+    }
+
+    function openCall() {
+      open = true;
+      voiceOn = true;
+      document.body.classList.add("agent-open");
+      if (panel) panel.hidden = false;
+      if (talkBtn) talkBtn.setAttribute("aria-pressed", "true");
+      ensureLoop();
+      speak(greeting);
+    }
+
+    talkBtn?.addEventListener("click", () => {
+      if (open) closeCall();
+      else openCall();
+    });
+    endBtn?.addEventListener("click", closeCall);
+
+    window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
+    pickVoice();
+    photo.onload = () => paintFace();
+
+    const originalAppend = appendMessage;
+    appendMessage = function (role, content, agent, data) {
+      originalAppend(role, content, agent, data);
+      if (role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
+    };
+
+    window.addEventListener("pagehide", () => {
+      stopListen();
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+
+    return {
+      armVoice() { voiceOn = true; },
+      interrupt() {
+        speakGen += 1;
+        if (speakTimer) clearTimeout(speakTimer);
+        speakTimer = null;
+        speaking = false;
+        lips = { text: "", index: 0, at: 0 };
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopListen();
+      },
+      hold() {
+        stopListen();
+        if (open && !speaking) {
+          setMode("thinking");
+          setCaption("One moment.");
+        }
+      },
+      release() {
+        if (!open || speaking) return;
+        if (!muted && !micBlocked) startListen();
+      },
+      isOpen() { return open; },
+      hint() {
+        return open
+          ? "Speak or type. She answers in the chat and through the speaker."
+          : "Press Enter to send. Talk to AI Agent listens and speaks the same answer.";
+      }
+    };
+  }
+})();
