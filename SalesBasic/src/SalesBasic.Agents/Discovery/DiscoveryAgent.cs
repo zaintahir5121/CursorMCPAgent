@@ -149,6 +149,11 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             var company = named.Success
                 ? named.Groups[1].Value.Trim().TrimEnd('.', ',')
                 : leading is { Success: true } ? leading.Groups[1].Value.Trim() : "";
+            var stop = company.IndexOfAny(['.', ',', ';']);
+            if (stop > 1)
+            {
+                company = company[..stop].Trim();
+            }
             var first = company.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             if (company.Length >= 2 && !CompanyStop.Contains(first) && !NotACompanyWord.Contains(first))
             {

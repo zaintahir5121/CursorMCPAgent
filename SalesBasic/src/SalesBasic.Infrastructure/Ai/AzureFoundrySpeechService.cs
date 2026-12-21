@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Infrastructure.Ai;
 
@@ -40,7 +41,7 @@ public sealed class AzureFoundrySpeechService(
 
     public async Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default)
     {
-        var line = Sanitize(text);
+        var line = SpokenSalesText.ForSpeech(text);
         if (string.IsNullOrWhiteSpace(line))
         {
             return null;
@@ -67,32 +68,47 @@ public sealed class AzureFoundrySpeechService(
     public async Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default)
     {
         var status = await GetStatusAsync(ct);
-        if (!status.Stt || string.IsNullOrWhiteSpace(_sttDeployment))
+        if (!status.Stt)
         {
             return null;
         }
 
+        using var buffer = new MemoryStream();
+        await audio.CopyToAsync(buffer, ct);
+        if (buffer.Length < 64)
+        {
+            return null;
+        }
+
+        var bytes = buffer.ToArray();
+        if (!string.IsNullOrWhiteSpace(_sttDeployment))
+        {
+            var foundry = await ListenFoundryAsync(bytes, contentType, fileName, ct);
+            if (!string.IsNullOrWhiteSpace(foundry))
+            {
+                return foundry;
+            }
+        }
+
+        return await ListenAzureSpeechAsync(bytes, contentType, ct);
+    }
+
+    private async Task<string?> ListenFoundryAsync(byte[] bytes, string contentType, string fileName, CancellationToken ct)
+    {
         var options = settings.Current;
-        if (!options.HasAzureOpenAi)
+        if (!options.HasAzureOpenAi || string.IsNullOrWhiteSpace(_sttDeployment))
         {
             return null;
         }
 
         try
         {
-            using var buffer = new MemoryStream();
-            await audio.CopyToAsync(buffer, ct);
-            if (buffer.Length < 64)
-            {
-                return null;
-            }
-
             var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
             var endpoint = options.EffectiveOpenAiEndpoint.TrimEnd('/');
             foreach (var version in TtsApiVersions)
             {
                 using var form = new MultipartFormDataContent();
-                var file = new ByteArrayContent(buffer.ToArray());
+                var file = new ByteArrayContent(bytes);
                 file.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "audio/webm" : contentType);
                 form.Add(file, "file", string.IsNullOrWhiteSpace(fileName) ? "speech.webm" : fileName);
                 form.Add(new StringContent(_sttDeployment), "model");
@@ -120,6 +136,49 @@ public sealed class AzureFoundrySpeechService(
         return null;
     }
 
+    private async Task<string?> ListenAzureSpeechAsync(byte[] bytes, string contentType, CancellationToken ct)
+    {
+        var options = settings.Current;
+        if (!options.HasAzureSpeech)
+        {
+            return null;
+        }
+
+        try
+        {
+            var region = options.AzureSpeechRegion.Trim();
+            var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
+            var type = string.IsNullOrWhiteSpace(contentType) ? "audio/wav" : contentType;
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=simple");
+            request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Content = new ByteArrayContent(bytes);
+            request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(type.Contains("wav", StringComparison.OrdinalIgnoreCase)
+                ? "audio/wav; codecs=audio/pcm; samplerate=16000"
+                : type);
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Azure Speech listen failed with {Status}", (int)response.StatusCode);
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            if (doc.RootElement.TryGetProperty("DisplayText", out var display))
+            {
+                return display.GetString()?.Trim();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Azure Speech listen failed");
+        }
+
+        return null;
+    }
+
     private async Task<SpeechStatus> ProbeAsync(CancellationToken ct)
     {
         var options = settings.Current;
@@ -139,19 +198,26 @@ public sealed class AzureFoundrySpeechService(
 
         var classic = options.HasAzureSpeech && await ProbeAzureSpeechAsync(ct);
         var tts = !string.IsNullOrWhiteSpace(_ttsDeployment) || classic;
+        var stt = !string.IsNullOrWhiteSpace(_sttDeployment) || classic;
         var provider = !string.IsNullOrWhiteSpace(_ttsDeployment) ? "foundry" : classic ? "azure-speech" : "browser";
+        var sttProvider = !string.IsNullOrWhiteSpace(_sttDeployment) ? "foundry" : classic ? "azure-speech" : "browser";
         var voice = provider == "foundry"
             ? (string.IsNullOrWhiteSpace(options.SpeechVoice) ? "coral" : options.SpeechVoice)
             : provider == "azure-speech"
                 ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice)
                 : "browser";
+        var missing = tts && stt
+            ? null
+            : "Deploy gpt-4o-mini-tts and gpt-4o-mini-transcribe in Azure AI Foundry, or set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.";
 
         return new SpeechStatus
         {
             Tts = tts,
-            Stt = !string.IsNullOrWhiteSpace(_sttDeployment),
+            Stt = stt,
             Provider = provider,
-            Voice = voice
+            SttProvider = sttProvider,
+            Voice = voice,
+            Missing = missing
         };
     }
 
@@ -190,7 +256,7 @@ public sealed class AzureFoundrySpeechService(
             input = text,
             voice,
             response_format = "mp3",
-            instructions = "Speak as a warm, natural sales agent. Calm pace, clear, human, not robotic."
+            instructions = SpokenSalesText.FoundryInstructions()
         });
 
         foreach (var version in versions.Distinct())
@@ -265,26 +331,37 @@ public sealed class AzureFoundrySpeechService(
         {
             var region = options.AzureSpeechRegion.Trim();
             var voice = string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice.Trim();
-            var ssml = $"<speak version='1.0' xml:lang='en-US'><voice name='{System.Security.SecurityElement.Escape(voice)}'>{System.Security.SecurityElement.Escape(text)}</voice></speak>";
-            var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1");
-            request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
-            request.Headers.Add("X-Microsoft-OutputFormat", "audio-24khz-48kbitrate-mono-mp3");
-            request.Content = new StringContent(ssml, Encoding.UTF8, "application/ssml+xml");
-            using var response = await client.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
+            var styled = await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: true), ct);
+            if (styled is not null)
             {
-                return null;
+                return styled;
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-            return bytes.Length < 200 ? null : new SpeechAudio { Bytes = bytes, ContentType = "audio/mpeg" };
+            return await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: false), ct);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Azure Speech TTS failed");
             return null;
         }
+    }
+
+    private async Task<SpeechAudio?> PostAzureSpeechAsync(string region, string key, string ssml, CancellationToken ct)
+    {
+        var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1");
+        request.Headers.Add("Ocp-Apim-Subscription-Key", key);
+        request.Headers.Add("X-Microsoft-OutputFormat", "audio-24khz-48kbitrate-mono-mp3");
+        request.Headers.Add("User-Agent", "SalesBasic");
+        request.Content = new StringContent(ssml, Encoding.UTF8, "application/ssml+xml");
+        using var response = await client.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        return bytes.Length < 200 ? null : new SpeechAudio { Bytes = bytes, ContentType = "audio/mpeg" };
     }
 
     private static IEnumerable<string> Candidates(string configured, params string[] fallbacks)
@@ -303,12 +380,4 @@ public sealed class AzureFoundrySpeechService(
         }
     }
 
-    private static string Sanitize(string text)
-    {
-        var plain = (text ?? string.Empty)
-            .Replace('\n', ' ')
-            .Replace('\r', ' ')
-            .Trim();
-        return plain.Length <= 800 ? plain : plain[..800];
-    }
 }

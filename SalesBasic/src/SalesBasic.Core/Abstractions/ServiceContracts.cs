@@ -7,7 +7,10 @@ public sealed class SpeechStatus
     public bool Tts { get; set; }
     public bool Stt { get; set; }
     public string Provider { get; set; } = "browser";
+    public string SttProvider { get; set; } = "browser";
     public string Voice { get; set; } = string.Empty;
+    /// <summary>What to deploy or configure when neural speech is not ready.</summary>
+    public string? Missing { get; set; }
 }
 
 public sealed class SpeechAudio
@@ -29,6 +32,12 @@ public interface ISessionStore
     Task SaveAsync(ConversationSession session, CancellationToken ct = default);
     Task<ConversationSession?> FindAsync(string sessionId, CancellationToken ct = default);
     Task<IReadOnlyList<ConversationSession>> ListAsync(int take = 50, CancellationToken ct = default);
+}
+
+public interface IBuyerMemoryStore
+{
+    Task<BuyerMemory?> FindAsync(string memoryKey, CancellationToken ct = default);
+    Task SaveAsync(BuyerMemory memory, CancellationToken ct = default);
 }
 
 public interface IKnowledgeSearch
@@ -234,6 +243,6 @@ public sealed class AgentResult
 public interface ICoordinator
 {
     Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default);
-    Task<ChatResponse> StartAsync(string channel = "web", CancellationToken ct = default);
+    Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default);
     Task<HandoffPacket> HandoffAsync(string sessionId, CancellationToken ct = default);
 }

@@ -222,6 +222,22 @@ public static class CustomerSurvey
 
         var values = context
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.StartsWith("Remembered", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Recent conversation", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Buyer:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Agent:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Fact:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Summary:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("This is a spoken turn", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Name:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Email:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Company:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Role:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("People:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Interest:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Pain:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Timeline:", StringComparison.OrdinalIgnoreCase)
+                           && !line.StartsWith("Objection:", StringComparison.OrdinalIgnoreCase))
             .Select(line =>
             {
                 var colon = line.IndexOf(':');

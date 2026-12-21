@@ -39,11 +39,13 @@ public static class InfrastructureServiceCollectionExtensions
             services.AddDbContext<SalesDbContext>(o => o.UseSqlServer(snapshot.SqlConnectionString));
             services.AddSingleton<ISessionStore, SqlSessionStore>();
             services.AddSingleton<ICustomerConnectionStore, SqlCustomerConnectionStore>();
+            services.AddSingleton<IBuyerMemoryStore, SqlBuyerMemoryStore>();
         }
         else
         {
             services.AddSingleton<ISessionStore, FileSessionStore>();
             services.AddSingleton<ICustomerConnectionStore, FileCustomerConnectionStore>();
+            services.AddSingleton<IBuyerMemoryStore, FileBuyerMemoryStore>();
         }
 
         services.AddSingleton<ISalesSignIn, SalesSignInService>();

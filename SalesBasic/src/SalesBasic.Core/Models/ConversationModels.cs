@@ -147,6 +147,12 @@ public sealed class ChatResponse
     public SalesPlay? Play { get; set; }
     /// <summary>New-customer survey card, or the editor when a signed-in seller is changing the questions.</summary>
     public SurveyView? Survey { get; set; }
+    /// <summary>True when this start continued an earlier chat instead of opening a blank one.</summary>
+    public bool Resumed { get; set; }
+    /// <summary>Prior turns to repaint when a chat is resumed.</summary>
+    public IReadOnlyList<ChatMessage> History { get; set; } = [];
+    /// <summary>Short remembered buyer summary, when memory has facts.</summary>
+    public string? MemorySummary { get; set; }
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>

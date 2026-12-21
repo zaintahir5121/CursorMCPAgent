@@ -402,6 +402,7 @@ public sealed class HybridRagAnswerer(
     public async Task<RagAnswer> AnswerAsync(string question, string? vendor, string? buyerContext, CancellationToken ct)
     {
         var detailed = SalesReplyStyle.WantsMoreDetail(question);
+        var spoken = buyerContext?.Contains("This is a spoken turn.", StringComparison.OrdinalIgnoreCase) == true;
         var hits = await search.SearchAsync(question, vendor, top: 6, ct);
         var relevant = hits
             .Where(h => SalesReplyStyle.IsRelevantHit(question, h.Title, h.Snippet, h.Score))
@@ -418,7 +419,7 @@ public sealed class HybridRagAnswerer(
                     SalesReplyStyle.SystemPrompt(detailed, "No approved note matched this question. Answer it yourself as the sales agent."),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
-                    SalesReplyStyle.MaxOutputTokens(detailed));
+                    spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
 
                 if (!string.IsNullOrWhiteSpace(general))
                 {
@@ -447,7 +448,7 @@ public sealed class HybridRagAnswerer(
             SalesReplyStyle.SystemPrompt(detailed, "Approved notes are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer."),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
-            SalesReplyStyle.MaxOutputTokens(detailed));
+            spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
 
         if (!string.IsNullOrWhiteSpace(llm))
         {
@@ -476,7 +477,7 @@ public sealed class HybridRagAnswerer(
     {
         var survey = string.IsNullOrWhiteSpace(buyerContext)
             ? ""
-            : $"\n\nWhat this new customer already told us. Use it when it changes the answer. Do not repeat it as a form.\n{buyerContext}";
+            : $"\n\nWhat this buyer already told us, including earlier turns. Use it when it changes the answer. Do not repeat it as a form.\n{buyerContext}";
         var approved = string.IsNullOrWhiteSpace(notes) ? "" : $"\n\nApproved notes:\n{notes}";
         return $"Customer question: {question}\nVendor focus: {vendor ?? "general"}{survey}{approved}";
     }

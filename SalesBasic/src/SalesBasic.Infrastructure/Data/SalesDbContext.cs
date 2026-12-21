@@ -23,6 +23,13 @@ public sealed class ChatSessionEntity
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public sealed class BuyerMemoryEntity
+{
+    public string MemoryKey { get; set; } = string.Empty;
+    public string Payload { get; set; } = "{}";
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class TenantConnectionEntity
 {
     public string ConnectionId { get; set; } = string.Empty;
@@ -62,6 +69,7 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
 {
     public DbSet<AppUserEntity> Users => Set<AppUserEntity>();
     public DbSet<ChatSessionEntity> ChatSessions => Set<ChatSessionEntity>();
+    public DbSet<BuyerMemoryEntity> BuyerMemories => Set<BuyerMemoryEntity>();
     public DbSet<TenantConnectionEntity> TenantConnections => Set<TenantConnectionEntity>();
     public DbSet<SalesActivityEntity> Activities => Set<SalesActivityEntity>();
     public DbSet<KnowledgeDocumentEntity> KnowledgeDocuments => Set<KnowledgeDocumentEntity>();
@@ -86,6 +94,14 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.ToTable("ChatSessions");
             e.HasKey(x => x.SessionId);
             e.Property(x => x.SessionId).HasMaxLength(64);
+            e.Property(x => x.Payload).HasColumnType("nvarchar(max)");
+        });
+
+        modelBuilder.Entity<BuyerMemoryEntity>(e =>
+        {
+            e.ToTable("BuyerMemories");
+            e.HasKey(x => x.MemoryKey);
+            e.Property(x => x.MemoryKey).HasMaxLength(360);
             e.Property(x => x.Payload).HasColumnType("nvarchar(max)");
         });
 

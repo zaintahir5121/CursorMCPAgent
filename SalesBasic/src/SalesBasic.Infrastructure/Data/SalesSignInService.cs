@@ -156,6 +156,17 @@ public static class SalesDatabaseBootstrap
         }
 
         db.Database.EnsureCreated();
+        db.Database.ExecuteSqlRaw("""
+            IF OBJECT_ID(N'dbo.BuyerMemories', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.BuyerMemories
+                (
+                    MemoryKey nvarchar(360) NOT NULL CONSTRAINT PK_BuyerMemories PRIMARY KEY,
+                    Payload nvarchar(max) NOT NULL,
+                    UpdatedAt datetimeoffset NOT NULL
+                );
+            END
+            """);
         var options = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<SalesBasicOptions>>().Value;
         if (options.AllowDevLogin)
         {

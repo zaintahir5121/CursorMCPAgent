@@ -22,7 +22,7 @@ public sealed class SalesBasicMcpTools(
     [McpServerTool(Name = "discovery_start"), Description("Start a new SalesBasic discovery conversation for web/Teams/Copilot clients.")]
     public async Task<string> DiscoveryStart(string channel = "mcp", CancellationToken ct = default)
     {
-        var response = await coordinator.StartAsync(channel, ct);
+        var response = await coordinator.StartAsync(channel, ct: ct);
         return JsonSerializer.Serialize(response, JsonOptions);
     }
 
@@ -178,7 +178,7 @@ public sealed class SalesBasicMcpTools(
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
-            var started = await coordinator.StartAsync("mcp", ct);
+            var started = await coordinator.StartAsync("mcp", ct: ct);
             sessionId = started.SessionId;
         }
 
@@ -215,7 +215,7 @@ public sealed class SalesBasicMcpTools(
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
-            sessionId = (await coordinator.StartAsync("mcp-form", ct)).SessionId;
+            sessionId = (await coordinator.StartAsync("mcp-form", ct: ct)).SessionId;
         }
 
         var response = await coordinator.HandleAsync(new ChatRequest

@@ -28,39 +28,84 @@ public sealed class SalesCoordinator(
     IPlanviewTenantClient planviewTenant,
     ICatalogueService catalogue,
     ISurveyStore surveys,
+    IBuyerMemoryStore memories,
     IOptions<SalesBasicOptions> options,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
     private readonly SalesBasicOptions _options = options.Value;
 
-    public async Task<ChatResponse> StartAsync(string channel = "web", CancellationToken ct = default)
+    public async Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            var existing = await sessions.FindAsync(sessionId, ct);
+            if (existing is not null && existing.Messages.Count > 0)
+            {
+                existing.Metadata["channel"] = channel;
+                await LoadBuyerMemoryAsync(existing, buyerEmail, ct);
+                var last = existing.Messages.LastOrDefault(m => string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase));
+                var resumed = ToResponse(
+                    existing,
+                    last?.Content ?? "Welcome back. Ask me anything, or we can book the next step.",
+                    last?.Agent ?? "sdr",
+                    last?.QuickReplies ?? SuggestionGuide.Welcome(),
+                    costMonitor.Record("resume", 0, 20));
+                resumed.Resumed = true;
+                resumed.History = existing.Messages.TakeLast(40).ToList();
+                resumed.MemorySummary = existing.Metadata.GetValueOrDefault("buyer-summary");
+                resumed.GuideUrl = null;
+                return resumed;
+            }
+        }
+
         var session = await sessions.GetOrCreateAsync(null, ct);
         session.Metadata["channel"] = channel;
         session.Stage = ConversationStage.Greeting;
         session.ActiveGoal = SdrGoal.Engage;
+        var memory = await LoadBuyerMemoryAsync(session, buyerEmail, ct);
 
         var afterHours = IsAfterHours();
+        var welcomeText = memory is not null && !string.IsNullOrWhiteSpace(memory.Summary)
+            ? BuyerConversation.ReturningGreeting(memory, _options.CompanyName)
+            : $"Hi, I'm Sales Basic, your AG ONE agent for {_options.CompanyName}. Ask about Salesforce, Planview, what to buy, or a meeting.";
+        if (afterHours)
+        {
+            welcomeText += " The sales team is offline. I can still answer and book a time.";
+        }
+
         var welcome = new ChatMessage
         {
             Role = "assistant",
             Agent = "sdr",
-            Content = $"Hi, I'm Sales Basic, your AG ONE agent for {_options.CompanyName}. Ask about Salesforce, Planview, what to buy, or a meeting.\n\n" +
-                      (afterHours
-                          ? "_The sales team is offline. I can still answer and book a time._"
-                          : string.Empty),
+            Content = welcomeText,
             QuickReplies = SuggestionGuide.Welcome()
         };
         session.Messages.Add(welcome);
         session.Stage = ConversationStage.Discovery;
         await sessions.SaveAsync(session, ct);
+        await PersistBuyerMemoryAsync(session, ct);
         var start = ToResponse(session, welcome.Content, "sdr", welcome.QuickReplies ?? [], costMonitor.Record("start", 0, 50));
         start.GuideUrl = null;
         start.ConnectActions = [];
+        start.MemorySummary = memory?.Summary;
         return start;
     }
 
     public async Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default)
+    {
+        var response = await HandleTurnAsync(request, ct);
+        await PersistBuyerMemoryAsync(response.SessionId, ct);
+        var session = await sessions.FindAsync(response.SessionId, ct);
+        response.MemorySummary = session?.Metadata.GetValueOrDefault("buyer-summary");
+        if (!string.IsNullOrWhiteSpace(response.Prospect.Email) || !string.IsNullOrWhiteSpace(response.Prospect.Company))
+        {
+            response.Prospect = session?.Prospect ?? response.Prospect;
+        }
+
+        return response;
+    }
+
+    private async Task<ChatResponse> HandleTurnAsync(ChatRequest request, CancellationToken ct = default)
     {
         var session = await sessions.GetOrCreateAsync(request.SessionId, ct);
         ApplyRequestContext(session, request);
@@ -87,6 +132,7 @@ public sealed class SalesCoordinator(
         }
 
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
+        await LoadBuyerMemoryAsync(session, session.Prospect.Email, ct);
         var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
@@ -377,6 +423,12 @@ public sealed class SalesCoordinator(
 
         var governance = costMonitor.Record(result.Agent, EstimateTokens(result.Reply) / 2, EstimateTokens(result.Reply));
         var response = ToResponse(session, result.Reply, result.Agent, result.QuickReplies, governance, ready: session.Meeting is not null || session.CrmLeadId is not null);
+        if (session.Messages.Count > 0)
+        {
+            session.Messages[^1].Content = response.Reply;
+        }
+
+        await sessions.SaveAsync(session, ct);
         response.ConnectActions = result.ConnectActions;
         response.GuideUrl = result.GuideUrl;
         return await WithSurvey(response, session, ct);
@@ -1202,6 +1254,106 @@ public sealed class SalesCoordinator(
 
     private static int EstimateTokens(string text) => Math.Max(1, text.Length / 4);
 
+    private static string LimitForChannel(string text, bool spoken)
+    {
+        var limited = SalesReplyStyle.Limit(text, detailed: false);
+        if (!spoken || text.Length <= 280)
+        {
+            return spoken && text.Length <= 280 ? text.Trim() : limited;
+        }
+
+        var flat = string.Join(' ', text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Select(part => part.Trim()));
+        if (flat.Length <= 280)
+        {
+            return flat;
+        }
+
+        var end = flat.LastIndexOfAny(['.', '!', '?'], 279);
+        return end >= 40 ? flat[..(end + 1)].Trim() : limited;
+    }
+
+    private async Task<BuyerMemory?> LoadBuyerMemoryAsync(ConversationSession session, string? buyerEmail, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) && !string.IsNullOrWhiteSpace(buyerEmail))
+        {
+            session.Prospect.Email = buyerEmail.Trim();
+        }
+
+        BuyerMemory? memory = null;
+        foreach (var key in MemoryKeys(session))
+        {
+            memory = await memories.FindAsync(key, ct);
+            if (memory is not null)
+            {
+                break;
+            }
+        }
+
+        if (memory is null)
+        {
+            session.Metadata["buyer-context"] = BuyerConversation.PromptContext(session, null);
+            return null;
+        }
+
+        BuyerConversation.Apply(memory, session);
+        session.Metadata["buyer-summary"] = memory.Summary;
+        session.Metadata["buyer-context"] = BuyerConversation.PromptContext(session, memory);
+        return memory;
+    }
+
+    private async Task PersistBuyerMemoryAsync(string sessionId, CancellationToken ct)
+    {
+        var session = await sessions.FindAsync(sessionId, ct);
+        if (session is not null)
+        {
+            await PersistBuyerMemoryAsync(session, ct);
+        }
+    }
+
+    private async Task PersistBuyerMemoryAsync(ConversationSession session, CancellationToken ct)
+    {
+        BuyerMemory? existing = null;
+        foreach (var key in MemoryKeys(session))
+        {
+            existing = await memories.FindAsync(key, ct);
+            if (existing is not null)
+            {
+                break;
+            }
+        }
+
+        var memory = BuyerConversation.Capture(existing, session);
+        await memories.SaveAsync(memory, ct);
+
+        var sessionKey = "session:" + session.SessionId;
+        if (!string.Equals(memory.MemoryKey, sessionKey, StringComparison.OrdinalIgnoreCase))
+        {
+            var sessionCopy = BuyerConversation.Capture(existing, session);
+            sessionCopy.MemoryKey = sessionKey;
+            await memories.SaveAsync(sessionCopy, ct);
+        }
+
+        session.Metadata["buyer-summary"] = memory.Summary;
+        session.Metadata["buyer-context"] = BuyerConversation.PromptContext(session, memory);
+        await sessions.SaveAsync(session, ct);
+    }
+
+    private static IEnumerable<string> MemoryKeys(ConversationSession session)
+    {
+        var email = BuyerConversation.EmailKey(session.Prospect.Email);
+        if (email is not null)
+        {
+            yield return email;
+        }
+
+        if (!string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            yield return "company:" + session.Prospect.Company.Trim().ToLowerInvariant();
+        }
+
+        yield return "session:" + session.SessionId;
+    }
+
     private async Task RememberLeadAsync(ConversationSession session, string message, CancellationToken ct)
     {
         if (!session.Metadata.ContainsKey("agone-note"))
@@ -1322,22 +1474,24 @@ public sealed class SalesCoordinator(
     {
         var lastUser = session.Messages.LastOrDefault(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase))?.Content;
         var detailed = SalesReplyStyle.WantsMoreDetail(lastUser);
+        var spoken = string.Equals(session.Metadata.GetValueOrDefault("channel"), "voice", StringComparison.OrdinalIgnoreCase);
         var product = agent is "knowledge" or "pitch" or "licensing" or "recommendation";
         var body = SalesReplyStyle.AsPlainChat(reply);
         if (product && !detailed)
         {
-            body = SalesReplyStyle.Limit(body, detailed: false);
+            body = LimitForChannel(body, spoken);
         }
 
         var combined = WithLeadNotes(session, body);
-        if (!product || detailed || combined.Length <= 200
+        var budget = spoken ? 280 : 200;
+        if (!product || detailed || combined.Length <= budget
             || combined.Contains("qualifies", StringComparison.OrdinalIgnoreCase)
             || combined.Contains("not created", StringComparison.OrdinalIgnoreCase))
         {
             return combined;
         }
 
-        return SalesReplyStyle.Limit(combined, detailed: false);
+        return LimitForChannel(combined, spoken);
     }
 
     private static ChatResponse ToResponse(

@@ -49,7 +49,7 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
             _ => DetectVendor(userMessage)
         };
 
-        var answer = await rag.AnswerAsync(userMessage, vendor, session.Metadata.GetValueOrDefault("survey-context"), ct);
+        var answer = await rag.AnswerAsync(userMessage, vendor, session.Metadata.GetValueOrDefault("buyer-context") ?? BuyerConversation.PromptContext(session, null), ct);
         logger.LogInformation("RAG mode={Mode} llm={Llm} citations={Count} session={SessionId}",
             answer.Mode, answer.UsedLlm, answer.Citations.Count, session.SessionId);
 

@@ -76,13 +76,15 @@ public static class SalesReplyStyle
     {
         var length = detailed
             ? "The customer asked for more detail. Use two short paragraphs. Stay under 120 words."
-            : "Answer in one or two short sentences. Stay under 200 characters. Do not add a second topic.";
+            : "Answer in one or two short sentences. Stay under 200 characters unless this is a spoken turn, which may use 280 characters. Do not add a second topic.";
 
         return $"""
             You are Sales Basic, the AG ONE sales agent for Salesforce and Planview. AG ONE grows sales on the products the customer already runs. Sound like a seller talking to a customer: specific, warm, and easy to read.
             When approved notes mention AG ONE, use them. Do not invent AG ONE product names, prices, or features that are not in the notes.
             {focus}
             Answer the question they actually asked. Every sentence stays on that topic.
+            If remembered buyer facts or earlier turns are included, treat them as true. Refer to them naturally. Do not ask again for a name, company, pain, timeline, or email that is already remembered.
+            When the buyer has a clear pain and is still exploring, connect the answer to that pain and leave one natural opening to book a meeting or match a package.
             Never say you do not have information, a handbook, RAG, coverage, or that you cannot help. If the notes are thin or off-topic, answer from Salesforce and Planview product knowledge a seller would use.
             Use approved notes only when they clearly match the question. Ignore notes that do not.
             Do not invent live CRM rows, contract prices, or tenant records that were not provided.
@@ -92,7 +94,7 @@ public static class SalesReplyStyle
             """;
     }
 
-    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 80;
+    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 120;
 
     /// <summary>
     /// Product answers stay within 200 characters unless the customer asked for more.

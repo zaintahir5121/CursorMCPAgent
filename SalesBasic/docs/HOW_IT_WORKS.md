@@ -150,14 +150,16 @@ Without these: local hash embeddings + keyword retrieval still answer from files
 
 ### Azure Foundry speech (talking agent)
 
+Full setup, including Foundry deployments, Azure Speech, memory, and the status check: [`SPEAKING_AVATAR.md`](SPEAKING_AVATAR.md).
+
 | Secret | Where to get it |
 |--------|-----------------|
 | `AZURE_OPENAI_TTS_DEPLOYMENT` | Azure AI Foundry → **Deployments** → deploy `gpt-4o-mini-tts`. Name it `salesbasic-tts` or leave the app to find that name |
 | `AZURE_OPENAI_STT_DEPLOYMENT` | Same → deploy `gpt-4o-mini-transcribe`. Name it `salesbasic-stt` |
 | `AZURE_OPENAI_TTS_VOICE` | Optional. Default `coral` |
-| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | Optional Azure AI Speech resource, used if Foundry TTS is not deployed. Voice default `en-US-AvaNeural` |
+| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | Optional Azure AI Speech resource. Used for speak and listen when Foundry speech is not deployed. Voice default `en-US-AvaNeural` |
 
-The chat calls `/api/speech/speak` after sign-in. The portrait mouth follows the neural audio. If speech is not deployed, the browser voice is used.
+The portrait sits at the top of the chat. **Speak with Sales Basic** calls `/api/speech/listen` and `/api/speech/speak` after sign-in. The mouth follows the neural audio. If speech is not deployed, the browser voice is used. Buyer memory is stored with the chat session and recalled on the next visit.
 
 ### Azure AI Search (vector index)
 
@@ -245,7 +247,10 @@ Docs: [Microsoft Graph calendar](https://learn.microsoft.com/graph/api/resources
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | `/api/chat/start` | Start SDR session |
+| POST | `/api/chat/start` | Start or resume the SDR session. Pass `sessionId` to continue, and `buyerEmail` to recall that buyer |
+| GET | `/api/speech/status` | Neural speak and listen readiness |
+| POST | `/api/speech/speak` | Neural audio for the current answer |
+| POST | `/api/speech/listen` | Transcript of the buyer's recorded question |
 | POST | `/api/chat/message` | Continue conversation |
 | POST | `/api/documents/upload` | Index handbook PDF |
 | POST | `/api/connections/salesforce/start` | Begin SF admin consent |

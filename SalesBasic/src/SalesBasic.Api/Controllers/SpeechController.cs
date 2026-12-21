@@ -16,7 +16,8 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
         var audio = await speech.SpeakAsync(body.Text ?? string.Empty, ct);
         if (audio is null)
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Neural speech is not ready. Deploy gpt-4o-mini-tts in Azure Foundry, or set Azure Speech." });
+            var status = await speech.GetStatusAsync(ct);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = status.Missing ?? "Neural speech is not ready." });
         }
 
         return File(audio.Bytes, audio.ContentType);
@@ -35,7 +36,8 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
         var text = await speech.ListenAsync(stream, file.ContentType, file.FileName, ct);
         if (string.IsNullOrWhiteSpace(text))
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Neural listen is not ready." });
+            var status = await speech.GetStatusAsync(ct);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = status.Missing ?? "Neural listen is not ready." });
         }
 
         return Ok(new { text });

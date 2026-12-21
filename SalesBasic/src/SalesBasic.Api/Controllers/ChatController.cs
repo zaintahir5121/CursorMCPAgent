@@ -14,8 +14,12 @@ public sealed class ChatController(
     IOptions<SalesBasicOptions> options) : ControllerBase
 {
     [HttpPost("start")]
-    public Task<ChatResponse> Start([FromQuery] string channel = "web", CancellationToken ct = default) =>
-        coordinator.StartAsync(channel, ct);
+    public Task<ChatResponse> Start(
+        [FromQuery] string channel = "web",
+        [FromQuery] string? sessionId = null,
+        [FromQuery] string? buyerEmail = null,
+        CancellationToken ct = default) =>
+        coordinator.StartAsync(channel, sessionId, buyerEmail, ct);
 
     [HttpPost("message")]
     public Task<ChatResponse> Message([FromBody] ChatRequest request, CancellationToken ct = default)
