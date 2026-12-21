@@ -1200,8 +1200,8 @@ body.piper-home .widget-messages { flex: 1 1 auto; min-height: 0; }
 .agent-call[hidden] { display: none !important; }
 .agent-call {
   position: relative;
-  flex: 0 0 200px;
-  width: 200px;
+  flex: 0 0 220px;
+  width: 220px;
   align-self: flex-end;
   z-index: 2;
   margin: 0;
@@ -1382,6 +1382,6 @@ body.piper-home .widget-messages { flex: 1 1 auto; min-height: 0; }
   .deal-card { margin-top: 0; }
   .chat-main { height: auto; min-height: 70vh; }
   .chat-stage { flex-direction: column; }
-  .agent-call { width: min(200px, 46vw); flex-basis: min(200px, 46vw); }
+  .agent-call { width: min(220px, 46vw); flex-basis: min(220px, 46vw); }
   .composer button.talk-agent { font-size: 0.72rem; padding: 0 8px; }
 }

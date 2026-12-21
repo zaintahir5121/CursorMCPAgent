@@ -2,6 +2,27 @@ using SalesBasic.Core.Models;
 
 namespace SalesBasic.Core.Abstractions;
 
+public sealed class SpeechStatus
+{
+    public bool Tts { get; set; }
+    public bool Stt { get; set; }
+    public string Provider { get; set; } = "browser";
+    public string Voice { get; set; } = string.Empty;
+}
+
+public sealed class SpeechAudio
+{
+    public byte[] Bytes { get; set; } = [];
+    public string ContentType { get; set; } = "audio/mpeg";
+}
+
+public interface ISpeechService
+{
+    Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default);
+    Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default);
+    Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default);
+}
+
 public interface ISessionStore
 {
     Task<ConversationSession> GetOrCreateAsync(string? sessionId, CancellationToken ct = default);

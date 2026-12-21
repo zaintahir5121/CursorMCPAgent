@@ -51,6 +51,16 @@ public sealed class SalesBasicOptions
     public string EmbeddingDeployment { get; set; } = "text-embedding-3-large";
     public string FoundryEndpoint { get; set; } = string.Empty; // alias
     public string FoundryDeployment { get; set; } = "gpt-4.2";
+    /// <summary>Foundry text-to-speech deployment. Empty tries salesbasic-tts, then gpt-4o-mini-tts.</summary>
+    public string SpeechTtsDeployment { get; set; } = string.Empty;
+    /// <summary>Foundry speech-to-text deployment. Empty tries salesbasic-stt, then gpt-4o-mini-transcribe.</summary>
+    public string SpeechSttDeployment { get; set; } = string.Empty;
+    /// <summary>Neural voice for Foundry TTS. coral is a warm female sales voice.</summary>
+    public string SpeechVoice { get; set; } = "coral";
+    /// <summary>Optional Azure AI Speech resource key. Used when Foundry TTS is not deployed.</summary>
+    public string AzureSpeechKey { get; set; } = string.Empty;
+    public string AzureSpeechRegion { get; set; } = string.Empty;
+    public string AzureSpeechVoice { get; set; } = "en-US-AvaNeural";
 
     // Azure AI Search
     public string AzureSearchEndpoint { get; set; } = string.Empty;
@@ -94,6 +104,10 @@ public sealed class SalesBasicOptions
     public bool HasAzureOpenAi =>
         !string.IsNullOrWhiteSpace(AzureOpenAiApiKey) &&
         !string.IsNullOrWhiteSpace(EffectiveOpenAiEndpoint);
+
+    public bool HasAzureSpeech =>
+        !string.IsNullOrWhiteSpace(AzureSpeechKey) &&
+        !string.IsNullOrWhiteSpace(AzureSpeechRegion);
 
     public bool HasAzureSearch =>
         !string.IsNullOrWhiteSpace(AzureSearchEndpoint) &&

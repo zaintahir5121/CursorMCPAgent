@@ -21,6 +21,12 @@ MapSecret(builder.Configuration, "AZURE_OPENAI_ENDPOINT", "SalesBasic:AzureOpenA
 MapSecret(builder.Configuration, "AZURE_OPENAI_API_KEY", "SalesBasic:AzureOpenAiApiKey");
 MapSecret(builder.Configuration, "AZURE_OPENAI_CHAT_DEPLOYMENT", "SalesBasic:ChatDeployment");
 MapSecret(builder.Configuration, "AZURE_OPENAI_EMBEDDING_DEPLOYMENT", "SalesBasic:EmbeddingDeployment");
+MapSecret(builder.Configuration, "AZURE_OPENAI_TTS_DEPLOYMENT", "SalesBasic:SpeechTtsDeployment");
+MapSecret(builder.Configuration, "AZURE_OPENAI_STT_DEPLOYMENT", "SalesBasic:SpeechSttDeployment");
+MapSecret(builder.Configuration, "AZURE_OPENAI_TTS_VOICE", "SalesBasic:SpeechVoice");
+MapSecret(builder.Configuration, "AZURE_SPEECH_KEY", "SalesBasic:AzureSpeechKey");
+MapSecret(builder.Configuration, "AZURE_SPEECH_REGION", "SalesBasic:AzureSpeechRegion");
+MapSecret(builder.Configuration, "AZURE_SPEECH_VOICE", "SalesBasic:AzureSpeechVoice");
 MapSecret(builder.Configuration, "AZURE_SEARCH_ENDPOINT", "SalesBasic:AzureSearchEndpoint");
 MapSecret(builder.Configuration, "AZURE_SEARCH_API_KEY", "SalesBasic:AzureSearchApiKey");
 MapSecret(builder.Configuration, "AZURE_SEARCH_INDEX_NAME", "SalesBasic:AzureSearchIndexName");
@@ -183,6 +189,7 @@ app.MapGet("/api/health", (IIntegrationSettings settings) =>
         integrations = new
         {
             azureOpenAi = live.HasAzureOpenAi,
+            azureSpeech = live.HasAzureSpeech,
             azureSearch = live.HasAzureSearch,
             salesforceOAuthApp = live.HasSalesforceOAuthApp,
             salesforceGlobalRefresh = live.HasSalesforce,

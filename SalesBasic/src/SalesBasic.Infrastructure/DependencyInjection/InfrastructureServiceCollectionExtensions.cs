@@ -49,6 +49,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpClient(nameof(TeamsSalesNotifier));
         services.AddHttpClient(nameof(GraphOutboundEmailService));
         services.AddHttpClient(nameof(AzureOpenAiClient));
+        services.AddHttpClient(nameof(AzureFoundrySpeechService), client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient(nameof(SalesforceCustomerLookup));
         services.AddHttpClient(nameof(GraphMeetingScheduler));
         services.AddHttpClient(nameof(CalendlyBookingService), client => client.Timeout = TimeSpan.FromSeconds(8));
@@ -57,6 +58,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton<IIntegrationSettings, IntegrationSettingsService>();
         services.AddSingleton<AzureOpenAiClient>();
+        services.AddSingleton<ISpeechService, AzureFoundrySpeechService>();
         services.AddSingleton<HybridKnowledgeSearch>();
         services.AddSingleton<IKnowledgeSearch>(sp => sp.GetRequiredService<HybridKnowledgeSearch>());
         services.AddSingleton<IDocumentIngester, HandbookDocumentIngester>();

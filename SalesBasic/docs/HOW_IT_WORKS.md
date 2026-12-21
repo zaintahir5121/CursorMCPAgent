@@ -148,6 +148,17 @@ Put secrets only in [Apps > App Secrets](https://cursor.com/dashboard/apps/secur
 
 Without these: local hash embeddings + keyword retrieval still answer from files/uploads.
 
+### Azure Foundry speech (talking agent)
+
+| Secret | Where to get it |
+|--------|-----------------|
+| `AZURE_OPENAI_TTS_DEPLOYMENT` | Azure AI Foundry → **Deployments** → deploy `gpt-4o-mini-tts`. Name it `salesbasic-tts` or leave the app to find that name |
+| `AZURE_OPENAI_STT_DEPLOYMENT` | Same → deploy `gpt-4o-mini-transcribe`. Name it `salesbasic-stt` |
+| `AZURE_OPENAI_TTS_VOICE` | Optional. Default `coral` |
+| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | Optional Azure AI Speech resource, used if Foundry TTS is not deployed. Voice default `en-US-AvaNeural` |
+
+The chat calls `/api/speech/speak` after sign-in. The portrait mouth follows the neural audio. If speech is not deployed, the browser voice is used.
+
 ### Azure AI Search (vector index)
 
 | Secret | Where to get it |

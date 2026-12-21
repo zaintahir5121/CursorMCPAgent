@@ -733,6 +733,14 @@
     let visemeFrom = "rest";
     let visemeMix = 1;
     let lips = { text: "", index: 0, at: 0 };
+    let neuralReady = false;
+    let neuralChecked = false;
+    let player = null;
+    let playerUrl = null;
+    let audioCtx = null;
+    let analyser = null;
+    let audioLevel = 0;
+    const levelBuf = new Uint8Array(256);
     const greeting = "Hi. I'm Sales Basic, the A G One sales agent. Ask me about Salesforce, Planview, what to buy, or a meeting.";
 
     function setMode(mode) {
@@ -796,15 +804,33 @@
       stampMouth(frameFor(viseme), visemeMix);
     }
 
+    function readAudioLevel() {
+      if (!analyser || !speaking) {
+        audioLevel *= 0.7;
+        return audioLevel;
+      }
+      analyser.getByteTimeDomainData(levelBuf);
+      let sum = 0;
+      for (let i = 0; i < levelBuf.length; i++) {
+        const n = (levelBuf[i] - 128) / 128;
+        sum += n * n;
+      }
+      const rms = Math.sqrt(sum / levelBuf.length);
+      audioLevel = audioLevel * 0.55 + rms * 0.45;
+      return audioLevel;
+    }
+
     function renderMouth(now) {
+      const level = readAudioLevel();
       let name = speaking && lips.text ? shapeFor(lips.text, lips.index) : "rest";
+      if (analyser && speaking && level < 0.018) name = "rest";
       if (name === "hold") name = viseme === "rest" ? "E" : viseme;
       if (name !== viseme) {
         visemeFrom = viseme;
         viseme = name;
-        visemeMix = 0;
+        visemeMix = 0.35;
       }
-      visemeMix = Math.min(1, visemeMix + 0.12);
+      visemeMix = Math.min(1, visemeMix + 0.16);
       if (face) face.dataset.viseme = viseme;
       paintFace();
       if (speaking && lips.text) {
@@ -952,33 +978,101 @@
       if (gen !== speakGen || !speaking) return;
       speaking = false;
       lips = { text: "", index: 0, at: 0 };
+      audioLevel = 0;
       if (speakTimer) clearTimeout(speakTimer);
       speakTimer = null;
       if (open && !muted && !busy && !micBlocked) startListen();
     }
 
-    function sayNext(gen, queue) {
-      if (gen !== speakGen) return;
-      const line = queue.shift();
-      if (!line) {
-        finishSpeaking(gen);
-        return;
+    function stopNeural() {
+      if (player) {
+        try { player.pause(); } catch { /* already stopped */ }
+        player.removeAttribute("src");
+        try { player.load(); } catch { /* ignore */ }
       }
-      speaking = true;
-      setMode("speaking");
-      setCaption(line);
-      lips = { text: line, index: 0, at: performance.now() };
-      ensureLoop();
-      let moved = false;
+      if (playerUrl) {
+        URL.revokeObjectURL(playerUrl);
+        playerUrl = null;
+      }
+    }
+
+    async function ensureSpeechStatus() {
+      if (neuralChecked) return neuralReady;
+      neuralChecked = true;
+      try {
+        const res = await fetch("/api/speech/status", { credentials: "include" });
+        if (!res.ok) return false;
+        const data = await res.json();
+        neuralReady = !!data.tts;
+      } catch {
+        neuralReady = false;
+      }
+      return neuralReady;
+    }
+
+    function armAnalyser(audio) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      if (!analyser) {
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        try {
+          const source = audioCtx.createMediaElementSource(audio);
+          source.connect(analyser);
+          analyser.connect(audioCtx.destination);
+        } catch {
+          analyser = null;
+        }
+      }
+    }
+
+    async function speakNeural(gen, line) {
+      const res = await fetch("/api/speech/speak", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: line })
+      });
+      if (!res.ok) throw new Error("neural-speech");
+      const blob = await res.blob();
+      if (gen !== speakGen) return;
+      stopNeural();
+      player = player || new Audio();
+      playerUrl = URL.createObjectURL(blob);
+      player.src = playerUrl;
+      armAnalyser(player);
       const started = performance.now();
-      const minHold = Math.min(2600, 480 + line.length * 26);
-      const done = () => {
-        if (moved || gen !== speakGen) return;
-        moved = true;
-        if (speakTimer) clearTimeout(speakTimer);
-        const wait = Math.max(140, minHold - (performance.now() - started));
-        speakTimer = setTimeout(() => sayNext(gen, queue), wait);
-      };
+      await player.play();
+      await new Promise((resolve) => {
+        const tick = () => {
+          if (gen !== speakGen) {
+            resolve();
+            return;
+          }
+          if (player && player.duration && Number.isFinite(player.duration)) {
+            const ratio = Math.min(1, player.currentTime / player.duration);
+            lips.index = Math.min(line.length - 1, Math.floor(ratio * line.length));
+            lips.at = performance.now();
+          }
+          if (!player || player.ended || player.paused) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(tick);
+        };
+        player.onended = () => resolve();
+        player.onerror = () => resolve();
+        tick();
+        speakTimer = setTimeout(resolve, Math.max(8000, 900 + line.length * 80));
+      });
+      if (gen === speakGen && performance.now() - started < 200) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
+
+    function speakBrowser(gen, line, done) {
       if (!window.speechSynthesis) {
         speakTimer = setTimeout(done, Math.min(4200, 700 + line.length * 42));
         return;
@@ -1001,11 +1095,51 @@
       window.speechSynthesis.speak(utter);
     }
 
+    async function sayNext(gen, queue) {
+      if (gen !== speakGen) return;
+      const line = queue.shift();
+      if (!line) {
+        finishSpeaking(gen);
+        return;
+      }
+      speaking = true;
+      setMode("speaking");
+      setCaption(line);
+      lips = { text: line, index: 0, at: performance.now() };
+      ensureLoop();
+      let moved = false;
+      const started = performance.now();
+      const minHold = Math.min(2600, 480 + line.length * 26);
+      const done = () => {
+        if (moved || gen !== speakGen) return;
+        moved = true;
+        if (speakTimer) clearTimeout(speakTimer);
+        const wait = Math.max(140, minHold - (performance.now() - started));
+        speakTimer = setTimeout(() => sayNext(gen, queue), wait);
+      };
+      const neural = await ensureSpeechStatus();
+      if (gen !== speakGen) return;
+      if (neural) {
+        try {
+          await speakNeural(gen, line);
+          if (gen !== speakGen) return;
+          moved = true;
+          if (speakTimer) clearTimeout(speakTimer);
+          speakTimer = setTimeout(() => sayNext(gen, queue), 120);
+          return;
+        } catch {
+          neuralReady = false;
+        }
+      }
+      speakBrowser(gen, line, done);
+    }
+
     function speak(text) {
       const plain = spokenText(text);
       if (!plain || !open) return;
       const gen = ++speakGen;
       if (speakTimer) clearTimeout(speakTimer);
+      stopNeural();
       speakStartedAt = Date.now();
       speaking = true;
       if (!listening) startListen();
@@ -1026,6 +1160,7 @@
       visemeMix = 1;
       paintFace();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
+      stopNeural();
       stopListen();
       if (panel) panel.hidden = true;
       if (talkBtn) talkBtn.setAttribute("aria-pressed", "false");
@@ -1040,7 +1175,8 @@
       if (panel) panel.hidden = false;
       if (talkBtn) talkBtn.setAttribute("aria-pressed", "true");
       ensureLoop();
-      speak(greeting);
+      neuralChecked = false;
+      ensureSpeechStatus().finally(() => speak(greeting));
     }
 
     talkBtn?.addEventListener("click", () => {
@@ -1062,6 +1198,7 @@
     window.addEventListener("pagehide", () => {
       stopListen();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
+      stopNeural();
     });
 
     return {
@@ -1073,6 +1210,7 @@
         speaking = false;
         lips = { text: "", index: 0, at: 0 };
         if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopNeural();
         stopListen();
       },
       hold() {
