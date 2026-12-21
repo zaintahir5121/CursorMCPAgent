@@ -1,6 +1,6 @@
 # Speaking avatar with Azure Speech and Foundry
 
-This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. The microphone on that portrait listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
+This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. Minimize and maximize signs on the portrait change its size. The microphone on that portrait listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
 
 The face and mouth are drawn in the browser. Azure does not need a talking-avatar video service for this. What Azure must provide is:
 

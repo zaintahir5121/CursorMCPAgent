@@ -1520,7 +1520,11 @@ body.piper-home .composer-main {
 body.piper-home .composer-shell { min-width: 0; width: 100%; }
 body.piper-home .composer input { min-width: 0; }
 body.piper-home .composer .agent-call {
-  display: block;
+  display: grid;
+  grid-template-columns: auto;
+  justify-items: end;
+  align-items: end;
+  gap: 4px;
   width: auto;
   margin: 0;
   padding: 0;
@@ -1528,6 +1532,29 @@ body.piper-home .composer .agent-call {
   border: 0;
   border-radius: 0;
   flex: 0 0 auto;
+}
+body.piper-home .composer .agent-window-controls {
+  display: flex;
+  gap: 4px;
+}
+body.piper-home .composer .agent-size {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(31, 80, 175, 0.22);
+  border-radius: 6px;
+  background: #fff;
+  color: #1f50af;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+body.piper-home .composer .agent-size[aria-pressed="true"] {
+  background: #1f50af;
+  color: #fff;
+  border-color: #1f50af;
 }
 body.piper-home .composer .agent-frame {
   width: 112px;
@@ -1607,6 +1634,56 @@ body.piper-home .composer .agent-close {
   body.piper-home .composer #sendBtn {
     width: 44px;
     height: 44px;
+  }
+  body.piper-home .composer .agent-size {
+    width: 20px;
+    height: 20px;
+    font-size: 0.85rem;
+  }
+}
+body.piper-home .composer .agent-call[data-size="min"] .agent-frame {
+  width: 64px;
+  height: 64px;
+  max-width: 64px;
+  max-height: 64px;
+  border-radius: 50%;
+}
+body.piper-home .composer .agent-call[data-size="min"] .agent-stage {
+  border-radius: 50%;
+  object-position: center 16%;
+}
+body.piper-home .composer .agent-call[data-size="min"] .agent-speak {
+  width: 22px;
+  height: 22px;
+  right: 1px;
+  bottom: 1px;
+}
+body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
+  width: 168px;
+  height: min(224px, 34vh);
+  max-width: 168px;
+  max-height: min(224px, 34vh);
+}
+@media (max-width: 720px) {
+  body.piper-home .composer .agent-call[data-size="min"] .agent-frame {
+    width: 56px;
+    height: 56px;
+    max-width: 56px;
+    max-height: 56px;
+  }
+  body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
+    width: 112px;
+    height: 148px;
+    max-width: 112px;
+    max-height: 148px;
+  }
+}
+@media (max-height: 700px) {
+  body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
+    width: 132px;
+    height: min(176px, 32vh);
+    max-width: 132px;
+    max-height: min(176px, 32vh);
   }
 }
 
