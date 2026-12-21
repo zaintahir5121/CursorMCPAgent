@@ -29,6 +29,9 @@ public static class ConversationGuard
         "license", "licence", "pricing", "quote", "package", "edition",
         "renewal", "subscription", "meeting", "book a meeting", "talk to sales",
         "sales team", "handoff", "compliance", "workforce",
+        "speak to a human", "talk to a human", "talk to a person", "human agent",
+        "connect to the person", "connect me to a person", "connect to a person",
+        "call me", "voice call", "live agent", "submitted the connect form",
         "microsoft 365", "m365"
     ];
 
@@ -198,7 +201,7 @@ public static class ConversationGuard
     }
 
     private static bool IsBuyerFact(string text) =>
-        Email.IsMatch(text) || Headcount.IsMatch(text);
+        Email.IsMatch(text) || Headcount.IsMatch(text) || TeamsEscalation.FindPhone(text) is not null;
 
     private static bool IsFollowUp(string text)
     {

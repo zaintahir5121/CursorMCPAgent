@@ -103,7 +103,8 @@ public sealed class SalesCoordinator(
         {
             await RecordConversionsAsync(session, started: false, ct);
             if (!string.Equals(response.Agent, "guard", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(response.Agent, "governance", StringComparison.OrdinalIgnoreCase))
+                && !string.Equals(response.Agent, "governance", StringComparison.OrdinalIgnoreCase)
+                && !session.Metadata.ContainsKey("lead-form-open"))
             {
                 var crmNote = await ApplySalesforceUseCaseAsync(session, ct);
                 if (!string.IsNullOrWhiteSpace(crmNote))
@@ -163,6 +164,16 @@ public sealed class SalesCoordinator(
 
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
         await LoadBuyerMemoryAsync(session, session.Prospect.Email, ct);
+
+        if (request.LeadForm is not null)
+        {
+            return await SubmitLeadFormAsync(session, request.LeadForm, ct);
+        }
+
+        if (session.Metadata.ContainsKey("awaiting-handoff-phone"))
+        {
+            return await ContinuePhoneHandoffAsync(session, request.Message, ct);
+        }
         var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
@@ -230,40 +241,10 @@ public sealed class SalesCoordinator(
             return await HandleDealDeskAsync(session, dealKind, ct);
         }
 
-        // Live handoff / talk to sales / AM → Salesforce Lead + Contact for sales team
-        if (IsHandoffIntent(request.Message))
+        // Connect to a person: show the form first. Submit creates the Salesforce account and contact and emails the sales agent.
+        if (IsHandoffIntent(request.Message) || TeamsEscalation.WantsHuman(request.Message))
         {
-            if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
-            {
-                var missing = string.IsNullOrWhiteSpace(session.Prospect.Email) && string.IsNullOrWhiteSpace(session.Prospect.Company)
-                    ? "your **work email** and **company name**"
-                    : string.IsNullOrWhiteSpace(session.Prospect.Email)
-                        ? "your **work email**"
-                        : "your **company name**";
-                var need = $"I can hand this to sales right away. Please share {missing}.";
-                session.Stage = ConversationStage.Handoff;
-                session.ActiveGoal = SdrGoal.LiveHandoff;
-                session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
-                await sessions.SaveAsync(session, ct);
-                return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-precheck", 30, 40));
-            }
-
-            // Prefer book-meeting for soft handoff intents when ICP-qualified; explicit sales handoff always creates SF Lead/Contact
-            if (qualification.Status == QualificationStatus.Qualified
-                && session.Meeting is null
-                && !IsExplicitSalesHandoff(request.Message))
-            {
-                var meetingAgent = agents.First(a => a.Name == "meeting");
-                var offer = await meetingAgent.HandleAsync(session, "book a meeting", ct);
-                offer.Reply = "You're ICP-qualified — fastest path is booking a meeting. " + offer.Reply;
-                return await FinalizeAgentResultAsync(session, offer, ct);
-            }
-
-            var packet = await CompleteHandoffAsync(session, ct);
-            var reply = BuildHandoffReply(packet);
-            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
-            await sessions.SaveAsync(session, ct);
-            return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
+            return await ShowLeadFormAsync(session, request.Message, ct);
         }
 
         // VIP greeting when the buyer only names the company. A real question still gets answered.
@@ -438,8 +419,8 @@ public sealed class SalesCoordinator(
             if (result.TriggerHandoff)
             {
                 result.Reply = string.IsNullOrWhiteSpace(result.Reply)
-                    ? BuildHandoffReply(packet)
-                    : result.Reply + "\n\n" + BuildHandoffReply(packet);
+                    ? BuildHandoffReply(session, packet)
+                    : result.Reply + "\n\n" + BuildHandoffReply(session, packet);
                 result.Agent = result.Meeting is null ? "handoff" : "meeting";
             }
         }
@@ -601,7 +582,7 @@ public sealed class SalesCoordinator(
     {
         var editing = session.Metadata.ContainsKey("survey-editing");
         var opened = false;
-        if (offer && !editing && !session.Metadata.ContainsKey("survey-active"))
+        if (offer && !editing && !session.Metadata.ContainsKey("survey-active") && !session.Metadata.ContainsKey("lead-form-open"))
         {
             var last = session.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
             var matched = CustomerSurvey.Match(last);
@@ -1009,12 +990,17 @@ public sealed class SalesCoordinator(
             Meeting = session.Meeting,
             Qualification = session.LastQualification,
             Summary = session.HandoffSummary,
-            TranscriptMarkdown = BuildTranscript(session),
+            TranscriptMarkdown = TeamsEscalation.Transcript(session.Messages),
             Crm = crm,
-            Slack = slack
+            Slack = slack,
+            HandoffEvent = TeamsEscalation.InitiateEvent,
+            TeamsCallUrl = TeamsEscalation.TeamsCallUrl(session.Prospect.Phone)
         };
 
         await notifier.NotifyAsync(packet, ct);
+        session.Metadata["teams-escalation"] = packet.TeamsDelivered ? "delivered" : "archived";
+        session.Metadata.Remove("awaiting-handoff-phone");
+        session.Metadata.Remove("handoff-wants-call");
         await analytics.PublishHandoffAsync(packet, ct);
         await SaveSellerBriefAsync(session, packet, ct);
         session.Stage = ConversationStage.Closed;
@@ -1036,7 +1022,7 @@ public sealed class SalesCoordinator(
         };
     }
 
-    private string BuildHandoffReply(HandoffPacket packet)
+    private string BuildHandoffReply(ConversationSession session, HandoffPacket packet)
     {
         var crm = packet.Crm;
         var kind = packet.Prospect.IsExistingCustomer ? "existing customer" : "new customer";
@@ -1047,7 +1033,186 @@ public sealed class SalesCoordinator(
                 : packet.Meeting.SlotId == "calendly"
                     ? $"Calendly booked {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}."
                     : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
-        return $"I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead `{crm?.LeadId}` and the Contact `{crm?.ContactId ?? "pending"}`, and the seller has a short brief for the first call. {meeting} First call: {FirstCall(packet.Prospect)}";
+        var account = string.IsNullOrWhiteSpace(crm?.AccountId) ? "no account yet" : $"Account `{crm.AccountId}`";
+        var contact = string.IsNullOrWhiteSpace(crm?.ContactId) ? "no contact yet" : $"Contact `{crm.ContactId}`";
+        var where = crm?.Source == "salesforce-api" ? "Salesforce" : "the local CRM store";
+        var mail = session.Metadata.GetValueOrDefault("sales-agent-email");
+        var mailLine = string.IsNullOrWhiteSpace(mail) ? "" : " " + mail;
+        return TeamsEscalation.BuyerReply(packet, packet.TeamsDelivered)
+               + $" Created the {account} and {contact} in {where}, with Lead `{crm?.LeadId}`.{mailLine} {meeting}";
+    }
+
+    private async Task<ChatResponse> ShowLeadFormAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        session.ActiveGoal = SdrGoal.LiveHandoff;
+        session.Metadata["lead-form-open"] = "1";
+        if (TeamsEscalation.WantsVoiceCall(message))
+        {
+            session.Metadata["handoff-wants-call"] = "1";
+        }
+
+        const string reply = "I can connect you to a person. Fill in the form and I will create the contact and email the sales agent that they have a new lead.";
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", [], costMonitor.Record("lead-form", 20, 40));
+    }
+
+    private async Task<ChatResponse> SubmitLeadFormAsync(ConversationSession session, LeadFormDetails form, CancellationToken ct)
+    {
+        var name = TrimField(form.FullName, 80);
+        var emailAddress = TrimField(form.Email, 120);
+        var company = TrimField(form.Company, 80);
+        var phone = TrimField(form.Phone, 32);
+        var need = TrimField(form.Need, 240);
+        var wantsCall = session.Metadata.ContainsKey("handoff-wants-call");
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(emailAddress) || !emailAddress.Contains('@')
+            || string.IsNullOrWhiteSpace(company) || (wantsCall && string.IsNullOrWhiteSpace(phone)))
+        {
+            session.Metadata["lead-form-open"] = "1";
+            if (!string.IsNullOrWhiteSpace(name)) session.Prospect.FullName = name;
+            if (!string.IsNullOrWhiteSpace(emailAddress)) session.Prospect.Email = emailAddress;
+            if (!string.IsNullOrWhiteSpace(company)) session.Prospect.Company = company;
+            if (!string.IsNullOrWhiteSpace(phone)) session.Prospect.Phone = phone;
+            if (!string.IsNullOrWhiteSpace(need)) session.Prospect.PainPoint = need;
+            var missing = wantsCall && string.IsNullOrWhiteSpace(phone)
+                ? "Please add your name, work email, company, and the phone number the person should call."
+                : "Please add your name, work email, and company, then submit again.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = missing });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, missing, "handoff", [], costMonitor.Record("lead-form", 10, 20));
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var normalized = TeamsEscalation.FindPhone(phone);
+            if (normalized is null)
+            {
+                session.Metadata["lead-form-open"] = "1";
+                session.Prospect.FullName = name;
+                session.Prospect.Email = emailAddress;
+                session.Prospect.Company = company;
+                const string badPhone = "That phone number does not look complete. Please correct it and submit again.";
+                session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = badPhone });
+                await sessions.SaveAsync(session, ct);
+                return ToResponse(session, badPhone, "handoff", [], costMonitor.Record("lead-form", 10, 20));
+            }
+
+            phone = normalized;
+        }
+
+        session.Prospect.FullName = name;
+        session.Prospect.Email = emailAddress;
+        session.Prospect.Company = company;
+        session.Prospect.Phone = string.IsNullOrWhiteSpace(phone) ? session.Prospect.Phone : phone;
+        if (!string.IsNullOrWhiteSpace(need))
+        {
+            session.Prospect.PainPoint = need;
+        }
+
+        session.Prospect.ConsentToContact = true;
+        session.Metadata.Remove("lead-form-open");
+        var submitted = session.Messages.LastOrDefault(message => message.Role == "user");
+        if (submitted is not null)
+        {
+            submitted.Content = $"Submitted the connect form for {name} at {company}, {emailAddress}"
+                + (string.IsNullOrWhiteSpace(phone) ? "." : $", {phone}.");
+        }
+
+        var packet = await CompleteHandoffAsync(session, ct);
+        await EmailSalesAgentAsync(session, packet, ct);
+        var reply = BuildHandoffReply(session, packet);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
+    }
+
+    private async Task EmailSalesAgentAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
+    {
+        var inbox = FirstNonEmpty(_options.SalesTeamNotifyEmail, _options.GraphMailboxUser, _options.DevAdminEmail) ?? "sales-desk@localhost";
+        var crm = packet.Crm;
+        var result = await email.SendAsync(new OutboundEmailMessage
+        {
+            To = inbox,
+            Subject = $"New lead from Sales Basic — {session.Prospect.Company}",
+            BodyText = $"""
+                A buyer asked Sales Basic to connect them to a person.
+
+                Name: {session.Prospect.FullName}
+                Work email: {session.Prospect.Email}
+                Company: {session.Prospect.Company}
+                Phone: {session.Prospect.Phone ?? "not shared"}
+                Need: {session.Prospect.PainPoint ?? "not shared"}
+
+                Salesforce Lead: {crm?.LeadId ?? "none"}
+                Salesforce Account: {crm?.AccountId ?? "none"}
+                Salesforce Contact: {crm?.ContactId ?? "none"}
+                CRM source: {crm?.Source ?? "none"}
+
+                Transcript:
+                {packet.TranscriptMarkdown}
+                """
+        }, ct);
+
+        session.Metadata["sales-agent-email"] = result.Sent
+            ? $"I emailed {inbox} that they have a new lead."
+            : $"The new-lead email for {inbox} is saved for the sales agent. Graph mail is not connected yet.";
+        logger.LogInformation("Sales agent email session={SessionId} to={Inbox} sent={Sent}", session.SessionId, inbox, result.Sent);
+    }
+
+    private static string? TrimField(string? value, int max)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        return text.Length <= max ? text : text[..max];
+    }
+
+    private static string? FirstNonEmpty(params string?[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+
+    private async Task<ChatResponse> AskForCallNumberAsync(ConversationSession session, CancellationToken ct)
+    {
+        session.Stage = ConversationStage.Handoff;
+        session.ActiveGoal = SdrGoal.LiveHandoff;
+        session.Metadata["awaiting-handoff-phone"] = "1";
+        session.Metadata["handoff-wants-call"] = "1";
+        const string need = "I can pass this to a person in Microsoft Teams. What phone number should they call?";
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-phone", 20, 30));
+    }
+
+    private async Task<ChatResponse> ContinuePhoneHandoffAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var phone = TeamsEscalation.FindPhone(message);
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            const string again = "Please send the phone number the Teams agent should call.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "sdr", [], costMonitor.Record("handoff-phone", 20, 20));
+        }
+
+        session.Prospect.Phone = phone;
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            session.Metadata.Remove("awaiting-handoff-phone");
+            var missing = string.IsNullOrWhiteSpace(session.Prospect.Email) ? "your **work email**" : "your **company name**";
+            var need = $"Thanks. Please share {missing} so I can hand this to Teams.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-precheck", 20, 30));
+        }
+
+        var packet = await CompleteHandoffAsync(session, ct);
+        var reply = BuildHandoffReply(session, packet);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
     }
 
     private async Task SaveSellerBriefAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
@@ -1063,8 +1228,14 @@ public sealed class SalesCoordinator(
             brief.ForSeller,
             Company = session.Prospect.Company,
             Email = session.Prospect.Email,
+            Phone = session.Prospect.Phone,
+            TeamsCallUrl = packet.TeamsCallUrl,
+            TeamsDelivered = packet.TeamsDelivered,
+            HandoffEvent = packet.HandoffEvent,
+            Transcript = packet.TranscriptMarkdown,
             LeadId = packet.Crm?.LeadId,
             ContactId = packet.Crm?.ContactId,
+            AccountId = packet.Crm?.AccountId,
             packet.CreatedAt
         };
         await File.WriteAllTextAsync(
@@ -1187,7 +1358,8 @@ public sealed class SalesCoordinator(
                || lower.Contains("talk to my account manager")
                || lower.Contains("talk to sales instead")
                || lower.Contains("revert to sales")
-               || lower.Contains("hand off");
+               || lower.Contains("hand off")
+               || TeamsEscalation.WantsHuman(message);
     }
 
     private static bool IsEmailIntent(string message)
@@ -1215,7 +1387,8 @@ public sealed class SalesCoordinator(
                || lower.Contains("speak to sales")
                || lower.Contains("speak to a human")
                || lower.Contains("connect me with sales")
-               || lower.Contains("connect me to sales");
+               || lower.Contains("connect me to sales")
+               || TeamsEscalation.WantsHuman(message);
     }
 
     private async Task<ChatResponse> SendSalesEmailAsync(ConversationSession session, string userMessage, CancellationToken ct)
@@ -1647,8 +1820,28 @@ public sealed class SalesCoordinator(
         VipAlert = session.Prospect.IsVipTargetAccount,
         Governance = governance,
         Deal = DealSignalAdvisor.Read(session),
-        Play = SalesPlayAdvisor.Read(session)
+        Play = SalesPlayAdvisor.Read(session),
+        LeadForm = LeadFormFor(session)
     };
+
+    private static LeadFormView? LeadFormFor(ConversationSession session)
+    {
+        if (!session.Metadata.ContainsKey("lead-form-open"))
+        {
+            return null;
+        }
+
+        return new LeadFormView
+        {
+            Open = true,
+            Title = "Connect to a person",
+            FullName = session.Prospect.FullName,
+            Email = session.Prospect.Email,
+            Company = session.Prospect.Company,
+            Phone = session.Prospect.Phone,
+            Need = session.Prospect.PainPoint
+        };
+    }
 
     private async Task<ChatResponse> HandlePlayAsync(ConversationSession session, string kind, CancellationToken ct)
     {

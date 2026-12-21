@@ -77,7 +77,7 @@
     localStorage.removeItem("salesbasic.sessionId");
     sessionId = null;
     started = false;
-    messages.innerHTML = "";
+    clearMessages();
     renderQuickReplies([]);
     await boot();
   });
@@ -184,12 +184,13 @@
       paintDeal(data);
       paintPlay(data);
       if (data.resumed && Array.isArray(data.history) && data.history.length) {
-        messages.innerHTML = "";
+        clearMessages();
         data.history.forEach((item) => appendMessage(item.role, item.content, item.agent));
       } else {
         appendMessage("assistant", data.reply, data.agent, data);
       }
       paintSurvey(data);
+      paintLeadForm(data);
       renderQuickReplies(data.quickReplies || []);
     } catch (err) {
       appendMessage("assistant", "I couldn't start the session. Please refresh.");
@@ -253,7 +254,8 @@
         boundProvider: extras.boundProvider || boundProvider || undefined,
         formSubmitted: !!extras.formSubmitted || params.get("form") === "1",
         isTrialUser: params.get("trial") === "1",
-        isExistingCustomer: params.get("customer") === "1"
+        isExistingCustomer: params.get("customer") === "1",
+        leadForm: extras.leadForm || undefined
       };
       let streamed = "";
       let liveReply = null;
@@ -295,6 +297,7 @@
         call.holdSpeak(false);
         if (spokeLive && data.reply) call.speakLive(data.reply, true);
       }
+      paintLeadForm(data);
       if (!quiet) {
         const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
         const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
@@ -392,7 +395,7 @@
 
   function updateStatus(data) {
     if (!statusPill) return;
-    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "BookMeeting", "LiveHandoff", "Nurture", "Deflect", "ClosedWonPath"]);
+    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "Book meeting", "Live handoff", "Nurture", "Deflect", "Closed"]);
     const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
     const qual = enumLabel(rawQual, ["Unknown", "Gathering", "Qualified", "Nurture", "Disqualified"]);
     statusBeforeBusy = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
@@ -401,7 +404,11 @@
 
   function enumLabel(value, names) {
     if (typeof value === "number" && names[value] != null) return names[value];
-    if (typeof value === "string" && value.length) return value;
+    if (typeof value === "string" && value.length) {
+      const compact = value.replace(/\s+/g, "").toLowerCase();
+      const match = names.find((name) => name.replace(/\s+/g, "").toLowerCase() === compact);
+      return match || value;
+    }
     return names[0] || "Unknown";
   }
 
@@ -429,6 +436,99 @@
 
   function paintPlay() {
     // Deal-room gaps are suggested as chips when a company is on the deal, not as side buttons.
+  }
+
+  function clearMessages() {
+    const form = document.getElementById("leadForm");
+    messages.innerHTML = "";
+    if (form) {
+      form.hidden = true;
+      form.innerHTML = "";
+      messages.appendChild(form);
+    }
+  }
+
+  function paintLeadForm(data) {
+    const card = document.getElementById("leadForm");
+    if (!card) return;
+    const form = data?.leadForm;
+    card.innerHTML = "";
+    if (!form || !form.open) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const face = document.createElement("div");
+    face.className = "lead-form-face";
+    face.setAttribute("aria-hidden", "true");
+    face.innerHTML = '<span class="lead-form-antenna"></span><span class="lead-form-eye"></span><span class="lead-form-eye"></span>';
+    const head = document.createElement("div");
+    head.className = "lead-form-head";
+    const kicker = document.createElement("p");
+    kicker.className = "lead-form-kicker";
+    kicker.textContent = "SALES BASIC // PERSON LINK";
+    const title = document.createElement("h2");
+    title.textContent = form.title || "Connect to a person";
+    const intro = document.createElement("p");
+    intro.className = "lead-form-intro";
+    intro.textContent = "Share these details. On submit I create the Salesforce contact and email the sales agent.";
+    head.append(kicker, title, intro);
+    const fields = document.createElement("form");
+    fields.className = "lead-form-fields";
+    fields.noValidate = true;
+    const specs = [
+      ["fullName", "Name", "text", form.fullName || "", true],
+      ["email", "Work email", "email", form.email || "", true],
+      ["company", "Company", "text", form.company || "", true],
+      ["phone", "Phone", "tel", form.phone || "", false],
+      ["need", "What you need", "text", form.need || "", false]
+    ];
+    specs.forEach(([name, label, type, value, required]) => {
+      const wrap = document.createElement("label");
+      wrap.className = name === "need" ? "lead-form-field wide" : "lead-form-field";
+      const caption = document.createElement("span");
+      caption.textContent = required ? label : `${label} (optional)`;
+      const input = document.createElement("input");
+      input.name = name;
+      input.type = type;
+      input.value = value;
+      input.required = required;
+      input.autocomplete = name === "email" ? "email" : name === "phone" ? "tel" : name === "company" ? "organization" : "name";
+      wrap.append(caption, input);
+      fields.appendChild(wrap);
+    });
+    const error = document.createElement("p");
+    error.className = "lead-form-error";
+    error.hidden = true;
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.textContent = "Submit to sales";
+    fields.append(error);
+    fields.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const dataFields = new FormData(fields);
+      const leadForm = {
+        fullName: String(dataFields.get("fullName") || "").trim(),
+        email: String(dataFields.get("email") || "").trim(),
+        company: String(dataFields.get("company") || "").trim(),
+        phone: String(dataFields.get("phone") || "").trim(),
+        need: String(dataFields.get("need") || "").trim()
+      };
+      if (!leadForm.fullName || !leadForm.email.includes("@") || !leadForm.company) {
+        error.hidden = false;
+        error.textContent = "Add your name, work email, and company.";
+        return;
+      }
+      sendMessage("Submitted the connect form", {
+        display: `Connect form: ${leadForm.fullName}, ${leadForm.company}`,
+        leadForm
+      });
+    });
+    card.append(face, head, fields, submit);
+    submit.addEventListener("click", () => fields.requestSubmit());
+    messages.appendChild(card);
+    requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
+    card.querySelector("input")?.focus();
   }
 
   function paintSurvey(data) {

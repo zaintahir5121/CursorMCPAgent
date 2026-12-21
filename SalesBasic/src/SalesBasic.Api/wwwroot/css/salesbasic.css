@@ -2404,3 +2404,159 @@ body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
 .robot.is-asking .robot-mouth i { animation-duration: 0.35s; }
 .robot.is-denied .robot-eye { background: #ff6b6b; box-shadow: 0 0 10px #ff6b6b; }
 .robot.is-denied .robot-core { background: #ff6b6b; box-shadow: 0 0 14px #ff6b6b; }
+
+.lead-form[hidden] { display: none !important; }
+.lead-form {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0 8px 10px;
+  padding: 12px;
+  flex: 0 1 auto;
+  max-height: min(58vh, 460px);
+  overflow: auto;
+  border-radius: 18px;
+  color: #e7fffa;
+  background:
+    linear-gradient(180deg, rgba(92, 240, 214, 0.08), transparent 42%),
+    #07151a;
+  border: 1px solid rgba(92, 240, 214, 0.42);
+  box-shadow: 0 0 0 1px rgba(5, 9, 13, 0.6), 0 16px 36px rgba(4, 18, 22, 0.35);
+}
+.lead-form::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 10px,
+    rgba(92, 240, 214, 0.035) 10px 11px
+  );
+}
+.lead-form-face {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: #10242b;
+  border: 1px solid rgba(92, 240, 214, 0.45);
+  box-shadow: inset 0 0 16px rgba(92, 240, 214, 0.12);
+}
+.lead-form-antenna {
+  position: absolute;
+  top: -8px;
+  left: 25px;
+  width: 2px;
+  height: 10px;
+  background: #5cf0d6;
+}
+.lead-form-antenna::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5cf0d6;
+  box-shadow: 0 0 8px #5cf0d6;
+}
+.lead-form-eye {
+  position: absolute;
+  top: 22px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5cf0d6;
+  box-shadow: 0 0 8px #5cf0d6;
+  animation: lead-form-blink 3.2s infinite;
+}
+.lead-form-eye:nth-child(2) { left: 14px; }
+.lead-form-eye:nth-child(3) { right: 14px; }
+.lead-form-head, .lead-form-fields { position: relative; }
+.lead-form-kicker {
+  margin: 0;
+  color: #9ff7e8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+}
+.lead-form h2 { margin: 2px 0 4px; font-size: 1rem; color: #f4fffc; }
+.lead-form-intro { margin: 0; color: #b7d8d2; font-size: 0.82rem; }
+.lead-form-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.widget-messages .lead-form {
+  margin: 4px 0 8px;
+  flex: 0 0 auto;
+}
+.lead-form-field { display: grid; gap: 4px; }
+.lead-form-field.wide, .lead-form-error { grid-column: 1 / -1; }
+.lead-form-field span {
+  color: #9ff7e8;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.lead-form-field input {
+  width: 100%;
+  border: 1px solid rgba(92, 240, 214, 0.35);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #05090d;
+  color: #f4fffc;
+  font: inherit;
+}
+.lead-form-field input:focus {
+  outline: 2px solid #5cf0d6;
+  outline-offset: 1px;
+}
+.lead-form-error { margin: 0; color: #ffb4b4; font-size: 0.82rem; }
+.lead-form > button {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: #1f8f84;
+  color: white;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+@keyframes lead-form-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.15); }
+}
+@media (max-width: 820px) {
+  body.piper-home .chat-stage:has(.lead-form:not([hidden])) .agent-presence {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .lead-form {
+    grid-template-columns: 1fr;
+    max-height: none;
+    overflow: visible;
+    gap: 6px;
+    padding: 10px;
+  }
+  .lead-form-fields { grid-template-columns: 1fr; gap: 6px; }
+  .lead-form-field input { padding: 8px 10px; }
+  .lead-form-intro { display: none; }
+  .lead-form > button { position: static; }
+  .lead-form-face { width: 42px; height: 42px; }
+  .lead-form-eye { top: 16px; }
+  .lead-form-eye:nth-child(2) { left: 10px; }
+  .lead-form-eye:nth-child(3) { right: 10px; }
+  .lead-form-antenna { left: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lead-form-eye { animation: none; }
+}

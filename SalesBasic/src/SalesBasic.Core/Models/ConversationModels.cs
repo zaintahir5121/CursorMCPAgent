@@ -42,6 +42,7 @@ public sealed class ProspectProfile
 {
     public string? FullName { get; set; }
     public string? Email { get; set; }
+    public string? Phone { get; set; }
     public string? Company { get; set; }
     public string? Role { get; set; }
     public string? CompanySize { get; set; }
@@ -119,6 +120,28 @@ public sealed class ChatRequest
     public bool IsExistingCustomer { get; set; }
     /// <summary>True when the caller is a signed-in seller who may change survey questions.</summary>
     public bool CanEditSurvey { get; set; }
+    /// <summary>Details from the connect-to-a-person form.</summary>
+    public LeadFormDetails? LeadForm { get; set; }
+}
+
+public sealed class LeadFormDetails
+{
+    public string? FullName { get; set; }
+    public string? Email { get; set; }
+    public string? Company { get; set; }
+    public string? Phone { get; set; }
+    public string? Need { get; set; }
+}
+
+public sealed class LeadFormView
+{
+    public bool Open { get; set; }
+    public string Title { get; set; } = "Connect to a person";
+    public string? FullName { get; set; }
+    public string? Email { get; set; }
+    public string? Company { get; set; }
+    public string? Phone { get; set; }
+    public string? Need { get; set; }
 }
 
 public sealed class ChatResponse
@@ -155,6 +178,8 @@ public sealed class ChatResponse
     public IReadOnlyList<ChatMessage> History { get; set; } = [];
     /// <summary>Short remembered buyer summary, when memory has facts.</summary>
     public string? MemorySummary { get; set; }
+    /// <summary>Robotic form that collects the buyer before a person takes over.</summary>
+    public LeadFormView? LeadForm { get; set; }
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>
@@ -239,5 +264,8 @@ public sealed class HandoffPacket
     public string TranscriptMarkdown { get; set; } = string.Empty;
     public CrmUpsertResult? Crm { get; set; }
     public SlackBriefing? Slack { get; set; }
+    public string HandoffEvent { get; set; } = "handoff.initiate";
+    public string? TeamsCallUrl { get; set; }
+    public bool TeamsDelivered { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

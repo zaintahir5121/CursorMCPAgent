@@ -18,7 +18,7 @@
   <main class="guide-main">
     <section class="guide-card">
       <h1>New-customer briefs</h1>
-      <p class="lede">When a buyer says talk to sales, the agent writes this brief, creates the Salesforce Lead and Contact, and posts the same note to the sales Teams channel.</p>
+      <p class="lede">When a buyer asks for a person, Sales Basic passes the chat transcript to Microsoft Teams. The agent can open the brief and start the voice call from Teams.</p>
       <p><button type="button" id="signOut" class="btn-primary">Sign out</button></p>
       <p id="gate" class="lede">Checking sign-in…</p>
       <div id="list"></div>
@@ -49,8 +49,10 @@
       list.innerHTML = items.map((item) => `
         <article class="guide-card">
           <h2>${esc(item.title || item.company || "Handoff")}</h2>
-          <p class="lede">${esc(item.kind || "")} · ${esc(item.email || "")} · Lead ${esc(item.leadId || "—")} · Contact ${esc(item.contactId || "—")}</p>
+          <p class="lede">${esc(item.kind || "")} · ${esc(item.email || "")} · ${esc(item.phone || "no phone")} · Lead ${esc(item.leadId || "—")} · Account ${esc(item.accountId || "—")} · Contact ${esc(item.contactId || "—")}</p>
+          <p class="lede">${item.teamsDelivered ? "Sent to Teams." : "Teams channel not connected. Brief saved here."} ${item.teamsCallUrl ? `<a href="${esc(item.teamsCallUrl)}">Call buyer in Teams</a>` : "No call link until a phone number is shared."}</p>
           <pre class="seller-brief">${esc(item.forSeller || "")}</pre>
+          <pre class="seller-brief">${esc(item.transcript || "")}</pre>
         </article>`).join("");
     }).catch(() => { gate.textContent = "Could not load handoffs."; });
 

@@ -767,9 +767,14 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
                     ["FirstName"] = first,
                     ["Company"] = company,
                     ["Email"] = email,
+                    ["Phone"] = session.Prospect.Phone,
                     ["LeadSource"] = "SalesBasic AI SDR",
                     ["Description"] = description
                 };
+                if (string.IsNullOrWhiteSpace(session.Prospect.Phone))
+                {
+                    lead.Remove("Phone");
+                }
                 leadId = await CreateSObjectAsync(client, instance, token, "Lead", lead, ct);
             }
 
@@ -806,8 +811,13 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
                     ["LastName"] = last,
                     ["FirstName"] = first,
                     ["Email"] = email,
+                    ["Phone"] = session.Prospect.Phone,
                     ["Description"] = "Created by Sales Basic, the AG ONE agent.\n" + description
                 };
+                if (string.IsNullOrWhiteSpace(session.Prospect.Phone))
+                {
+                    contact.Remove("Phone");
+                }
                 if (string.IsNullOrWhiteSpace(email))
                 {
                     contact.Remove("Email");

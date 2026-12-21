@@ -128,6 +128,12 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             prospect.Interest = VendorFocus.Planview;
         }
 
+        var phone = SalesBasic.Core.Sales.TeamsEscalation.FindPhone(text);
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            prospect.Phone = phone;
+        }
+
         var email = EmailRegex.Match(text);
         if (email.Success)
         {

@@ -50,6 +50,10 @@ public sealed class FileSalesforceConnector : ICrmConnector
         {
             session.Prospect.SalesforceAccountId = accountId;
         }
+        if (!string.IsNullOrWhiteSpace(contactId))
+        {
+            session.Prospect.SalesforceContactId = contactId;
+        }
         if (!string.IsNullOrWhiteSpace(taskId))
         {
             session.Metadata["sf-task"] = taskId;
