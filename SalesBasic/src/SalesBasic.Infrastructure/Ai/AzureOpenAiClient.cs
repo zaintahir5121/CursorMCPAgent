@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Azure.AI.OpenAI;
@@ -15,6 +16,7 @@ public sealed class AzureOpenAiClient
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<AzureOpenAiClient> _logger;
     private readonly AzureOpenAIClient? _client;
+    private readonly ConcurrentDictionary<string, (float[] Vector, DateTime At)> _embedCache = new();
 
     public AzureOpenAiClient(IOptions<SalesBasicOptions> options, IHttpClientFactory httpClientFactory, ILogger<AzureOpenAiClient> logger)
     {
@@ -36,11 +38,23 @@ public sealed class AzureOpenAiClient
             return LocalHashEmbedding(text, Math.Min(_options.EmbeddingDimensions, 256));
         }
 
+        if (_embedCache.TryGetValue(text, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10))
+        {
+            return cached.Vector;
+        }
+
         try
         {
             var embeddingClient = _client.GetEmbeddingClient(_options.EmbeddingDeployment);
             var result = await embeddingClient.GenerateEmbeddingAsync(text, cancellationToken: ct);
-            return result.Value.ToFloats().ToArray();
+            var vector = result.Value.ToFloats().ToArray();
+            if (_embedCache.Count > 64)
+            {
+                _embedCache.Clear();
+            }
+
+            _embedCache[text] = (vector, DateTime.UtcNow);
+            return vector;
         }
         catch (Exception ex)
         {
@@ -74,6 +88,54 @@ public sealed class AzureOpenAiClient
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Chat completion failed");
+            return string.Empty;
+        }
+    }
+
+    public async Task<string> ChatStreamAsync(
+        string systemPrompt,
+        string userPrompt,
+        Func<string, Task> onToken,
+        CancellationToken ct = default,
+        int maxOutputTokens = 220)
+    {
+        if (_client is null)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var chat = _client.GetChatClient(_options.EffectiveChatDeployment);
+            var options = new ChatCompletionOptions
+            {
+                MaxOutputTokenCount = Math.Clamp(maxOutputTokens, 80, 800),
+                Temperature = 0.3f
+            };
+            var text = new StringBuilder();
+            await foreach (var update in chat.CompleteChatStreamingAsync(
+            [
+                new SystemChatMessage(systemPrompt),
+                new UserChatMessage(userPrompt)
+            ], options, ct))
+            {
+                foreach (var part in update.ContentUpdate)
+                {
+                    if (string.IsNullOrEmpty(part.Text))
+                    {
+                        continue;
+                    }
+
+                    text.Append(part.Text);
+                    await onToken(part.Text);
+                }
+            }
+
+            return text.ToString();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Streaming chat completion failed");
             return string.Empty;
         }
     }

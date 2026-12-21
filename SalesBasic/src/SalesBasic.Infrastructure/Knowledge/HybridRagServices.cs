@@ -43,6 +43,7 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
 
     public async Task<IReadOnlyList<KnowledgeHit>> SearchAsync(string query, string? vendor = null, int top = 5, CancellationToken ct = default)
     {
+        var fileTask = _fileSearch.SearchAsync(query, vendor, top, ct);
         IReadOnlyList<KnowledgeHit> azureHits = [];
         if (_options.HasAzureSearch)
         {
@@ -58,7 +59,7 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             }
         }
 
-        var fileHits = await _fileSearch.SearchAsync(query, vendor, top, ct);
+        var fileHits = await fileTask;
         var localHits = await SearchLocalVectorsAsync(query, vendor, top, ct);
 
         static KnowledgeHit Normalize(KnowledgeHit h) => new()
@@ -416,6 +417,7 @@ public sealed class HybridRagAnswerer(
         var spoken = buyerContext?.Contains("This is a spoken turn.", StringComparison.OrdinalIgnoreCase) == true;
         var language = ConversationLanguage.FromContext(buyerContext, question);
         var searchText = ConversationLanguage.SearchText(question);
+        await NoteAsync("Checking the knowledge notes…", ct);
         var hits = await search.SearchAsync(searchText, vendor, top: 6, ct);
         var relevant = hits
             .Where(h => SalesReplyStyle.IsRelevantHit(searchText, h.Title, h.Snippet, h.Score))
@@ -429,7 +431,7 @@ public sealed class HybridRagAnswerer(
         {
             if (ai.IsConfigured)
             {
-                var general = await ai.ChatAsync(
+                var general = await CompleteAsync(
                     SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer the customer yourself as the sales advisor.", language),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
@@ -439,9 +441,11 @@ public sealed class HybridRagAnswerer(
                 {
                     general = await FinishAnswerAsync(question, general, language, detailed, spoken, ct);
                     logger.LogInformation("No relevant knowledge hit → company LLM sales answer");
+                    var woven = CustomerSurvey.Weave(general.Trim(), buyerContext);
+                    await ReplaceAsync(woven, ct);
                     return new RagAnswer
                     {
-                        Answer = CustomerSurvey.Weave(general.Trim(), buyerContext),
+                        Answer = woven,
                         Citations = [],
                         UsedLlm = true,
                         Mode = "llm-general"
@@ -459,7 +463,7 @@ public sealed class HybridRagAnswerer(
         }
 
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
-        var llm = await ai.ChatAsync(
+        var llm = await CompleteAsync(
             SalesReplyStyle.SystemPrompt(detailed, "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer.", language),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
@@ -468,9 +472,11 @@ public sealed class HybridRagAnswerer(
         if (!string.IsNullOrWhiteSpace(llm))
         {
             llm = await FinishAnswerAsync(question, llm, language, detailed, spoken, ct);
+            var woven = CustomerSurvey.Weave(llm.Trim(), buyerContext);
+            await ReplaceAsync(woven, ct);
             return new RagAnswer
             {
-                Answer = CustomerSurvey.Weave(llm.Trim(), buyerContext),
+                Answer = woven,
                 Citations = relevant,
                 UsedLlm = true,
                 Mode = "hybrid-rag"
@@ -487,6 +493,45 @@ public sealed class HybridRagAnswerer(
             UsedLlm = false,
             Mode = "retrieval-only"
         };
+    }
+
+    private async Task<string> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct, int maxOutputTokens)
+    {
+        var stream = ReplyStreamAmbient.Current;
+        if (stream?.IsOpen == true)
+        {
+            await stream.WriteAsync("status", new { text = "Answering…" }, ct);
+            var streamed = await ai.ChatStreamAsync(
+                systemPrompt,
+                userPrompt,
+                token => stream.WriteAsync("token", new { text = token }, ct),
+                ct,
+                maxOutputTokens);
+            if (!string.IsNullOrWhiteSpace(streamed))
+            {
+                return streamed;
+            }
+        }
+
+        return await ai.ChatAsync(systemPrompt, userPrompt, ct, maxOutputTokens);
+    }
+
+    private static async Task NoteAsync(string text, CancellationToken ct)
+    {
+        var stream = ReplyStreamAmbient.Current;
+        if (stream?.IsOpen == true)
+        {
+            await stream.WriteAsync("status", new { text }, ct);
+        }
+    }
+
+    private static async Task ReplaceAsync(string text, CancellationToken ct)
+    {
+        var stream = ReplyStreamAmbient.Current;
+        if (stream?.IsOpen == true && !string.IsNullOrWhiteSpace(text))
+        {
+            await stream.WriteAsync("replace", new { text }, ct);
+        }
     }
 
     private async Task<string> FinishAnswerAsync(string question, string answer, string language, bool detailed, bool spoken, CancellationToken ct)

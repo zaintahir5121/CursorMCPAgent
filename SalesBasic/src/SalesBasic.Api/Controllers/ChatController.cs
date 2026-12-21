@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
@@ -11,8 +14,14 @@ namespace SalesBasic.Api.Controllers;
 public sealed class ChatController(
     ICoordinator coordinator,
     ISessionStore sessions,
+    IReplyStream replyStream,
     IOptions<SalesBasicOptions> options) : ControllerBase
 {
+    private static readonly JsonSerializerOptions StreamJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() }
+    };
     [HttpPost("start")]
     public Task<ChatResponse> Start(
         [FromQuery] string channel = "web",
@@ -27,6 +36,42 @@ public sealed class ChatController(
     {
         request.CanEditSurvey = User.Identity?.IsAuthenticated == true;
         return coordinator.HandleAsync(request, ct);
+    }
+
+    [HttpPost("message/stream")]
+    public async Task MessageStream([FromBody] ChatRequest request, CancellationToken ct = default)
+    {
+        request.CanEditSurvey = User.Identity?.IsAuthenticated == true;
+        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        Response.ContentType = "text/event-stream";
+        Response.Headers.CacheControl = "no-cache";
+        Response.Headers.Append("X-Accel-Buffering", "no");
+        await Response.StartAsync(ct);
+
+        if (replyStream is SalesBasic.Api.Streaming.ReplyStream live)
+        {
+            live.Attach(async (eventName, payload, token) =>
+            {
+                var json = JsonSerializer.Serialize(payload, StreamJson);
+                await Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", token);
+                await Response.Body.FlushAsync(token);
+            });
+        }
+
+        using var scope = ReplyStreamAmbient.Use(replyStream);
+        try
+        {
+            await replyStream.WriteAsync("status", new { text = "Checking the knowledge notes…" }, ct);
+            var response = await coordinator.HandleAsync(request, ct);
+            await replyStream.WriteAsync("done", response, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+            await replyStream.WriteAsync("error", new { text = "Something went wrong sending that message." }, CancellationToken.None);
+        }
     }
 
     [HttpPost("{sessionId}/handoff")]
