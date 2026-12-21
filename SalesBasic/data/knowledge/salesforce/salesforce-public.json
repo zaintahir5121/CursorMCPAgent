@@ -1,0 +1,34 @@
+[
+  {
+    "id": "sf-sales-cloud",
+    "vendor": "salesforce",
+    "title": "Salesforce Sales Cloud overview",
+    "summary": "Sales Cloud helps teams manage leads, opportunities, forecasts, and account relationships in one CRM. Common editions include Essentials, Professional, Enterprise, and Unlimited. Partner-led deployments often add CPQ, Sales Engagement, and Agentforce for Sales.",
+    "source": "https://www.salesforce.com/sales/",
+    "tags": ["crm", "sales cloud", "leads", "opportunities", "license"]
+  },
+  {
+    "id": "sf-agentforce-sales",
+    "vendor": "salesforce",
+    "title": "Agentforce Sales agents",
+    "summary": "Agentforce Sales provides AI agents for prospecting, engagement, meeting prep, pipeline updates, and quoting. Website engagement agents can greet visitors, answer product questions grounded in CRM/knowledge, qualify interest, and book meetings with sellers.",
+    "source": "https://www.salesforce.com/sales/ai-sales-agent/",
+    "tags": ["agentforce", "ai", "prospecting", "engagement", "lead"]
+  },
+  {
+    "id": "sf-licensing-basics",
+    "vendor": "salesforce",
+    "title": "Salesforce licensing basics for partners",
+    "summary": "Licenses are typically sold per user/month by edition and add-ons. Implementation, integration, and managed services are sold separately as professional services. Final commercial terms, volume discounts, and co-term renewals require partner sales approval.",
+    "source": "https://www.salesforce.com/editions-pricing/sales-cloud/",
+    "tags": ["license", "pricing", "edition", "partner", "services"]
+  },
+  {
+    "id": "sf-planview-integration",
+    "vendor": "salesforce",
+    "title": "Salesforce with Planview delivery alignment",
+    "summary": "Many enterprises sync Salesforce opportunities into Planview AdaptiveWork/ProjectPlace so won deals become delivery projects with shared customer context, status, and traceability across CRM and PPM.",
+    "source": "https://www.planview.com/products-solutions/products/hub/integrations/salesforce/",
+    "tags": ["integration", "planview", "adaptivework", "opportunity", "delivery"]
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "accountId": "001SAMPLEHELIX01",
+    "accountName": "HelixOps",
+    "accountType": "Customer",
+    "industry": "Technology",
+    "domain": "helixops.example",
+    "ownerName": "Jordan Lee",
+    "contactId": "003SAMPLEHELIX01",
+    "contactName": "Alex Rivera",
+    "contactEmail": "alex@helixops.example",
+    "openOpportunityCount": 2,
+    "openPipelineAmount": 180000,
+    "recentOpportunityNames": ["Agentforce expansion", "Sales Cloud uplift"],
+    "closedLostNames": ["Data Cloud pilot 2024"],
+    "isExistingCustomer": true
+  },
+  {
+    "accountId": "001SAMPLENORTH01",
+    "accountName": "Northwind Logistics",
+    "accountType": "Prospect",
+    "industry": "Transportation",
+    "domain": "northwind.example",
+    "ownerName": "Sam Ortiz",
+    "contactId": "003SAMPLENORTH01",
+    "contactName": "Casey Nguyen",
+    "contactEmail": "casey@northwind.example",
+    "openOpportunityCount": 1,
+    "openPipelineAmount": 95000,
+    "recentOpportunityNames": ["Planview AdaptiveWork evaluation"],
+    "closedLostNames": [],
+    "isExistingCustomer": false
+  }
+]

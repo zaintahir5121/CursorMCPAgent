@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your AG ONE Sales Agent</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="chat-home piper-home login-chat-page">
+  <div class="shell-atmosphere" aria-hidden="true">
+    <img class="shell-photo" src="/assets/brand-gradient.png" alt="" />
+  </div>
+  <main class="login-chat-shell">
+    <section class="login-chat" aria-label="Sign-in chat">
+      <header class="login-chat-header">
+        <img class="login-portrait" src="/assets/call-avatar.jpg" alt="" />
+        <div>
+          <strong>Your AG ONE Sales Agent</strong>
+          <span>Sign in to talk with Sales Basic</span>
+        </div>
+      </header>
+      <div class="login-thread" id="loginThread" role="log" aria-live="polite"></div>
+      <div id="ssoAction"></div>
+      <form id="loginForm" class="login-composer">
+        <input id="loginInput" type="text" autocomplete="username" placeholder="Type your username" />
+        <button type="submit" id="submitBtn" aria-label="Send">Send</button>
+      </form>
+      <p id="loginError" class="ai-error" role="alert"></p>
+    </section>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const next = params.get("returnUrl") || params.get("return") || "/";
+    const thread = document.getElementById("loginThread");
+    const form = document.getElementById("loginForm");
+    const input = document.getElementById("loginInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const error = document.getElementById("loginError");
+    const ssoAction = document.getElementById("ssoAction");
+    let step = "username";
+    let username = "";
+    let busy = false;
+
+    function addBubble(role, text) {
+      const bubble = document.createElement("div");
+      bubble.className = "login-bubble " + role;
+      bubble.textContent = text;
+      thread.appendChild(bubble);
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    function askUsername(message) {
+      step = "username";
+      username = "";
+      input.type = "text";
+      input.autocomplete = "username";
+      input.placeholder = "Type your username";
+      input.value = "";
+      addBubble("agent", message || "Hi. I'm the AG ONE sign-in desk. Type your username to sign in.");
+      input.focus();
+    }
+
+    function askPassword() {
+      step = "password";
+      input.type = "password";
+      input.autocomplete = "current-password";
+      input.placeholder = "Type your password";
+      input.value = "";
+      addBubble("agent", "Username received. Type your password. It stays hidden.");
+      input.focus();
+    }
+
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (res.ok) {
+        location.href = next;
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      if (body.sso) {
+        ssoAction.innerHTML = `<a class="ai-sso" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Continue with Microsoft</a>`;
+      }
+      askUsername();
+    }).catch(() => askUsername());
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (busy) return;
+      const value = input.value.trim();
+      error.textContent = "";
+      if (!value) {
+        error.textContent = step === "username" ? "Type your username." : "Type your password.";
+        input.focus();
+        return;
+      }
+      if (step === "username") {
+        username = value;
+        addBubble("user", username);
+        input.value = "";
+        askPassword();
+        return;
+      }
+      addBubble("user", "••••••••");
+      input.value = "";
+      busy = true;
+      submitBtn.disabled = true;
+      addBubble("agent", "Checking your username and password.");
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: username, password: value })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        busy = false;
+        submitBtn.disabled = false;
+        error.textContent = body.message || "Sign-in failed.";
+        addBubble("agent", "Access denied. That username or password is not recognized.");
+        askUsername("Type your username to try again.");
+        return;
+      }
+      addBubble("agent", "Access granted. Opening Sales Basic.");
+      location.href = next;
+    });
+  </script>
+</body>
+</html>

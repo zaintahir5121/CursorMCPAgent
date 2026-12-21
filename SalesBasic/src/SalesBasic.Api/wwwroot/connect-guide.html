@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Production connect guide — Salesforce &amp; Planview</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to SalesBasic</a>
+    <div class="nav-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <strong>Production connect guide</strong>
+        <span>Real admin consent · no demo tokens</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="guide-main">
+    <section class="guide-hero">
+      <h1>Connect Salesforce &amp; Planview for production</h1>
+      <p class="lede">
+        SalesBasic is a <strong>multi-customer bridge</strong>: any org admin signs in with email/password (or SSO)
+        <strong>on Salesforce or Planview</strong>, clicks Allow, then chat can read that tenant’s live data.
+        SalesBasic never sees or stores that password — only the OAuth refresh token.
+        Until connected, the bot stays in <strong>advisory mode</strong> (RAG). Configure the Connected App once in <code>appsettings.json</code> (SalesBasic section), then restart the API.
+      </p>
+      <div class="guide-jump">
+        <a class="btn-primary" href="#salesforce">Salesforce</a>
+        <a class="btn-ghost" href="#planview-trial">Planview trial</a>
+        <a class="btn-ghost" href="/integrations.html">Integrations</a>
+        <a class="btn-ghost" href="#urls">Where to get URLs</a>
+        <a class="btn-ghost" href="#bridge">Bridge &amp; chat</a>
+        <a class="btn-ghost" href="#capabilities">What you can do</a>
+      </div>
+    </section>
+
+    <section id="urls" class="guide-card">
+      <h2>Where to get each Salesforce URL</h2>
+      <table>
+        <thead><tr><th>Field</th><th>Where you get it</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>Login URL</code></td>
+            <td><code>https://login.salesforce.com</code> for production and most trials / Developer Edition.<br/>
+              <code>https://test.salesforce.com</code> for sandboxes.</td>
+          </tr>
+          <tr>
+            <td><code>Instance / My Domain URL</code></td>
+            <td>Setup → <strong>My Domain</strong> → current My Domain URL, e.g. <code>https://mycompany-dev-ed.develop.my.salesforce.com</code> or <code>https://mycompany.my.salesforce.com</code>.<br/>
+              Optional in Settings — OAuth token response also returns <code>instance_url</code> automatically after connect.</td>
+          </tr>
+          <tr>
+            <td><code>Public Base URL</code></td>
+            <td>The HTTPS (or local) origin where SalesBasic is reachable, e.g. <code>http://localhost:5088</code> or <code>https://salesbasic.yourdomain.com</code>. Used to build OAuth callback URLs.</td>
+          </tr>
+          <tr>
+            <td><code>Callback URL</code></td>
+            <td><code>{Public Base URL}/api/connections/salesforce/callback</code> — paste this exact URL into the Connected App OAuth settings.</td>
+          </tr>
+          <tr>
+            <td><code>Consumer Key / Secret</code></td>
+            <td>Setup → App Manager → your Connected App → Manage Consumer Details.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="salesforce" class="guide-card">
+      <h2>Salesforce — step by step (incl. Gmail trial)</h2>
+      <h3>1. Sign in to the org you registered</h3>
+      <ol>
+        <li>Open <a href="https://login.salesforce.com" target="_blank" rel="noopener">login.salesforce.com</a></li>
+        <li>Sign in with the Gmail (or other) user used for the trial</li>
+      </ol>
+      <h3>2. Confirm My Domain</h3>
+      <ol>
+        <li>Gear → Setup → Quick Find → <strong>My Domain</strong></li>
+        <li>Copy the domain URL — this is your Salesforce base / instance URL</li>
+        <li>Customer key in SalesBasic = My Domain prefix (e.g. <code>mycompany-dev-ed</code>) or a stable id you choose</li>
+      </ol>
+      <h3>3. Connected App (you may already have this)</h3>
+      <ol>
+        <li>Setup → App Manager → New Connected App (or open the one you created)</li>
+        <li>Enable OAuth Settings</li>
+        <li>Callback URL = <code>{Public Base URL}/api/connections/salesforce/callback</code> (must match the port you run, e.g. <code>http://localhost:5283/...</code>)</li>
+        <li>Scopes: <strong>api</strong>, <strong>refresh_token</strong>, <strong>offline_access</strong></li>
+        <li>If the app requires PKCE (“Require Proof Key for Code Exchange”), leave it on — SalesBasic sends <code>code_challenge</code> / <code>code_verifier</code> automatically</li>
+        <li>Copy Consumer Key and Consumer Secret</li>
+      </ol>
+      <div class="callout">
+        <strong>Error: missing required code challenge</strong>
+        <p>Your Connected App requires PKCE. Use a SalesBasic build that includes PKCE, set Public Base URL to the exact origin (scheme+host+port), then start Connect again so a fresh authorize URL is issued.</p>
+      </div>
+      <h3>4. Put values in <code>appsettings.json</code></h3>
+      <ol>
+        <li>Edit <code>SalesBasic/src/SalesBasic.Api/appsettings.json</code> → <strong>SalesBasic</strong> section</li>
+        <li>Set <code>PublicBaseUrl</code>, <code>SalesforceLoginUrl</code>, <code>SalesforceClientId</code>, <code>SalesforceClientSecret</code></li>
+        <li>Optional: <code>AzureOpenAiEndpoint</code> / <code>AzureOpenAiApiKey</code> / <code>ChatDeployment</code> for company LLM</li>
+        <li>Restart the API — there is no Settings UI</li>
+      </ol>
+      <h3>5. Connect the customer tenant</h3>
+      <ol>
+        <li>Open chat → <strong>Connect Salesforce</strong></li>
+        <li>Customer key + admin email (login hint only) → <strong>Open vendor login → Allow</strong></li>
+        <li>Enter email/password on <strong>Salesforce’s page</strong> (not in SalesBasic) → Allow</li>
+        <li>Chat auto-binds that customer — ask CRM questions; product questions still use RAG</li>
+      </ol>
+      <div class="callout">
+        <strong>If not connected</strong>
+        <p>SalesBasic says <em>not connected</em> and stays in advisory (RAG) mode. It will not use dummy CRM rows or demo tokens.</p>
+      </div>
+      <h3>6. The next Salesforce customer</h3>
+      <p>Each customer has their own org. Repeat steps 1–5 with that org’s My Domain and a new customer key. One Connected App serves every customer. <a href="/integrations.html">Integrations</a> lists them separately, and Disconnect removes only the org you choose.</p>
+    </section>
+
+    <section id="bridge" class="guide-card">
+      <h2>MCP bridge — any customer via chat</h2>
+      <ol>
+        <li>Your team configures <strong>one</strong> Connected App (Client ID/Secret) in <code>appsettings.json</code></li>
+        <li>Each customer admin Connects once → refresh token stored under their <code>CustomerKey</code> (password never stored)</li>
+        <li>Chat routes questions to <strong>Salesforce / Planview MCP tools</strong>, then your <strong>company LLM</strong> formats the answer</li>
+        <li>Ask: <em>Show my Accounts</em>, <em>Show Opportunities</em>, <em>Run SF health check</em>, Planview <em>what we bought</em></li>
+        <li>Same MCP surface is available at <code>/mcp</code> for Copilot Studio / external clients</li>
+      </ol>
+      <p class="note">Full production checklist: see <code>docs/PRODUCTION_READY.md</code> in the repo.</p>
+    </section>
+
+    <section id="planview" class="guide-card">
+      <h2>Planview — create a trial, then connect it</h2>
+      <p>Open one Planview tenant, connect it, then repeat the connect for every other customer with their own tenant and their own customer key. Sales Basic stores the refresh token only. The password stays on Planview.</p>
+      <div class="callout">
+        <strong>AdaptiveWork has no self-signup</strong>
+        <p>You cannot create an AdaptiveWork (Clarizen) account yourself on the website. There is no instant free signup. Planview must provision that tenant and email the login. For a tenant you can open today, use AgilePlace or ProjectPlace below, then match that trial’s login host in <code>appsettings</code>. Word guide: <code>SalesBasic/docs/SalesBasic-Planview-Connect-Guide.docx</code>.</p>
+      </div>
+
+      <h3 id="planview-trial">1. Create the trial</h3>
+      <p>Planview publishes the trial list on <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">planview.com/demos</a>.</p>
+      <p><strong>Self-signup today (no credit card, 30 days):</strong></p>
+      <ul>
+        <li><a href="https://www.planview.com/products-solutions/products/agileplace/get-agileplace/" target="_blank" rel="noopener">AgilePlace trial</a> — Kanban boards, formerly LeanKit</li>
+        <li><a href="https://www.planview.com/products-solutions/products/projectplace/enterprise-trial/" target="_blank" rel="noopener">ProjectPlace trial</a> — projects, boards, and documents</li>
+      </ul>
+      <ol>
+        <li>Open one of those two links and submit with your work email and company</li>
+        <li>Open the email from Planview and finish account setup</li>
+        <li>Sign in once on Planview and confirm you can see the workspace</li>
+      </ol>
+      <p><strong>AdaptiveWork (request only — not self-serve):</strong> This is the product this agent’s default OAuth host (<code>app2.planview.com</code>) is set up for. Request it from <a href="https://www.planview.com/products-solutions/products/adaptivework/" target="_blank" rel="noopener">the AdaptiveWork page</a> or <a href="https://www.planview.com/demos/" target="_blank" rel="noopener">the demos page</a>. When Planview provisions the tenant, they send the login. Until that email arrives, use AgilePlace or ProjectPlace.</p>
+
+      <h3>2. Note the tenant before you connect</h3>
+      <p>Planview sign-in asks for your email, then the organization subdomain, then a password or SSO. That pattern is documented in <a href="https://success.planview.com/Planview_Admin/Getting_Started/Signing_in_to_Planview_Admin" target="_blank" rel="noopener">Signing in to Planview Admin</a>.</p>
+      <ul>
+        <li>Customer key: a stable id you choose. The company domain is the useful one, such as <code>northwind.example</code></li>
+        <li>Login host: the address in the browser after you sign in. AdaptiveWork’s common host is <code>https://app2.planview.com</code>. If your trial uses another host, that host is the one you will put in appsettings</li>
+      </ul>
+      <div class="callout">
+        <strong>Match the host to the product</strong>
+        <p>The defaults in this app are <code>https://app2.planview.com/oauth2/authorize</code>, <code>https://app2.planview.com/oauth2/token</code>, and <code>https://api.planview.com</code>. If the trial’s authorize or API address is different, set <code>PlanviewAuthUrl</code>, <code>PlanviewTokenUrl</code>, and <code>PlanviewApiBaseUrl</code> to that tenant before you connect. A mismatched host stays not connected, and the agent does not invent purchased products.</p>
+      </div>
+
+      <h3>3. Register one OAuth app</h3>
+      <table>
+        <thead><tr><th>Setting</th><th>Where it comes from</th></tr></thead>
+        <tbody>
+          <tr><td><code>PlanviewClientId</code> / <code>PlanviewClientSecret</code></td><td>Planview partner or admin portal → your OAuth application</td></tr>
+          <tr><td><code>PlanviewAuthUrl</code></td><td>Authorize endpoint. Default <code>https://app2.planview.com/oauth2/authorize</code> unless your tenant uses another host</td></tr>
+          <tr><td><code>PlanviewTokenUrl</code></td><td>Token endpoint. Default <code>https://app2.planview.com/oauth2/token</code></td></tr>
+          <tr><td><code>PlanviewApiBaseUrl</code></td><td>API host used for health, entitlements, and usage. Default <code>https://api.planview.com</code></td></tr>
+          <tr><td>Callback URL</td><td><code>{Public Base URL}/api/connections/planview/callback</code> — register this exact URL on the Planview app</td></tr>
+          <tr><td>Scopes</td><td><code>openid profile offline_access entitlements usage</code></td></tr>
+        </tbody>
+      </table>
+      <h3>4. Put them in appsettings and restart</h3>
+      <ol>
+        <li>Edit <code>appsettings.json</code> → <strong>SalesBasic</strong>, or set <code>PLANVIEW_CLIENT_ID</code>, <code>PLANVIEW_CLIENT_SECRET</code>, <code>PLANVIEW_AUTH_URL</code>, <code>PLANVIEW_TOKEN_URL</code>, <code>PLANVIEW_API_BASE_URL</code></li>
+        <li>Set <code>PublicBaseUrl</code> to the origin sellers actually open (scheme, host, and port)</li>
+        <li>Restart the API. There is no settings screen for these secrets</li>
+      </ol>
+      <h3>5. Connect this trial</h3>
+      <ol>
+        <li>Open <a href="/integrations.html">Integrations</a> or the chat and choose <strong>Connect Planview</strong></li>
+        <li>Customer key is the id from step 2. Login hint is the admin email, used only to open the right Planview account</li>
+        <li>The admin signs in on Planview’s page and clicks Allow. The password is not typed into Sales Basic</li>
+        <li>The popup closes and the original chat confirms the connection</li>
+      </ol>
+      <h3 id="planview-next">6. Connect each other customer the same way</h3>
+      <p>Do not share your trial login. The next customer uses their own Planview tenant, whether that is their trial or their production org.</p>
+      <ol>
+        <li>They create or already own their tenant, using the same trial pages above or the org they pay for</li>
+        <li>You keep the same OAuth app. You do not create a new client id per customer</li>
+        <li>Connect Planview again with a new customer key, usually that customer’s domain</li>
+        <li><a href="/integrations.html">Integrations</a> shows one row per org. Disconnect removes only that row</li>
+      </ol>
+      <p>A Salesforce customer is the same idea with a different product. Their trial signs in at <a href="https://login.salesforce.com" target="_blank" rel="noopener">login.salesforce.com</a>, and you connect it with the steps in <a href="#salesforce">Salesforce</a> and a new customer key.</p>
+      <h3>7. Confirm it is live</h3>
+      <ul>
+        <li><a href="/integrations.html">Integrations</a> shows Planview as connected, with the customer key and a Disconnect button</li>
+        <li><code>GET /api/connections/{customerKey}/planview/health</code></li>
+        <li><code>GET /api/connections/{customerKey}/planview/purchased</code></li>
+        <li><code>GET /api/connections/{customerKey}/planview/usage</code></li>
+        <li>In chat: “What did we buy?” or “Show Planview usage”</li>
+      </ul>
+      <div class="callout">
+        <strong>Not connected</strong>
+        <p>If the app id or callback does not match, status stays not connected and chat answers from the knowledge index and the company model. It does not invent purchased SKUs.</p>
+      </div>
+    </section>
+
+    <section id="capabilities" class="guide-card">
+      <h2>What you can do with a connected customer tenant</h2>
+      <ul>
+        <li>Look up Accounts, Contacts, Opportunities in that Salesforce org</li>
+        <li>Create/update Leads on meeting handoff</li>
+        <li>Run Planview tenant health checks</li>
+        <li>Read purchased entitlements / SKUs and seat assignment</li>
+        <li>Read usage metrics</li>
+        <li>Keep asking product questions — RAG advisory still works alongside live tenant context</li>
+      </ul>
+
+      <h3 id="sf-verify">Prove Salesforce REST is live</h3>
+      <p class="note">After Connect succeeds, use these APIs:</p>
+      <ul>
+        <li><code>GET /api/connections/{customerKey}/salesforce/health</code> — userinfo + Account/Contact/Opportunity/Lead counts</li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/accounts</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/contacts</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/opportunities</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/leads</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/users</code></li>
+        <li><code>GET /api/connections/{customerKey}/salesforce/snapshot</code> — health + sample rows</li>
+      </ul>
+      <p class="note">A healthy response with <code>source: "salesforce-api"</code> and real record counts means the agent token is talking to your org.</p>
+      <p><a class="btn-primary" href="/">Open SalesBasic chat</a></p>
+    </section>
+  </main>
+</body>
+</html>

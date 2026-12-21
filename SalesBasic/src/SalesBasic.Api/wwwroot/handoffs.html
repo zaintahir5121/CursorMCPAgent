@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales handoffs — SalesBasic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand">
+      <strong>Sales handoffs</strong>
+      <span id="who">What the seller needs before the first call</span>
+    </div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>New-customer briefs</h1>
+      <p class="lede">When a buyer says talk to sales, the agent writes this brief, creates the Salesforce Lead and Contact, and posts the same note to the sales Teams channel.</p>
+      <p><button type="button" id="signOut" class="btn-primary">Sign out</button></p>
+      <p id="gate" class="lede">Checking sign-in…</p>
+      <div id="list"></div>
+    </section>
+  </main>
+  <script>
+    const gate = document.getElementById("gate");
+    const list = document.getElementById("list");
+    const who = document.getElementById("who");
+
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (!res.ok) {
+        location.href = "/login.html?returnUrl=/handoffs.html";
+        return null;
+      }
+      return res.json();
+    }).then(async (me) => {
+      if (!me) return;
+      who.textContent = me.email ? `Signed in as ${me.email}` : "Signed in";
+      gate.textContent = "";
+      const res = await fetch("/api/handoffs", { credentials: "include" });
+      if (!res.ok) { gate.textContent = "Could not load handoffs."; return; }
+      const items = await res.json();
+      if (!items.length) {
+        list.innerHTML = "<p class='lede'>No handoffs yet. When a new customer says Talk to sales, the brief lands here and in Teams.</p>";
+        return;
+      }
+      list.innerHTML = items.map((item) => `
+        <article class="guide-card">
+          <h2>${esc(item.title || item.company || "Handoff")}</h2>
+          <p class="lede">${esc(item.kind || "")} · ${esc(item.email || "")} · Lead ${esc(item.leadId || "—")} · Contact ${esc(item.contactId || "—")}</p>
+          <pre class="seller-brief">${esc(item.forSeller || "")}</pre>
+        </article>`).join("");
+    }).catch(() => { gate.textContent = "Could not load handoffs."; });
+
+    document.getElementById("signOut").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      location.href = "/login.html?returnUrl=/handoffs.html";
+    });
+
+    function esc(v) { return String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+  </script>
+</body>
+</html>
