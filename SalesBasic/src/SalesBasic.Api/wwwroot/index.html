@@ -59,24 +59,26 @@
           <section class="survey-card" id="surveyCard" hidden></section>
           <div class="quick-replies" id="quickReplies"></div>
           <form class="composer" id="chatForm">
-            <div class="composer-shell">
-              <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Sales Basic…" required />
-              <section class="agent-call" id="agentCall" aria-label="Sales Basic speaking">
-                <div class="agent-frame" id="agentFace" data-mode="idle">
-                  <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
-                  <span class="agent-state" id="agentState">Ready</span>
-                  <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false" aria-label="Speak with Sales Basic">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                  </button>
-                  <button type="button" class="agent-close" id="callEnd" hidden aria-label="Stop speaking">×</button>
-                </div>
-              </section>
-              <button type="submit" id="sendBtn" aria-label="Send">
-                <svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span class="send-spinner" aria-hidden="true"></span>
-              </button>
+            <div class="composer-main">
+              <div class="composer-shell">
+                <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Sales Basic…" required />
+                <button type="submit" id="sendBtn" aria-label="Send">
+                  <svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="send-spinner" aria-hidden="true"></span>
+                </button>
+              </div>
+              <p class="composer-hint" id="composerHint">Press Enter to send. Speak with Sales Basic listens and answers out loud.</p>
             </div>
-            <p class="composer-hint" id="composerHint">Press Enter to send. Speak with Sales Basic listens and answers out loud.</p>
+            <section class="agent-call" id="agentCall" aria-label="Sales Basic speaking">
+              <div class="agent-frame" id="agentFace" data-mode="idle">
+                <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
+                <span class="agent-state" id="agentState">Ready</span>
+                <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false" aria-label="Speak with Sales Basic">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="agent-close" id="callEnd" hidden aria-label="Stop speaking">×</button>
+              </div>
+            </section>
           </form>
         </div>
       </div>

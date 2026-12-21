@@ -1,6 +1,6 @@
 # Speaking avatar with Azure Speech and Foundry
 
-This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. The microphone on that circle listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
+This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. The microphone on that portrait listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
 
 The face and mouth are drawn in the browser. Azure does not need a talking-avatar video service for this. What Azure must provide is:
 
@@ -133,7 +133,7 @@ If status still says `browser`, the speech deployment name does not match, the k
 
 ## How a spoken turn works
 
-1. The buyer clicks **Speak with Sales Basic** on the portrait at the top of the chat.
+1. The buyer clicks the microphone on the portrait beside the chat send button.
 2. The browser asks for the microphone.
 3. When neural listen is ready, the page records until the buyer pauses, then sends WAV audio to `/api/speech/listen`.
 4. The transcript is sent to `/api/chat/message` with `channel: "voice"`.
