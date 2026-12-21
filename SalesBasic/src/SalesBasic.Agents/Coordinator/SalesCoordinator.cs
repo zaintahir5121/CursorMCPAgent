@@ -969,9 +969,15 @@ public sealed class SalesCoordinator(
         var crm = await crmConnector.UpsertProspectAsync(session, ct);
         session.CrmLeadId = crm.LeadId;
         session.CrmOpportunityId = crm.OpportunityId;
+        session.Metadata["crm-source"] = crm.Source;
+        session.Metadata["usecase-sales-handoff"] = crm.LeadId;
         if (!string.IsNullOrWhiteSpace(crm.ContactId))
         {
             session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+        if (!string.IsNullOrWhiteSpace(crm.AccountId))
+        {
+            session.Prospect.SalesforceAccountId = crm.AccountId;
         }
 
         var slack = BuildSlackBriefing(session);
