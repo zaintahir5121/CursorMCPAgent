@@ -19,9 +19,12 @@ public sealed class TeamsEscalationTests
     }
 
     [Fact]
-    public void Allows_the_connect_form_submit_through_the_guard()
+    public void Allows_a_short_chat_answer_while_collecting_the_lead()
     {
-        Assert.True(ConversationGuard.Check("Submitted the connect form", new ConversationSession()).Allowed);
+        var session = new ConversationSession();
+        session.Metadata["lead-ask"] = "name";
+        Assert.True(ConversationGuard.Check("Maya Chen", session).Allowed);
+        Assert.False(ConversationGuard.Check("Maya Chen", new ConversationSession()).Allowed);
     }
 
     [Fact]

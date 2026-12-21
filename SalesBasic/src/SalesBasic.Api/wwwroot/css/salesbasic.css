@@ -2405,6 +2405,52 @@ body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
 .robot.is-denied .robot-eye { background: #ff6b6b; box-shadow: 0 0 10px #ff6b6b; }
 .robot.is-denied .robot-core { background: #ff6b6b; box-shadow: 0 0 14px #ff6b6b; }
 
+.sales-diagram {
+  margin: 10px 0 0;
+  padding: 10px;
+  border-radius: 14px;
+  background: #f4f7ff;
+  border: 1px solid rgba(31, 80, 175, 0.16);
+}
+.sales-diagram figcaption {
+  margin: 0 0 8px;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+.sales-diagram-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+}
+.sales-diagram-node {
+  flex: 1 1 108px;
+  min-width: 96px;
+  padding: 8px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid rgba(31, 80, 175, 0.18);
+}
+.sales-diagram-node strong,
+.sales-diagram-node span { display: block; }
+.sales-diagram-node strong { font-size: 0.8rem; }
+.sales-diagram-node span { margin-top: 2px; color: var(--sb-muted); font-size: 0.72rem; }
+.sales-diagram-arrow {
+  align-self: center;
+  color: #1f50af;
+  font-weight: 800;
+}
+.sales-diagram p {
+  margin: 8px 0 0;
+  color: var(--sb-muted);
+  font-size: 0.76rem;
+}
+@media (max-width: 640px) {
+  .sales-diagram-flow { flex-direction: column; }
+  .sales-diagram-node { flex: 0 0 auto; width: 100%; min-width: 0; }
+  .sales-diagram-arrow { transform: rotate(90deg); align-self: flex-start; margin-left: 12px; }
+}
+
 .lead-form[hidden] { display: none !important; }
 .lead-form {
   position: relative;

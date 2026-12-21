@@ -36,6 +36,8 @@ public sealed class ChatMessage
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
     public string? Agent { get; set; }
     public IReadOnlyList<string>? QuickReplies { get; set; }
+    /// <summary>Diagram drawn under this assistant turn, kept so a resumed chat can show it again.</summary>
+    public SalesDiagramView? Diagram { get; set; }
 }
 
 public sealed class ProspectProfile
@@ -180,6 +182,22 @@ public sealed class ChatResponse
     public string? MemorySummary { get; set; }
     /// <summary>Robotic form that collects the buyer before a person takes over.</summary>
     public LeadFormView? LeadForm { get; set; }
+    /// <summary>Simple diagram that explains the current answer.</summary>
+    public SalesDiagramView? Diagram { get; set; }
+}
+
+public sealed class SalesDiagramView
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Caption { get; set; } = string.Empty;
+    public IReadOnlyList<SalesDiagramNode> Nodes { get; set; } = [];
+}
+
+public sealed class SalesDiagramNode
+{
+    public string Label { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>

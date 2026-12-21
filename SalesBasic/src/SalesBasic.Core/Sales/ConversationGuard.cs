@@ -134,7 +134,13 @@ public static class ConversationGuard
 
     private static bool Allows(string text, ConversationSession session)
     {
-        if (session.Metadata.ContainsKey("survey-active"))
+        if (session.Metadata.ContainsKey("survey-active") || session.Metadata.ContainsKey("lead-ask"))
+        {
+            return true;
+        }
+
+        if (text.Contains("diagram", StringComparison.OrdinalIgnoreCase)
+            && session.Messages.Any(message => message.Role == "user" && MentionsTopic(message.Content)))
         {
             return true;
         }
