@@ -10,14 +10,25 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body class="ai-auth">
-  <div class="shell-atmosphere" aria-hidden="true">
-    <div class="shell-orb shell-orb-a"></div>
-    <div class="shell-orb shell-orb-b"></div>
-    <div class="ai-grid"></div>
+<body class="ai-auth ai-auth-3d">
+  <div class="ai-scene" aria-hidden="true">
+    <div class="ai-scene-glow"></div>
+    <div class="ai-floor"></div>
+    <div class="ai-orbit ai-orbit-a"></div>
+    <div class="ai-orbit ai-orbit-b"></div>
+    <div class="ai-core">
+      <span class="ai-core-face"></span>
+      <span class="ai-core-ring"></span>
+    </div>
+    <div class="ai-shard ai-shard-a"></div>
+    <div class="ai-shard ai-shard-b"></div>
+    <div class="ai-shard ai-shard-c"></div>
   </div>
   <main class="ai-auth-layout ai-auth-simple">
-    <section class="ai-auth-card">
+    <section class="ai-auth-card ai-auth-card-3d">
+      <div class="ai-card-mark" aria-hidden="true">
+        <span></span>
+      </div>
       <h1>Your AG ONE Sales Agent</h1>
       <div id="ssoAction"></div>
       <form id="loginForm" class="ai-form">
@@ -42,6 +53,7 @@
     const form = document.getElementById("loginForm");
     const submitBtn = document.getElementById("submitBtn");
     const error = document.getElementById("loginError");
+    const scene = document.querySelector(".ai-scene");
 
     fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
       if (res.ok) {
@@ -53,6 +65,15 @@
         ssoAction.innerHTML = `<a class="ai-sso" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Continue with Microsoft</a>`;
       }
     });
+
+    if (scene && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      window.addEventListener("pointermove", (ev) => {
+        const x = (ev.clientX / window.innerWidth - 0.5) * 12;
+        const y = (ev.clientY / window.innerHeight - 0.5) * 10;
+        scene.style.setProperty("--tilt-x", `${(-y).toFixed(2)}deg`);
+        scene.style.setProperty("--tilt-y", `${x.toFixed(2)}deg`);
+      });
+    }
 
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
