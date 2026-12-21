@@ -1455,13 +1455,19 @@ body.piper-home .agent-identity span { white-space: nowrap; }
 @media (max-width: 980px) {
   body.piper-home .chat-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     padding: 8px 10px 10px;
   }
   body.piper-home .agent-identity { grid-column: 1; grid-row: 1; }
-  body.piper-home .chat-header-tools { grid-column: 2; grid-row: 1; }
+  body.piper-home .chat-header-tools {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  body.piper-home .language-pick { color: #fff; }
   body.piper-home .chat-header-actions { grid-column: 1 / -1; grid-row: 2; }
   body.piper-home .avatar { width: 36px; height: 36px; }
   body.piper-home .chat-header-actions {
@@ -1506,6 +1512,136 @@ body.piper-home .agent-identity span { white-space: nowrap; }
 }
 
 /* Talking portrait, aligned beside the chat send button. */
+body.piper-home .chat-stage {
+  flex-direction: row;
+  gap: 12px;
+  padding: 8px 14px 8px;
+}
+body.piper-home .agent-presence {
+  flex: 0 0 auto;
+  align-items: flex-start;
+  padding-top: 8px;
+}
+body.piper-home .agent-presence .agent-call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+  width: auto;
+  margin: 0;
+  padding: 10px 10px 12px;
+}
+body.piper-home .agent-presence .agent-window-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+body.piper-home .agent-presence .agent-size {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f50af;
+  font-weight: 800;
+  cursor: pointer;
+}
+body.piper-home .agent-presence .agent-frame {
+  order: 0;
+}
+body.piper-home .agent-presence-name {
+  display: block;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+body.piper-home .agent-presence-role {
+  display: block;
+  margin: 0;
+  color: var(--sb-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+body.piper-home .agent-presence .agent-frame {
+  width: 148px;
+  height: 196px;
+  max-width: 148px;
+  max-height: 196px;
+}
+body.piper-home .agent-presence .agent-call[data-size="min"] .agent-frame {
+  width: 72px;
+  height: 72px;
+  max-width: 72px;
+  max-height: 72px;
+  border-radius: 50%;
+}
+body.piper-home .agent-presence .agent-call[data-size="max"] .agent-frame {
+  width: 188px;
+  height: min(250px, 38vh);
+  max-width: 188px;
+  max-height: min(250px, 38vh);
+}
+body.piper-home .agent-frame[data-mode="listening"] {
+  box-shadow: 0 0 0 3px rgba(31, 80, 175, 0.28);
+}
+body.piper-home .agent-frame[data-mode="thinking"] {
+  box-shadow: 0 0 0 3px rgba(105, 133, 224, 0.35);
+}
+@media (min-width: 1100px) and (min-height: 760px) {
+  body.piper-home .piper-shell {
+    width: min(1120px, calc(100% - 32px));
+  }
+}
+@media (max-width: 820px) {
+  body.piper-home .chat-stage {
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.piper-home .agent-presence {
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+  body.piper-home .agent-presence .agent-call {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  body.piper-home .agent-presence .agent-window-controls {
+    position: static;
+    order: 2;
+  }
+  body.piper-home .agent-presence-copy { order: 1; margin-right: auto; }
+  body.piper-home .chat-thread {
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.piper-home .agent-presence .agent-frame {
+    width: 96px;
+    height: 128px;
+    max-width: 96px;
+    max-height: 128px;
+  }
+  body.piper-home .agent-presence .agent-state {
+    top: 6px;
+    left: 6px;
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+  body.piper-home .agent-presence .agent-speak {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    bottom: 8px;
+  }
+  body.piper-home .agent-presence-name { white-space: nowrap; }
+  body.piper-home .widget-messages { scroll-padding-top: 8px; }
+}
 body.piper-home .composer {
   display: flex;
   align-items: flex-end;
@@ -1976,6 +2112,88 @@ body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
   .ai-auth-robot .ai-auth-card-robot { margin-top: 196px; }
   .ai-auth-robot .ai-auth-layout { padding-top: 8px; padding-bottom: 16px; }
 }
+
+.language-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.language-pick select {
+  border: 1px solid var(--sb-line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #fff;
+  color: var(--sb-ink);
+  font: inherit;
+}
+.chat-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  justify-content: center;
+  padding: 8px 14px 10px;
+  border-top: 1px solid rgba(31, 80, 175, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+}
+.chat-footer a {
+  color: var(--sb-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.agent-presence {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+.agent-presence-name,
+.agent-presence-role { display: none; }
+.agent-presence-copy { display: grid; justify-items: center; gap: 2px; }
+.login-portrait {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 2px solid #fff;
+}
+.login-chat-page {
+  min-height: 100dvh;
+  background: var(--sb-canvas);
+}
+.login-chat-page .login-chat {
+  background: #fff;
+  border: 1px solid rgba(31, 80, 175, 0.12);
+  box-shadow: var(--sb-shadow);
+}
+.login-chat-page .login-chat-header {
+  background: linear-gradient(180deg, #f7f9ff, #eef3ff);
+  color: var(--sb-ink);
+}
+.login-chat-page .login-chat-header span { color: var(--sb-primary); }
+.login-chat-page .login-bubble.agent {
+  background: #f4f7ff;
+  color: var(--sb-ink);
+  border-color: var(--sb-line);
+}
+.login-chat-page .login-bubble.user {
+  background: var(--sb-primary);
+  color: #fff;
+}
+.login-chat-page .login-composer {
+  background: #fff;
+  border-top-color: var(--sb-line);
+}
+.login-chat-page .login-composer input {
+  background: #fff;
+  color: var(--sb-ink);
+  border-color: var(--sb-line);
+}
+.login-chat-page .login-composer button { background: var(--sb-primary); }
+.login-chat-page .login-chat .ai-error { color: #b42318; }
 
 .login-chat-page { min-height: 100dvh; }
 .login-chat-shell {

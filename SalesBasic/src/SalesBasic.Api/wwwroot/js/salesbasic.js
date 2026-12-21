@@ -14,6 +14,8 @@
   let buyerEmail = localStorage.getItem("salesbasic.buyerEmail") || null;
   let boundCustomerKey = localStorage.getItem("salesbasic.boundCustomerKey") || null;
   let boundProvider = localStorage.getItem("salesbasic.boundProvider") || null;
+  let language = localStorage.getItem("salesbasic.language") || "auto";
+  let spokenLanguage = "en";
   let started = false;
   let busy = false;
   let thinkingEl = null;
@@ -166,6 +168,7 @@
       const startQuery = new URLSearchParams();
       if (sessionId) startQuery.set("sessionId", sessionId);
       if (buyerEmail) startQuery.set("buyerEmail", buyerEmail);
+      if (language) startQuery.set("language", language);
       const startPath = startQuery.size ? `/api/chat/start?${startQuery}` : "/api/chat/start";
       const res = await fetch(startPath, { method: "POST", credentials: "include" });
       if (res.status === 401) {
@@ -243,6 +246,7 @@
         sessionId,
         message: text,
         channel: document.getElementById("talkAgent")?.getAttribute("aria-pressed") === "true" ? "voice" : "web",
+        language,
         campaignSource: extras.campaignSource || params.get("campaign") || undefined,
         companyDomainHint: extras.companyDomainHint || params.get("domain") || boundCustomerKey || undefined,
         boundCustomerKey: extras.boundCustomerKey || boundCustomerKey || undefined,
@@ -734,8 +738,10 @@
     talk.ee.src = "/assets/agent-ee.jpg";
     talk.ah.src = "/assets/agent-ah.jpg";
     talk.oh.src = "/assets/agent-oh.jpg";
-    photo.onload = () => paintFace();
+    photo.onload = () => { paintFace(); ensureLoop(); };
     Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
+    let blinkUntil = 0;
+    let nextBlink = performance.now() + 2400;
     let open = false;
     let muted = false;
     let speaking = false;
@@ -830,6 +836,17 @@
       ctx.drawImage(photo, 0, 0, 864, 1152);
       if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
       stampMouth(frameFor(viseme), visemeMix);
+      if (performance.now() < blinkUntil) paintBlink();
+    }
+
+    function paintBlink() {
+      if (!ctx) return;
+      ctx.fillStyle = "rgba(196, 150, 128, 0.96)";
+      for (const eye of [[366, 304], [510, 298]]) {
+        ctx.beginPath();
+        ctx.ellipse(eye[0], eye[1], 28, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     function readAudioLevel() {
@@ -874,10 +891,9 @@
       if (loopOn) return;
       loopOn = true;
       const frame = (now) => {
-        if (!open && !speaking) {
-          loopOn = false;
-          renderMouth(now);
-          return;
+        if (now > nextBlink) {
+          blinkUntil = now + 180;
+          nextBlink = now + 2200 + Math.random() * 2600;
         }
         renderMouth(now);
         requestAnimationFrame(frame);
@@ -893,6 +909,7 @@
       const name = item?.name || "";
       const lang = item?.lang || "";
       let score = 0;
+      if (lang.toLowerCase().startsWith(speechLocale().slice(0, 2).toLowerCase())) score += 8;
       if (/^en/i.test(lang)) score += 4;
       if (/en[-_]GB|en[-_]US/i.test(lang)) score += 2;
       if (/natural|neural|premium|enhanced|online/i.test(name)) score += 10;
@@ -947,7 +964,7 @@
         rec = new Rec();
         rec.continuous = true;
         rec.interimResults = true;
-        rec.lang = "en-US";
+        rec.lang = speechLocale();
         rec.onresult = onHeard;
         rec.onerror = (ev) => {
           if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
@@ -1212,7 +1229,7 @@
         const wav = await blobToWav(raw);
         const form = new FormData();
         form.append("file", wav, "speech.wav");
-        const res = await fetch("/api/speech/listen", { method: "POST", credentials: "include", body: form });
+        const res = await fetch("/api/speech/listen?language=" + encodeURIComponent(activeLanguage()), { method: "POST", credentials: "include", body: form });
         if (!res.ok) throw new Error("listen");
         const data = await res.json();
         const said = String(data.text || "").trim();
@@ -1250,7 +1267,7 @@
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: line })
+        body: JSON.stringify({ text: line, language: activeLanguage(line) })
       });
       if (!res.ok) throw new Error("neural-speech");
       const blob = await res.blob();
@@ -1298,7 +1315,7 @@
       const utter = new SpeechSynthesisUtterance(line);
       const chosen = pickVoice();
       if (chosen) utter.voice = chosen;
-      utter.lang = chosen?.lang || "en-US";
+      utter.lang = speechLocale();
       utter.rate = 0.9;
       utter.pitch = 1;
       utter.onboundary = (ev) => {
@@ -1434,13 +1451,37 @@
     minBtn?.addEventListener("click", () => setPortraitSize(panel?.dataset.size === "min" ? "normal" : "min"));
     maxBtn?.addEventListener("click", () => setPortraitSize(panel?.dataset.size === "max" ? "normal" : "max"));
 
+    const languagePick = document.getElementById("languagePick");
+    if (languagePick) {
+      languagePick.value = language;
+      languagePick.addEventListener("change", () => {
+        language = languagePick.value || "auto";
+        localStorage.setItem("salesbasic.language", language);
+      });
+    }
+
+    function activeLanguage(text) {
+      if (language && language !== "auto") return language;
+      const sample = String(text || "");
+      if (/[\u0600-\u06FF]/.test(sample)) return /[ےںھٹڈڑ]|کیا|ہے/.test(sample) ? "ur" : "ar";
+      if (/\b(apa|bagaimana|boleh|adakah|saya|anda|tolong)\b/i.test(sample)) return "ms";
+      return "en";
+    }
+
+    function speechLocale() {
+      const code = language && language !== "auto" ? language : spokenLanguage;
+      return ({ en: "en-US", ms: "ms-MY", ur: "ur-PK", hi: "hi-IN", ar: "ar-SA", zh: "zh-CN", ta: "ta-IN", es: "es-ES", fr: "fr-FR" })[code] || "en-US";
+    }
+
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
     pickVoice();
-    photo.onload = () => paintFace();
+    photo.onload = () => { paintFace(); ensureLoop(); };
+    if (photo.complete && photo.naturalWidth) { paintFace(); ensureLoop(); }
 
     const originalAppend = appendMessage;
     appendMessage = function (role, content, agent, data) {
       originalAppend(role, content, agent, data);
+      if (role === "assistant" && content && String(content).trim()) spokenLanguage = activeLanguage(content);
       if (role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
     };
 
