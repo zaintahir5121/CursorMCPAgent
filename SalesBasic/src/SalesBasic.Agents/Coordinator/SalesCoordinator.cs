@@ -198,15 +198,18 @@ public sealed class SalesCoordinator(
         if (session.Prospect.IsVipTargetAccount && !session.Metadata.ContainsKey("vip-greeted") && !tenantBridgeTurn && !answeringQuestion)
         {
             session.Metadata["vip-greeted"] = "1";
-            var guide = guides.GetById(session.Prospect.AccountGuideId ?? "target-account-vip");
-            var vip = $"{guide?.Greeting}\n\n" +
-                      $"I've alerted **{session.Prospect.TargetAccountOwner}** on Slack-style inbound. " +
-                      (guide?.ValueProp ?? string.Empty) +
-                      "\n\nWant a priority meeting slot or an interactive pitch first?";
-            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "abm", Content = vip, QuickReplies = ["Book a meeting", "Show interactive pitch", "Recommend a package"] });
-            session.ActiveGoal = SdrGoal.BookMeeting;
-            await sessions.SaveAsync(session, ct);
-            var response = ToResponse(session, vip, "abm", ["Book a meeting", "Show interactive pitch", "Recommend a package"], costMonitor.Record("vip", 40, 60));
+            var owner = session.Prospect.TargetAccountOwner;
+            var vip = string.IsNullOrWhiteSpace(owner)
+                ? "You are a priority account. I can book a meeting or recommend a package."
+                : $"You are a priority account. I have alerted {owner}. I can book a meeting or recommend a package.";
+            var vipResult = new AgentResult
+            {
+                Agent = "abm",
+                Reply = vip,
+                ActiveGoal = SdrGoal.BookMeeting,
+                QuickReplies = ["Book a meeting", "Recommend a package"]
+            };
+            var response = await FinalizeAgentResultAsync(session, vipResult, ct);
             response.VipAlert = true;
             return response;
         }
@@ -243,7 +246,7 @@ public sealed class SalesCoordinator(
             if (!string.IsNullOrWhiteSpace(session.Prospect.TargetAccountOwner))
             {
                 result.Reply = result.Reply.Trim()
-                    + $"\n\n_Target account — I've alerted **{session.Prospect.TargetAccountOwner}**._";
+                    + $" I have alerted {session.Prospect.TargetAccountOwner}.";
             }
         }
 
@@ -1217,7 +1220,7 @@ public sealed class SalesCoordinator(
 
         if (session.Prospect.EmployeeCount < QualifyLead.MinimumEmployees)
         {
-            session.Metadata.TryAdd("qualify-note", $"{session.Prospect.Company ?? "This company"} has {session.Prospect.EmployeeCount} people. A lead needs 500 or more, so I have not created a Salesforce Contact.");
+            session.Metadata.TryAdd("qualify-note", $"{session.Prospect.Company ?? "This company"} has {session.Prospect.EmployeeCount} people, under the 500 needed for a Salesforce Contact.");
             return;
         }
 
@@ -1249,7 +1252,7 @@ public sealed class SalesCoordinator(
         }
 
         session.Metadata["qualified-crm"] = crm.ContactId ?? crm.LeadId;
-        session.Metadata["qualify-note"] = $"{session.Prospect.Company} qualifies because the company has {session.Prospect.EmployeeCount} people. I created the Salesforce Contact and saved the company, size, and what you told me.";
+        session.Metadata["qualify-note"] = $"{session.Prospect.Company} qualifies with {session.Prospect.EmployeeCount} people. I created the Salesforce Contact.";
     }
 
     private static string WithLeadNotes(ConversationSession session, string reply)
@@ -1257,7 +1260,17 @@ public sealed class SalesCoordinator(
         var extras = new List<string>();
         if (session.Metadata.TryGetValue("qualify-note", out var qualify) && session.Metadata.TryAdd("qualify-note-shown", "1"))
         {
-            extras.Add(qualify);
+            var lead = reply.Trim();
+            if (lead.StartsWith("Thanks", StringComparison.OrdinalIgnoreCase)
+                || lead.StartsWith("You are a priority account", StringComparison.OrdinalIgnoreCase)
+                || lead.StartsWith("Hi.", StringComparison.OrdinalIgnoreCase))
+            {
+                reply = qualify;
+            }
+            else
+            {
+                extras.Add(qualify);
+            }
         }
 
         if (session.Metadata.TryGetValue("agone-note", out var insight)
@@ -1267,7 +1280,42 @@ public sealed class SalesCoordinator(
             extras.Add(insight);
         }
 
-        return extras.Count == 0 ? reply : $"{reply.Trim()} {string.Join(" ", extras)}".Trim();
+        if (extras.Count == 0)
+        {
+            return reply;
+        }
+
+        var combined = $"{reply.Trim()} {string.Join(" ", extras)}".Trim();
+        if (combined.Length <= 200)
+        {
+            return combined;
+        }
+
+        var note = extras.FirstOrDefault(item => item.Contains("Salesforce Contact", StringComparison.OrdinalIgnoreCase)) ?? extras[0];
+        var budget = 200 - note.Length - 1;
+        if (budget < 40)
+        {
+            return note;
+        }
+
+        var head = SalesReplyStyle.Limit(reply, detailed: false);
+        var sentenceEnd = head.IndexOfAny(['.', '!', '?']);
+        if (sentenceEnd >= 40 && sentenceEnd + 1 + note.Length + 1 <= 200)
+        {
+            head = head[..(sentenceEnd + 1)];
+        }
+        else if (head.Length > budget)
+        {
+            var space = head.LastIndexOf(' ', Math.Max(0, budget - 1));
+            head = head[..(space >= 40 ? space : budget)].Trim().TrimEnd(',', ';', ':', '-', '—');
+        }
+
+        if (!head.EndsWith('.') && !head.EndsWith('!') && !head.EndsWith('?'))
+        {
+            head += ".";
+        }
+
+        return head.Length + 1 + note.Length <= 200 ? $"{head} {note}" : note;
     }
 
     private static string PresentReply(ConversationSession session, string reply, string agent)

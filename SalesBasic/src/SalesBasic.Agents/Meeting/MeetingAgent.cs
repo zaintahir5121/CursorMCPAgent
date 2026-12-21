@@ -95,7 +95,7 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler, ICalendlyBooking c
                     Reply = $"Booked **{booked.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}** with **{booked.Owner}**.\n\n" +
                             $"Calendar link: `{booked.CalendarUrl}`\n" +
                             $"Status: {booked.Status}\n" +
-                            "I'll create/update the Salesforce lead and send a Slack-style briefing to the owner.",
+                            "I'll create or update the Salesforce lead and send the briefing to the owner.",
                     QuickReplies = ["Ask another question", "Start over"]
                 };
             }
@@ -135,7 +135,7 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler, ICalendlyBooking c
         session.ActiveGoal = SdrGoal.BookMeeting;
 
         var sb = new StringBuilder();
-        sb.AppendLine("Here are the next open times with our sales team (Microsoft Graph calendar when configured):");
+        sb.AppendLine("Here are the next open times with our sales team:");
         sb.AppendLine();
         foreach (var slot in slots)
         {
@@ -143,7 +143,7 @@ public sealed class MeetingAgent(IMeetingScheduler scheduler, ICalendlyBooking c
         }
 
         sb.AppendLine();
-        sb.Append("Pick a slot to book instantly (Piper-style inbound conversion).");
+        sb.Append("Pick a time to book.");
 
         return new AgentResult
         {
