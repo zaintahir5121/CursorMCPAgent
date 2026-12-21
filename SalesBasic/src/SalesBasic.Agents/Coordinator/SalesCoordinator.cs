@@ -90,6 +90,7 @@ public sealed class SalesCoordinator(
         start.GuideUrl = null;
         start.ConnectActions = [];
         start.MemorySummary = memory?.Summary;
+        await RecordConversionsAsync(session, started: true, ct);
         return start;
     }
 
@@ -98,6 +99,16 @@ public sealed class SalesCoordinator(
         var response = await HandleTurnAsync(request, ct);
         await PersistBuyerMemoryAsync(response.SessionId, ct);
         var session = await sessions.FindAsync(response.SessionId, ct);
+        if (session is not null)
+        {
+            await RecordConversionsAsync(session, started: false, ct);
+            var crmNote = await ApplySalesforceUseCaseAsync(session, ct);
+            if (!string.IsNullOrWhiteSpace(crmNote))
+            {
+                response.Reply = response.Reply.TrimEnd() + "\n\n" + crmNote;
+            }
+        }
+
         response.MemorySummary = session?.Metadata.GetValueOrDefault("buyer-summary");
         if (!string.IsNullOrWhiteSpace(response.Prospect.Email) || !string.IsNullOrWhiteSpace(response.Prospect.Company))
         {
@@ -314,7 +325,10 @@ public sealed class SalesCoordinator(
     {
         var session = await sessions.FindAsync(sessionId, ct)
                       ?? throw new InvalidOperationException($"Session '{sessionId}' was not found.");
-        return await CompleteHandoffAsync(session, ct);
+        var packet = await CompleteHandoffAsync(session, ct);
+        await RecordConversionsAsync(session, started: false, ct);
+        await ApplySalesforceUseCaseAsync(session, ct);
+        return packet;
     }
 
     private async Task<ChatResponse> RunFormFollowUpAsync(ConversationSession session, CancellationToken ct)
@@ -351,16 +365,16 @@ public sealed class SalesCoordinator(
         session.Stage = ConversationStage.Deflected;
         var guide = guides.GetById("deflect-self-serve");
         var reply = $"{guide?.Greeting}\n\n" +
-                    "I won't book sales calendar time for student / job-seeker / non-ICP traffic, but I can share public Salesforce & Planview overviews or point you to self-serve docs.";
+                    "I won't book sales calendar time for student / job-seeker / non-ICP traffic, but I can share public AG ONE marketplace overviews or point you to self-serve docs.";
         session.Messages.Add(new ChatMessage
         {
             Role = "assistant",
             Agent = "deflect",
             Content = reply,
-            QuickReplies = ["Ask about Salesforce", "Ask about Planview", "Browse knowledge"]
+            QuickReplies = ["What is AG ONE Safe?", "What does AG ONE Hire do?", "Browse knowledge"]
         });
         await sessions.SaveAsync(session, ct);
-        return ToResponse(session, reply, "deflect", ["Ask about Salesforce", "Ask about Planview", "Browse knowledge"], costMonitor.Record("deflect", 20, 40));
+        return ToResponse(session, reply, "deflect", ["What is AG ONE Safe?", "What does AG ONE Hire do?", "Browse knowledge"], costMonitor.Record("deflect", 20, 40));
     }
 
     private async Task<ChatResponse> FinalizeAgentResultAsync(ConversationSession session, AgentResult result, CancellationToken ct)
@@ -663,7 +677,7 @@ public sealed class SalesCoordinator(
         }
 
         // Every real question searches the knowledge index before the model answers.
-        if (LooksLikeQuestion(lower) || SalesReplyStyle.WantsMoreDetail(message) || LooksLikeKnowledgeQuestion(lower))
+        if (LooksLikeQuestion(lower) || SalesReplyStyle.WantsMoreDetail(message) || LooksLikeKnowledgeQuestion(lower) || AgOneCatalog.Mentions(message))
         {
             return agents.First(a => a.Name == "knowledge");
         }
@@ -680,7 +694,8 @@ public sealed class SalesCoordinator(
             (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual") ||
              lower.Contains("agentforce") || lower.Contains("adaptivework") || lower.Contains("sales cloud") ||
              (lower.Contains("salesforce") && lower.Length > 12) ||
-             (lower.Contains("planview") && lower.Length > 10)))
+             (lower.Contains("planview") && lower.Length > 10) ||
+             AgOneCatalog.Mentions(message)))
         {
             return agents.First(a => a.Name == "knowledge");
         }
@@ -849,6 +864,96 @@ public sealed class SalesCoordinator(
         session.Prospect.PlanviewTenantHealthy = snapshot.Health.Healthy;
         logger.LogInformation("Planview enrich session={SessionId} customer={Customer} healthy={Healthy}",
             session.SessionId, snapshot.CustomerKey, snapshot.Health.Healthy);
+    }
+
+    private async Task RecordConversionsAsync(ConversationSession session, bool started, CancellationToken ct)
+    {
+        if (started)
+        {
+            await RecordOnceAsync(session, "started", ct);
+        }
+
+        var qualification = session.Prospect.Qualification;
+        if (qualification == QualificationStatus.Qualified)
+        {
+            await RecordOnceAsync(session, "qualified", ct);
+        }
+        else if (qualification == QualificationStatus.Nurture)
+        {
+            await RecordOnceAsync(session, "nurture", ct);
+        }
+        else if (qualification == QualificationStatus.Disqualified || session.Stage == ConversationStage.Deflected)
+        {
+            await RecordOnceAsync(session, "disqualified", ct);
+        }
+
+        if (session.Recommendation is not null)
+        {
+            await RecordOnceAsync(session, "recommended", ct);
+        }
+
+        if (session.Meeting is not null)
+        {
+            await RecordOnceAsync(session, "meeting-booked", ct);
+        }
+
+        if (session.Stage is ConversationStage.Handoff or ConversationStage.Closed && !string.IsNullOrWhiteSpace(session.CrmLeadId))
+        {
+            await RecordOnceAsync(session, "handoff", ct);
+        }
+    }
+
+    private async Task<string?> ApplySalesforceUseCaseAsync(ConversationSession session, CancellationToken ct)
+    {
+        var plan = SalesUseCase.Detect(session);
+        if (plan is null || session.Metadata.ContainsKey("usecase-" + plan.Id))
+        {
+            return null;
+        }
+
+        var crm = await crmConnector.UpsertProspectAsync(session, ct);
+        session.CrmLeadId = crm.LeadId;
+        session.CrmOpportunityId = crm.OpportunityId ?? session.CrmOpportunityId;
+        session.Metadata["crm-source"] = crm.Source;
+        if (!string.IsNullOrWhiteSpace(crm.ContactId))
+        {
+            session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+        if (!string.IsNullOrWhiteSpace(crm.AccountId))
+        {
+            session.Prospect.SalesforceAccountId = crm.AccountId;
+        }
+
+        session.Metadata["usecase-" + plan.Id] = crm.LeadId;
+        var note = SalesUseCase.Describe(plan, crm);
+        session.Metadata["salesforce-note"] = note;
+        await sessions.SaveAsync(session, ct);
+        logger.LogInformation("Salesforce use case {UseCase} lead={LeadId} source={Source}", plan.Id, crm.LeadId, crm.Source);
+        return note;
+    }
+
+    private async Task RecordOnceAsync(ConversationSession session, string kind, CancellationToken ct)
+    {
+        var key = "conversion-" + kind;
+        if (session.Metadata.ContainsKey(key))
+        {
+            return;
+        }
+
+        session.Metadata[key] = "1";
+        await analytics.PublishConversionAsync(new ConversionRecord
+        {
+            SessionId = session.SessionId,
+            Kind = kind,
+            Company = session.Prospect.Company,
+            Email = session.Prospect.Email,
+            Product = session.Recommendation?.Title,
+            Qualification = session.Prospect.Qualification.ToString(),
+            FitScore = session.Prospect.FitScore,
+            MeetingId = session.Meeting?.MeetingId,
+            PackageId = session.Recommendation?.PackageId
+        }, ct);
+        await sessions.SaveAsync(session, ct);
     }
 
     private static string? InferEmailDomain(string? email) =>

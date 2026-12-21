@@ -10,5 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SalesBasic.Core\SalesBasic.Core.csproj" />
+    <ProjectReference Include="..\..\src\SalesBasic.Agents\SalesBasic.Agents.csproj" />
+    <ProjectReference Include="..\..\src\SalesBasic.Infrastructure\SalesBasic.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

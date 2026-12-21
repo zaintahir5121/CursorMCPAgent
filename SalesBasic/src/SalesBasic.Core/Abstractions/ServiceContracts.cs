@@ -185,6 +185,8 @@ public sealed class EmailSendResult
 public interface IAnalyticsSink
 {
     Task PublishHandoffAsync(HandoffPacket packet, CancellationToken ct = default);
+    Task PublishConversionAsync(ConversionRecord record, CancellationToken ct = default);
+    Task<IReadOnlyList<ConversionRecord>> ListConversionsAsync(int take = 80, CancellationToken ct = default);
 }
 
 public interface IIcpQualifier

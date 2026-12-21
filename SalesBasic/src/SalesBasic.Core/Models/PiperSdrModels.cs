@@ -45,7 +45,7 @@ public sealed class IcpRubric
     public int MinFitScore { get; set; } = 60;
     public IReadOnlyList<string> AllowedCompanySizes { get; set; } = ["Mid-market", "Enterprise"];
     public IReadOnlyList<string> DisqualifyKeywords { get; set; } =
-        ["student", "homework", "internship", "job opening", "hiring", "resume", "career page"];
+        ["student", "homework", "internship", "job opening", "looking for a job", "resume", "career page"];
     public IReadOnlyList<string> NurtureKeywords { get; set; } =
         ["just browsing", "researching", "maybe later", "next year", "curious"];
     public IReadOnlyList<string> BuyerRoles { get; set; } =
