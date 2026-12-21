@@ -20,12 +20,14 @@ public sealed class AzureFoundrySpeechService(
     private string? _sttDeployment;
     private string? _ttsApiVersion;
     private string _speechLanguage = "en";
+    private string? _listenToken;
+    private DateTime _listenTokenAt;
 
     public async Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default)
     {
         lock (_gate)
         {
-            if (_cached is not null && DateTime.UtcNow - _cachedAt < TimeSpan.FromSeconds(45))
+            if (_cached is not null && DateTime.UtcNow - _cachedAt < TimeSpan.FromMinutes(10))
             {
                 return _cached;
             }
@@ -96,6 +98,57 @@ public sealed class AzureFoundrySpeechService(
         }
 
         return await ListenAzureSpeechAsync(bytes, contentType, ct);
+    }
+
+    public async Task<SpeechListenTicket?> IssueListenTicketAsync(CancellationToken ct = default)
+    {
+        var options = settings.Current;
+        if (!options.HasAzureSpeech)
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            if (!string.IsNullOrWhiteSpace(_listenToken) && DateTime.UtcNow - _listenTokenAt < TimeSpan.FromMinutes(8))
+            {
+                return new SpeechListenTicket { Token = _listenToken, Region = options.EffectiveSpeechRegion };
+            }
+        }
+
+        try
+        {
+            var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
+            var region = options.EffectiveSpeechRegion;
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{region}.api.cognitive.microsoft.com/sts/v1.0/issueToken");
+            request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
+            request.Content = new StringContent(string.Empty);
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Azure Speech listen ticket failed with {Status}", (int)response.StatusCode);
+                return null;
+            }
+
+            var token = (await response.Content.ReadAsStringAsync(ct)).Trim();
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return null;
+            }
+
+            lock (_gate)
+            {
+                _listenToken = token;
+                _listenTokenAt = DateTime.UtcNow;
+            }
+
+            return new SpeechListenTicket { Token = token, Region = region };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Azure Speech listen ticket failed");
+            return null;
+        }
     }
 
     private async Task<string?> ListenFoundryAsync(byte[] bytes, string contentType, string fileName, CancellationToken ct)
@@ -193,7 +246,11 @@ public sealed class AzureFoundrySpeechService(
         _sttDeployment = null;
         _ttsApiVersion = null;
 
-        if (options.HasAzureOpenAi)
+        var probeFoundry = options.HasAzureOpenAi && (
+            !options.HasAzureSpeech
+            || !string.IsNullOrWhiteSpace(options.SpeechTtsDeployment)
+            || !string.IsNullOrWhiteSpace(options.SpeechSttDeployment));
+        if (probeFoundry)
         {
             var ttsNames = Candidates(options.SpeechTtsDeployment, "salesbasic-tts", "gpt-4o-mini-tts", "tts", "tts-hd").ToArray();
             var sttNames = Candidates(options.SpeechSttDeployment, "salesbasic-stt", "gpt-4o-mini-transcribe", "whisper", "gpt-4o-transcribe").ToArray();
@@ -323,6 +380,30 @@ public sealed class AzureFoundrySpeechService(
 
     private async Task<bool> ProbeAzureSpeechAsync(CancellationToken ct)
     {
+        var options = settings.Current;
+        if (!options.HasAzureSpeech)
+        {
+            return false;
+        }
+
+        try
+        {
+            var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"https://{options.EffectiveSpeechRegion}.tts.speech.microsoft.com/cognitiveservices/voices/list");
+            request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
+            using var response = await client.SendAsync(request, ct);
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Azure Speech voice list probe failed");
+        }
+
         var audio = await SpeakAzureSpeechAsync("Hi.", ct);
         return audio is { Bytes.Length: > 200 };
     }
