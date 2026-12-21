@@ -24,17 +24,6 @@ public sealed class RecommendationAgent(
 
     public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
     {
-        if (session.Prospect.Interest == VendorFocus.Unknown)
-        {
-            return new AgentResult
-            {
-                Agent = Name,
-                NextStage = ConversationStage.Discovery,
-                Reply = "Before I recommend a package, which platform matters most right now?",
-                QuickReplies = ["Salesforce", "Planview", "Both Salesforce & Planview"]
-            };
-        }
-
         var skus = await catalogue.RecommendAsync(session.Prospect, ct);
         var top = skus.FirstOrDefault();
         if (top is null)
@@ -44,7 +33,7 @@ public sealed class RecommendationAgent(
                 Agent = Name,
                 NextStage = ConversationStage.Recommendation,
                 Reply = "I couldn't match a catalogue package yet. Share your company size or primary pain point and I'll try again.",
-                QuickReplies = ["Need Salesforce licenses & implementation", "Need Planview PPM / AdaptiveWork", "Talk to sales"]
+                QuickReplies = ["AG ONE Safe", "AG ONE Hire", "Talk to sales"]
             };
         }
 
@@ -58,7 +47,9 @@ public sealed class RecommendationAgent(
             Currency = top.Currency,
             WhyFit =
             [
-                $"Aligned to {session.Prospect.Interest} interest",
+                session.Prospect.Interest == VendorFocus.Unknown
+                    ? "Matched to the AG ONE marketplace need you described"
+                    : $"Aligned to {session.Prospect.Interest} interest",
                 string.IsNullOrWhiteSpace(session.Prospect.PainPoint)
                     ? "Covers common partner license + service needs"
                     : $"Maps to your stated need: {Trim(session.Prospect.PainPoint, 80)}",
@@ -87,10 +78,15 @@ public sealed class RecommendationAgent(
         sb.AppendLine($"Based on what you've shared, I recommend **{recommendation.Title}**.");
         sb.AppendLine();
         sb.AppendLine(recommendation.Summary);
-        if (recommendation.ListPriceMonthly is decimal price)
+        if (recommendation.ListPriceMonthly is decimal price && price > 0)
         {
             sb.AppendLine();
             sb.AppendLine($"Catalogue list price: **{recommendation.Currency} {price:0.##}/user/month** (indicative, public catalogue).");
+        }
+        else
+        {
+            sb.AppendLine();
+            sb.AppendLine("The sales team confirms the quote. I can book that conversation.");
         }
 
         sb.AppendLine();

@@ -3,13 +3,17 @@ using SalesBasic.Core.Models;
 namespace SalesBasic.Core.Sales;
 
 /// <summary>
-/// Sales Basic is the AG ONE agent. It grows sales on the products the customer already runs.
-/// AG ONE product notes belong in the knowledge base; until they are there, the insight stays with Salesforce and Planview.
+/// Sales Basic sells the AG ONE marketplace and can also discuss Salesforce and Planview listings.
 /// </summary>
 public static class AgOneInsight
 {
     public static string? For(string? message, ProspectProfile prospect)
     {
+        if (AgOneCatalog.Mentions(message))
+        {
+            return "AG ONE sells the marketplace products named in the catalogue notes. A ready buyer goes to the sales team for the quote and the next step.";
+        }
+
         var lower = message?.ToLowerInvariant() ?? "";
         var salesforce = lower.Contains("salesforce") || lower.Contains("agentforce") || lower.Contains("sales cloud")
                          || prospect.Interest is VendorFocus.Salesforce or VendorFocus.Both;

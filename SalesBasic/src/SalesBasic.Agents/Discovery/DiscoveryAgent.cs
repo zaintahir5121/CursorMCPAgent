@@ -50,15 +50,15 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
 
         logger.LogInformation("Discovery updated session {SessionId} fit={Fit}", session.SessionId, session.Prospect.FitScore);
 
-        if (session.Prospect.Interest == VendorFocus.Unknown)
+        if (session.Prospect.Interest == VendorFocus.Unknown && string.IsNullOrWhiteSpace(session.Prospect.PainPoint))
         {
             return Task.FromResult(new AgentResult
             {
                 Agent = Name,
                 NextStage = ConversationStage.Discovery,
-                Reply = "Thanks — I'm SalesBasic, your AI sales advisor for Salesforce and Planview.\n\n" +
-                        "Which platform are you exploring today?",
-                QuickReplies = ["Salesforce", "Planview", "Both Salesforce & Planview", "Not sure yet"]
+                Reply = "Thanks — I'm Sales Basic, the AG ONE marketplace sales advisor. I can explain the products and features, then bring in the sales team when you are ready to buy.\n\n" +
+                        "Which AG ONE product or need should we start with?",
+                QuickReplies = ["AG ONE Safe", "AG ONE Hire", "AG ONE Work", "Not sure yet"]
             });
         }
 
@@ -82,10 +82,10 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
                 Reply = $"Got it — {session.Prospect.Company}. What challenge are you trying to solve?",
                 QuickReplies =
                 [
-                    "Need Salesforce licenses & implementation",
-                    "Need Planview PPM / AdaptiveWork",
-                    "Integrating Salesforce with Planview",
-                    "Looking for partner advisory"
+                    "Need security and compliance",
+                    "Need hiring or core HR",
+                    "Need workforce learning",
+                    "Need Salesforce or Planview"
                 ]
             });
         }
@@ -108,7 +108,7 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             NextStage = ConversationStage.Recommendation,
             Reply = $"Thanks{NameSuffix(session.Prospect)}. I have enough context to recommend a package for {session.Prospect.Company}. " +
                     "Want a tailored recommendation, or do you have a product question first?",
-            QuickReplies = ["Recommend a package", "Ask about Salesforce", "Ask about Planview", "Talk to sales"]
+            QuickReplies = ["Recommend a package", "Ask about AG ONE Safe", "Ask about AG ONE Hire", "Talk to sales"]
         });
     }
 
@@ -171,7 +171,8 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         }
 
         if (lower.Contains("implementation") || lower.Contains("license") || lower.Contains("integrat") ||
-            lower.Contains("advisory") || lower.Contains("ppm") || lower.Contains("crm"))
+            lower.Contains("advisory") || lower.Contains("ppm") || lower.Contains("crm") ||
+            AgOneCatalog.Mentions(text) || lower.Contains("not sure"))
         {
             prospect.PainPoint ??= text.Trim();
         }

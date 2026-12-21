@@ -795,6 +795,7 @@ body.chat-only .chat-rail { display: none !important; }
 .guide-top .nav-brand { display: flex; gap: 12px; align-items: center; }
 .guide-top .nav-brand strong { display: block; font-family: var(--font-display); }
 .guide-top .nav-brand span { display: block; color: var(--sb-muted); font-size: 0.78rem; }
+.guide-main-wide { max-width: 1080px; }
 .guide-main {
   max-width: 860px;
   margin: 0 auto;

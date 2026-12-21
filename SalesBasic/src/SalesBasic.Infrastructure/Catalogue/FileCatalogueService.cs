@@ -39,11 +39,16 @@ public sealed class FileCatalogueService : ICatalogueService
 
         query = prospect.Interest switch
         {
-            VendorFocus.Salesforce => query.Where(s => s.Vendor.Equals("Salesforce", StringComparison.OrdinalIgnoreCase)),
-            VendorFocus.Planview => query.Where(s => s.Vendor.Equals("Planview", StringComparison.OrdinalIgnoreCase)),
+            VendorFocus.Salesforce => query.Where(s =>
+                s.Vendor.Equals("Salesforce", StringComparison.OrdinalIgnoreCase) ||
+                s.Vendor.Equals("AG ONE", StringComparison.OrdinalIgnoreCase)),
+            VendorFocus.Planview => query.Where(s =>
+                s.Vendor.Equals("Planview", StringComparison.OrdinalIgnoreCase) ||
+                s.Vendor.Equals("AG ONE", StringComparison.OrdinalIgnoreCase)),
             VendorFocus.Both => query.Where(s =>
                 s.Vendor.Equals("Salesforce", StringComparison.OrdinalIgnoreCase) ||
                 s.Vendor.Equals("Planview", StringComparison.OrdinalIgnoreCase) ||
+                s.Vendor.Equals("AG ONE", StringComparison.OrdinalIgnoreCase) ||
                 s.Tags.Any(t => t.Contains("integration", StringComparison.OrdinalIgnoreCase) ||
                                 t.Contains("bundle", StringComparison.OrdinalIgnoreCase))),
             _ => query
@@ -55,13 +60,16 @@ public sealed class FileCatalogueService : ICatalogueService
             query = query.OrderByDescending(s =>
                 s.Tags.Count(t => pain.Contains(t.ToLowerInvariant())) +
                 s.IdealFor.Count(i => pain.Contains(i.ToLowerInvariant()) || i.ToLowerInvariant().Contains(pain.Split(' ').FirstOrDefault() ?? "___")) +
+                (s.Vendor.Equals("AG ONE", StringComparison.OrdinalIgnoreCase) && s.Tags.Any(t => pain.Contains(t.ToLowerInvariant())) ? 8 : 0) +
                 (pain.Contains("integrat") && s.Tags.Any(t => t.Contains("integration", StringComparison.OrdinalIgnoreCase)) ? 5 : 0) +
                 (pain.Contains("implement") && s.Tags.Any(t => t.Contains("implementation", StringComparison.OrdinalIgnoreCase)) ? 4 : 0) +
                 (pain.Contains("license") && s.Tags.Any(t => t.Contains("license", StringComparison.OrdinalIgnoreCase)) ? 3 : 0));
         }
         else
         {
-            query = query.OrderBy(s => s.ListPriceMonthly);
+            query = query
+                .OrderByDescending(s => s.Vendor.Equals("AG ONE", StringComparison.OrdinalIgnoreCase))
+                .ThenBy(s => s.ListPriceMonthly);
         }
 
         // Prefer dual-stack bundle when interest is Both.

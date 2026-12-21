@@ -211,6 +211,20 @@ public sealed class CrmUpsertResult
     public string Source { get; set; } = "local-file";
 }
 
+public sealed class ConversionRecord
+{
+    public string SessionId { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string? Company { get; set; }
+    public string? Email { get; set; }
+    public string? Product { get; set; }
+    public string Qualification { get; set; } = string.Empty;
+    public int FitScore { get; set; }
+    public string? MeetingId { get; set; }
+    public string? PackageId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class HandoffPacket
 {
     public string SessionId { get; set; } = string.Empty;
