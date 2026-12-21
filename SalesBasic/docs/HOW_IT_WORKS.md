@@ -221,7 +221,7 @@ Docs: [Microsoft Graph calendar](https://learn.microsoft.com/graph/api/resources
 | Secret | Where to get it |
 |--------|-----------------|
 | `TEAMS_WEBHOOK_URL` | Teams channel → Connectors / Workflows → Incoming Webhook URL |
-| `ADMIN_API_KEY` | **You invent any string** — send as `X-Admin-Key` for session list + uploads |
+| `ADMIN_API_KEY` | **You invent any string** — send as `X-Admin-Key` for the session list and for `/mcp` when the caller is not signed in |
 | `SALESBASIC_PUBLIC_BASE_URL` | Your public HTTPS origin (e.g. `https://salesbasic.yourdomain.com`) used in OAuth redirect URIs |
 
 ---
@@ -254,7 +254,7 @@ Docs: [Microsoft Graph calendar](https://learn.microsoft.com/graph/api/resources
 | GET | `/api/connections` | List connected customers (no raw tokens in UI view) |
 | GET | `/api/connections/{customer}/planview/snapshot` | Health + bought + usage |
 | GET | `/api/health` | App + integration flags |
-| — | `/mcp` | MCP tools for Copilot Studio |
+| — | `/mcp` | MCP tools for Copilot Studio. Requires sign-in or `X-Admin-Key` |
 
 ---
 

@@ -112,7 +112,7 @@ Repeat for each customer. Tokens are isolated by `CustomerKey`.
 | What did we buy / usage | `planview_tenant_snapshot` → LLM |
 | What is Agentforce? | RAG knowledge (not CRM MCP) |
 
-External clients can call `tenant_mcp_ask` on `/mcp` with the same flow.
+External clients can call `tenant_mcp_ask` on `/mcp` with the same flow. The caller must be signed in or send `X-Admin-Key`.
 
 ---
 

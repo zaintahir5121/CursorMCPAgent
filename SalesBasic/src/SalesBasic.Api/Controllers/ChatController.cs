@@ -60,7 +60,7 @@ public sealed class ChatController(
     private bool Authorize(string? adminKey)
     {
         var expected = options.Value.AdminApiKey;
-        return string.IsNullOrWhiteSpace(expected) ||
+        return !string.IsNullOrWhiteSpace(expected) &&
                string.Equals(expected, adminKey, StringComparison.Ordinal);
     }
 }

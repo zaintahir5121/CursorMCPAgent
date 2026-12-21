@@ -150,8 +150,21 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("SalesBasic:En
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+var adminApiKey = app.Configuration["SalesBasic:AdminApiKey"];
 app.Use(async (context, next) =>
 {
+    if (context.Request.Path.StartsWithSegments("/mcp"))
+    {
+        if (context.User.Identity?.IsAuthenticated == true || AdminKeyMatches(context, adminApiKey))
+        {
+            await next();
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
     if (IsPublicPath(context.Request.Path) || context.User.Identity?.IsAuthenticated == true)
     {
         await next();
@@ -177,6 +190,12 @@ app.UseStaticFiles();
 
 app.MapControllers();
 app.MapMcp("/mcp");
+
+app.MapGet("/favicon.ico", (IWebHostEnvironment env) =>
+{
+    var svg = Path.Combine(env.WebRootPath, "favicon.svg");
+    return Results.File(svg, "image/svg+xml");
+});
 
 app.MapGet("/api/health", (IIntegrationSettings settings) =>
 {
@@ -224,7 +243,8 @@ static bool IsPublicPath(PathString path)
 {
     var value = path.Value ?? "";
     if (value.Equals("/login.html", StringComparison.OrdinalIgnoreCase)
-        || value.Equals("/favicon.svg", StringComparison.OrdinalIgnoreCase))
+        || value.Equals("/favicon.svg", StringComparison.OrdinalIgnoreCase)
+        || value.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase))
     {
         return true;
     }
@@ -237,8 +257,7 @@ static bool IsPublicPath(PathString path)
         || value.StartsWith("/api/calendly", StringComparison.OrdinalIgnoreCase)
         || value.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase)
         || value.StartsWith("/signin-oidc", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("/signout", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("/mcp", StringComparison.OrdinalIgnoreCase))
+        || value.StartsWith("/signout", StringComparison.OrdinalIgnoreCase))
     {
         return true;
     }
@@ -246,6 +265,10 @@ static bool IsPublicPath(PathString path)
     return value.StartsWith("/api/connections/", StringComparison.OrdinalIgnoreCase)
            && value.Contains("/callback", StringComparison.OrdinalIgnoreCase);
 }
+
+static bool AdminKeyMatches(HttpContext context, string? expected) =>
+    !string.IsNullOrWhiteSpace(expected) &&
+    string.Equals(context.Request.Headers["X-Admin-Key"].ToString(), expected, StringComparison.Ordinal);
 
 static void MapSecret(ConfigurationManager configuration, string envName, string configKey)
 {
