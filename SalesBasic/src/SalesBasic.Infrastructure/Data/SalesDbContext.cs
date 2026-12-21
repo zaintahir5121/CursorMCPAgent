@@ -174,6 +174,12 @@ public static class SalesUserSeeder
         var existing = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
         if (existing is not null)
         {
+            if (string.IsNullOrWhiteSpace(existing.PasswordHash))
+            {
+                existing.PasswordHash = PasswordHasher.Hash(password);
+                await db.SaveChangesAsync(ct);
+            }
+
             return;
         }
 

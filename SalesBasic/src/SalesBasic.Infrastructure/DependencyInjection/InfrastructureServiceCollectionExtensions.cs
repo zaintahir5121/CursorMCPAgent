@@ -25,6 +25,7 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.Configure<SalesBasicOptions>(configuration.GetSection(SalesBasicOptions.SectionName));
         var snapshot = configuration.GetSection(SalesBasicOptions.SectionName).Get<SalesBasicOptions>() ?? new SalesBasicOptions();
+        SalesSqlProbe.EnsureDatabase(snapshot.SqlConnectionString);
         var sqlReady = SalesSqlProbe.TryOpen(snapshot.SqlConnectionString);
         services.PostConfigure<SalesBasicOptions>(o =>
         {

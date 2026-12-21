@@ -135,6 +135,7 @@ dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5283
 ```
 
 1. Edit `appsettings.json` → PublicBaseUrl + Client ID/Secret (+ Azure OpenAI) → restart API → open `http://localhost:5283`
+   Development uses local SQL Server from `appsettings.Development.json` and creates the `SalesBasic` database if it is missing. Sign-in reads the seller from that database.
 2. Connected App callback = `http://localhost:5283/api/connections/salesforce/callback`  
 3. Connect → vendor login → Allow  
 4. Ask `Show my Accounts` (MCP + LLM)  

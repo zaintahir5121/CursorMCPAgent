@@ -33,6 +33,8 @@ public sealed class SalesSignInService(IServiceScopeFactory scopes, IOptions<Sal
             {
                 return new SalesPrincipal(user.Email, user.DisplayName, user.Role);
             }
+
+            return null;
         }
 
         var dev = options.Value;
@@ -100,6 +102,46 @@ public static class SalesSqlProbe
             return false;
         }
     }
+
+    /// <summary>Creates the database named in the connection string when SQL Server is up and that database is missing.</summary>
+    public static void EnsureDatabase(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return;
+        }
+
+        try
+        {
+            var builder = new SqlConnectionStringBuilder(connectionString);
+            var database = builder.InitialCatalog?.Trim();
+            if (string.IsNullOrWhiteSpace(database) || !IsSafeDatabaseName(database))
+            {
+                return;
+            }
+
+            builder.InitialCatalog = "master";
+            using var connection = new SqlConnection(builder.ConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                IF DB_ID(@name) IS NULL
+                BEGIN
+                    DECLARE @sql nvarchar(400) = N'CREATE DATABASE ' + QUOTENAME(@name);
+                    EXEC (@sql);
+                END
+                """;
+            command.Parameters.Add(new SqlParameter("@name", database));
+            command.ExecuteNonQuery();
+        }
+        catch
+        {
+            // The probe below reports the server as unreachable and the app stays on file storage.
+        }
+    }
+
+    private static bool IsSafeDatabaseName(string name) =>
+        name.Length <= 128 && name.All(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-');
 }
 
 public static class SalesDatabaseBootstrap

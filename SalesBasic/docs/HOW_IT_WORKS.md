@@ -223,6 +223,7 @@ Docs: [Microsoft Graph calendar](https://learn.microsoft.com/graph/api/resources
 | `TEAMS_WEBHOOK_URL` | Teams channel → Connectors / Workflows → Incoming Webhook URL |
 | `ADMIN_API_KEY` | **You invent any string** — send as `X-Admin-Key` for the session list and for `/mcp` when the caller is not signed in |
 | `SALESBASIC_PUBLIC_BASE_URL` | Your public HTTPS origin (e.g. `https://salesbasic.yourdomain.com`) used in OAuth redirect URIs |
+| `SALESBASIC_SQL_CONNECTION` | Optional. Overrides `SalesBasic:SqlConnectionString`. Development already points at local SQL Server: `Server=localhost,1433;Database=SalesBasic;User Id=sa;Password=SalesBasic_Local1!;TrustServerCertificate=True;Encrypt=False`. On startup the app creates the `SalesBasic` database when it is missing, creates the tables, and stores the Development seller in `AppUsers`. Sign-in then reads that user from the database. Production keeps the connection string empty until you set your own server. |
 
 ---
 
@@ -268,5 +269,7 @@ dotnet run --project src/SalesBasic.Api --urls http://0.0.0.0:5088
 ```
 
 Open `http://localhost:5088` · Swagger `/swagger` · MCP `/mcp`.
+
+Local SQL Server must be listening on port 1433 for Development. The default connection string is in `appsettings.Development.json`. If the `SalesBasic` database is missing, startup creates it.
 
 For live OAuth on localhost, set `SALESBASIC_PUBLIC_BASE_URL=http://localhost:5283` (or your port) and register that host’s callback URLs in each provider.
