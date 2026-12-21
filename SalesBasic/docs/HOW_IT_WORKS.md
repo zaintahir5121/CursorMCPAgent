@@ -159,7 +159,7 @@ Full setup, including Foundry deployments, Azure Speech, memory, and the status 
 | `AZURE_OPENAI_TTS_VOICE` | Optional. Default `coral` |
 | `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | Optional Azure AI Speech resource. Used for speak and listen when Foundry speech is not deployed. Voice default `en-US-AvaNeural` |
 
-The portrait sits at the top of the chat. **Speak with Sales Basic** calls `/api/speech/listen` and `/api/speech/speak` after sign-in. The mouth follows the neural audio. If speech is not deployed, the browser voice is used. Buyer memory is stored with the chat session and recalled on the next visit.
+The portrait sits beside the chat send button. **Speak with Sales Basic** calls `/api/speech/listen` and `/api/speech/speak` after sign-in. The mouth follows the neural audio. If speech is not deployed, the browser voice is used. Buyer memory is stored with the chat session and recalled on the next visit.
 
 ### Azure AI Search (vector index)
 

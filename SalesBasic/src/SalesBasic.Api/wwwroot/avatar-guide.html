@@ -25,7 +25,7 @@
     <section class="guide-hero">
       <h1>Connect speech, knowledge, and chat</h1>
       <p class="lede">
-        Sales Basic answers in the chat, then speaks that same answer. Her small portrait sits in the header, beside her name.
+        Sales Basic answers in the chat, then speaks that same answer. Her portrait sits beside the chat send button.
         The face is the portrait in this app. Azure Speech, or Foundry speech, supplies the voice and the listening.
         The answer itself comes from the chat model plus the knowledge notes.
       </p>
@@ -42,7 +42,7 @@
     <section id="flow" class="guide-card">
       <h2>How one spoken turn works</h2>
       <ol>
-        <li>Sign in, then tap the microphone on her portrait in the header.</li>
+        <li>Sign in, then tap the microphone on her portrait beside the send button.</li>
         <li>The browser records the question and sends the audio to <code>/api/speech/listen</code>. The speech key stays on the server.</li>
         <li>The transcript goes to <code>/api/chat/message</code>.</li>
         <li>Sales Basic looks up matching knowledge notes, then the chat model writes the reply.</li>
@@ -159,7 +159,7 @@
         <li>Call <code>GET /api/health</code>. <code>azureOpenAi</code> should be true. <code>azureSpeech</code> is true when the Speech key and region are set.</li>
         <li>Call <code>GET /api/speech/status</code>. <code>provider</code> should be <code>foundry</code> or <code>azure-speech</code>, and <code>tts</code> should be true.</li>
         <li>Ask a product question in the chat. The answer should appear in the thread.</li>
-        <li>Tap the microphone on the header portrait and ask the same kind of question. She should speak the reply.</li>
+        <li>Tap the microphone on the portrait beside the send button and ask the same kind of question. She should speak the reply.</li>
       </ol>
       <table>
         <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
