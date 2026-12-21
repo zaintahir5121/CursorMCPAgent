@@ -102,6 +102,11 @@ public sealed class SalesCoordinator(
         if (session is not null)
         {
             await RecordConversionsAsync(session, started: false, ct);
+            var crmNote = await ApplySalesforceUseCaseAsync(session, ct);
+            if (!string.IsNullOrWhiteSpace(crmNote))
+            {
+                response.Reply = response.Reply.TrimEnd() + "\n\n" + crmNote;
+            }
         }
 
         response.MemorySummary = session?.Metadata.GetValueOrDefault("buyer-summary");
@@ -322,6 +327,7 @@ public sealed class SalesCoordinator(
                       ?? throw new InvalidOperationException($"Session '{sessionId}' was not found.");
         var packet = await CompleteHandoffAsync(session, ct);
         await RecordConversionsAsync(session, started: false, ct);
+        await ApplySalesforceUseCaseAsync(session, ct);
         return packet;
     }
 
@@ -895,6 +901,35 @@ public sealed class SalesCoordinator(
         {
             await RecordOnceAsync(session, "handoff", ct);
         }
+    }
+
+    private async Task<string?> ApplySalesforceUseCaseAsync(ConversationSession session, CancellationToken ct)
+    {
+        var plan = SalesUseCase.Detect(session);
+        if (plan is null || session.Metadata.ContainsKey("usecase-" + plan.Id))
+        {
+            return null;
+        }
+
+        var crm = await crmConnector.UpsertProspectAsync(session, ct);
+        session.CrmLeadId = crm.LeadId;
+        session.CrmOpportunityId = crm.OpportunityId ?? session.CrmOpportunityId;
+        session.Metadata["crm-source"] = crm.Source;
+        if (!string.IsNullOrWhiteSpace(crm.ContactId))
+        {
+            session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+        if (!string.IsNullOrWhiteSpace(crm.AccountId))
+        {
+            session.Prospect.SalesforceAccountId = crm.AccountId;
+        }
+
+        session.Metadata["usecase-" + plan.Id] = crm.LeadId;
+        var note = SalesUseCase.Describe(plan, crm);
+        session.Metadata["salesforce-note"] = note;
+        await sessions.SaveAsync(session, ct);
+        logger.LogInformation("Salesforce use case {UseCase} lead={LeadId} source={Source}", plan.Id, crm.LeadId, crm.Source);
+        return note;
     }
 
     private async Task RecordOnceAsync(ConversationSession session, string kind, CancellationToken ct)

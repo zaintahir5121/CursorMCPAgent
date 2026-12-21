@@ -95,13 +95,59 @@
           </tr>
           <tr>
             <td>Salesforce and Planview</td>
-            <td>Answer product questions from the handbook, and discuss a connected tenant's health, usage, and pipeline after the buyer connects it.</td>
+            <td>Answer product questions from the handbook, and discuss a connected tenant's health, usage, and pipeline after the buyer connects it. Each sales use case creates the matching Salesforce records.</td>
             <td>Read a customer tenant before that org is connected, or treat a coming-soon marketplace listing as the live partner catalogue.</td>
           </tr>
           <tr>
             <td>Seller tools</td>
             <td>Require sign-in, let sellers upload handbooks, show integrations, and keep sessions in SQL Server when it is configured.</td>
             <td>Open admin, cart, or checkout data from the AG ONE marketplace, or store a seller password in the chat.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="guide-card">
+      <h2>Use cases that create Salesforce records</h2>
+      <p>When a use case is ready, Sales Basic creates the records in the connected Salesforce org. If Salesforce is not connected, the same records are written to the local CRM store for the seller.</p>
+      <table>
+        <thead>
+          <tr><th>Use case</th><th>When it starts</th><th>What is created</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Qualified buyer</td>
+            <td>The company has 500 or more people and a company name.</td>
+            <td>Lead, Account, and Contact.</td>
+          </tr>
+          <tr>
+            <td>Recommended package</td>
+            <td>Sales Basic has recommended a product for a named company.</td>
+            <td>Lead, Account, Contact, and an Opportunity for that package.</td>
+          </tr>
+          <tr>
+            <td>Licence expansion</td>
+            <td>An existing customer asks for more seats or an expansion.</td>
+            <td>Lead, Account, Contact, Opportunity, and a seller Task.</td>
+          </tr>
+          <tr>
+            <td>Subscription renewal</td>
+            <td>The buyer asks about a renewal or subscription.</td>
+            <td>Lead, Account, Contact, a renewal Opportunity, and a seller Task.</td>
+          </tr>
+          <tr>
+            <td>Support and advisory</td>
+            <td>The buyer asks for support, advisory, or a managed service.</td>
+            <td>Lead, Account, Contact, and a support Task.</td>
+          </tr>
+          <tr>
+            <td>Meeting booked</td>
+            <td>A meeting is booked for a named company.</td>
+            <td>Lead, Account, Contact, and a meeting Task. An Opportunity is added when a package was recommended.</td>
+          </tr>
+          <tr>
+            <td>Sales handoff</td>
+            <td>The buyer asks to talk to sales.</td>
+            <td>Lead, Account, Contact, Opportunity, and a follow-up Task for the seller.</td>
           </tr>
         </tbody>
       </table>
