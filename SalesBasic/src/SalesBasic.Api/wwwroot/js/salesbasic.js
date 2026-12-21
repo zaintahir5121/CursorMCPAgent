@@ -255,18 +255,30 @@
         isTrialUser: params.get("trial") === "1",
         isExistingCustomer: params.get("customer") === "1"
       };
-      const res = await fetch("/api/chat/message", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+      let streamed = "";
+      let liveReply = null;
+      const voiceOpen = call.isOpen();
+      const data = await readChatReply(payload, (event, piece) => {
+        if (event === "status" && piece?.text) {
+          if (thinkingTimer) {
+            clearInterval(thinkingTimer);
+            thinkingTimer = null;
+          }
+          if (statusPill) statusPill.textContent = piece.text;
+          if (composerHint) composerHint.textContent = piece.text;
+          const label = thinkingEl?.querySelector(".thinking-label");
+          if (label) label.textContent = piece.text;
+        }
+        if (event === "token" && piece?.text) {
+          streamed += piece.text;
+          liveReply = paintLiveReply(liveReply, streamed);
+          if (voiceOpen) call.speakLive(streamed, false);
+        }
+        if (event === "replace" && piece?.text) {
+          streamed = piece.text;
+          liveReply = paintLiveReply(liveReply, streamed);
+        }
       });
-      if (res.status === 401) {
-        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
-        return;
-      }
-      if (!res.ok) throw new Error("message failed");
-      const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
       rememberBuyer(data);
@@ -275,8 +287,13 @@
       paintDeal(data);
       paintPlay(data);
       paintSurvey(data);
+      if (liveReply) liveReply.remove();
       if (!quiet || (data.reply && data.reply.trim())) {
+        const spokeLive = voiceOpen && !!streamed;
+        call.holdSpeak(spokeLive);
         appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
+        call.holdSpeak(false);
+        if (spokeLive && data.reply) call.speakLive(data.reply, true);
       }
       if (!quiet) {
         const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
@@ -289,11 +306,81 @@
         started = false;
       }
     } catch (err) {
+      call.interrupt();
       appendMessage("assistant", "Something went wrong sending that message.");
       console.error(err);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readChatReply(payload, onEvent) {
+    const streamRes = await fetch("/api/chat/message/stream", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(payload)
+    });
+    if (streamRes.status === 401) {
+      location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("signed out");
+    }
+    if (streamRes.ok && streamRes.body) {
+      const reader = streamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let donePayload = null;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for (const frame of frames) {
+          let eventName = "message";
+          let dataLine = "";
+          for (const line of frame.split("\n")) {
+            if (line.startsWith("event:")) eventName = line.slice(6).trim();
+            else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+          }
+          if (!dataLine) continue;
+          const piece = JSON.parse(dataLine);
+          if (eventName === "done") donePayload = piece;
+          else if (eventName === "error") throw new Error(piece.text || "message failed");
+          else onEvent(eventName, piece);
+        }
+      }
+      if (donePayload) return donePayload;
+    }
+
+    const res = await fetch("/api/chat/message", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.status === 401) {
+      location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("signed out");
+    }
+    if (!res.ok) throw new Error("message failed");
+    return res.json();
+  }
+
+  function paintLiveReply(existing, text) {
+    hideThinking();
+    const el = existing || document.createElement("div");
+    if (!existing) {
+      el.className = "msg assistant live-reply";
+      const body = document.createElement("div");
+      body.className = "live-body";
+      el.appendChild(body);
+      messages.appendChild(el);
+    }
+    const body = el.querySelector(".live-body");
+    body.innerHTML = formatMarkdown(text) + '<span class="live-caret" aria-hidden="true"></span>';
+    scrollMessagesToEnd();
+    return el;
   }
 
   function isConnectChip(lower) {
@@ -725,6 +812,7 @@
     const face = document.getElementById("agentFace");
     const stage = document.getElementById("agentStage");
     const stateLabel = document.getElementById("agentState");
+    const liveLabel = document.getElementById("agentLive");
     const talkBtn = document.getElementById("talkAgent");
     const endBtn = document.getElementById("callEnd");
     const ctx = stage?.getContext("2d");
@@ -774,6 +862,18 @@
     let audioCtx = null;
     let analyser = null;
     let audioLevel = 0;
+    let azureListen = false;
+    let azureRec = null;
+    let listenTicket = null;
+    let listenTicketAt = 0;
+    let captionRec = null;
+    let micCtx = null;
+    let decodeCtx = null;
+    let speechQueue = [];
+    let speechOpen = false;
+    let queuedLines = new Set();
+    let holdAppendSpeak = false;
+    const speechPrefetch = new Map();
     const levelBuf = new Uint8Array(256);
     const greeting = "Hi. I'm Sales Basic, the A G One marketplace sales advisor. Ask me about a product, what to buy, or a meeting with the sales team.";
 
@@ -830,13 +930,21 @@
 
     function paintFace() {
       if (!ctx || !photo.complete || !photo.naturalWidth) return;
+      const t = performance.now() / 1000;
+      const breath = Math.sin(t * 1.15) * 7;
+      const drift = Math.sin(t * 0.62) * 3.5;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, 864, 1152);
+      ctx.save();
+      ctx.translate(432 + drift, 640 + breath);
+      ctx.rotate(Math.sin(t * 0.48) * 0.006);
+      ctx.translate(-432, -640);
       ctx.drawImage(photo, 0, 0, 864, 1152);
       if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
       stampMouth(frameFor(viseme), visemeMix);
       if (performance.now() < blinkUntil) paintBlink();
+      ctx.restore();
     }
 
     function paintBlink() {
@@ -903,6 +1011,10 @@
 
     function setCaption(text) {
       if (face && text) face.setAttribute("aria-label", text);
+      if (!liveLabel) return;
+      const shown = String(text || "").trim();
+      liveLabel.hidden = !shown;
+      liveLabel.textContent = shown;
     }
 
     function voiceScore(item) {
@@ -946,10 +1058,24 @@
       try { if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); } catch { /* already stopped */ }
       mediaRec = null;
       try { rec?.abort(); } catch { try { rec?.stop(); } catch { /* already stopped */ } }
+      try { captionRec?.abort(); } catch { try { captionRec?.stop(); } catch { /* already stopped */ } }
+      if (azureRec) {
+        const active = azureRec;
+        azureRec = null;
+        try {
+          active.stopContinuousRecognitionAsync(() => active.close(), () => active.close());
+        } catch {
+          try { active.close(); } catch { /* already closed */ }
+        }
+      }
     }
 
     function startListen() {
-      if (!open || muted || busy) return;
+      if (!open || muted || busy || listening) return;
+      if (azureListen) {
+        startAzureListen();
+        return;
+      }
       if (neuralListen) {
         startNeuralListen();
         return;
@@ -1058,6 +1184,7 @@
         const data = await res.json();
         neuralReady = !!data.tts;
         neuralListen = !!data.stt;
+        azureListen = data.sttProvider === "azure-speech" && !!window.SpeechSDK;
       } catch {
         neuralReady = false;
         neuralListen = false;
@@ -1095,11 +1222,93 @@
 
     async function blobToWav(blob) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx({ sampleRate: 16000 });
-      const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
-      const wav = encodeWav(audio);
-      await ctx.close();
-      return wav;
+      decodeCtx = decodeCtx || new Ctx({ sampleRate: 16000 });
+      if (decodeCtx.state === "suspended") await decodeCtx.resume();
+      const audio = await decodeCtx.decodeAudioData(await blob.arrayBuffer());
+      return encodeWav(audio);
+    }
+
+    async function ensureListenTicket() {
+      if (listenTicket && Date.now() - listenTicketAt < 8 * 60 * 1000) return listenTicket;
+      const res = await fetch("/api/speech/listen-ticket", { credentials: "include" });
+      if (!res.ok) return null;
+      listenTicket = await res.json();
+      listenTicketAt = Date.now();
+      return listenTicket?.token ? listenTicket : null;
+    }
+
+    function startCaptionListen() {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) return;
+      if (!captionRec) {
+        captionRec = new Rec();
+        captionRec.continuous = true;
+        captionRec.interimResults = true;
+        captionRec.onresult = (ev) => {
+          if (!listening || speaking) return;
+          let text = "";
+          for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0]?.transcript || "";
+          const live = text.trim();
+          if (live) setCaption(live);
+        };
+        captionRec.onend = () => {
+          if (!listening || speaking || azureListen) return;
+          try { captionRec.start(); } catch { /* already running */ }
+        };
+      }
+      captionRec.lang = speechLocale();
+      try { captionRec.start(); } catch { /* mic may already belong to the recorder */ }
+    }
+
+    async function startAzureListen() {
+      if (!window.SpeechSDK || listening) return;
+      listening = true;
+      setMode("listening");
+      setCaption("Listening");
+      try {
+        const ticket = await ensureListenTicket();
+        if (!ticket || !listening) throw new Error("ticket");
+        const sdk = window.SpeechSDK;
+        const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(ticket.token, ticket.region);
+        speechConfig.speechRecognitionLanguage = speechLocale();
+        const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
+        const recognizer = new sdk.SpeechRecognizer(speechConfig, audioConfig);
+        azureRec = recognizer;
+        recognizer.recognizing = (_sender, ev) => {
+          const live = String(ev.result?.text || "").trim();
+          if (live && listening && !speaking) setCaption(live);
+        };
+        recognizer.recognized = (_sender, ev) => {
+          if (!listening || busy || speaking) return;
+          if (ev.result?.reason !== sdk.ResultReason.RecognizedSpeech) return;
+          const said = String(ev.result.text || "").trim().replace(/\s+/g, " ");
+          if (said.length < 2) return;
+          const key = said.toLowerCase();
+          const now = Date.now();
+          if (key === lastSent && now - lastSentAt < 4000) return;
+          lastSent = key;
+          lastSentAt = now;
+          setCaption(said);
+          sendMessage(said, { display: said });
+        };
+        recognizer.canceled = () => {
+          if (!listening) return;
+          azureListen = false;
+          listening = false;
+          azureRec = null;
+          try { recognizer.close(); } catch { /* already closed */ }
+          if (open && !muted && !busy) startListen();
+        };
+        await recognizer.startContinuousRecognitionAsync();
+      } catch {
+        azureListen = false;
+        listening = false;
+        if (azureRec) {
+          try { azureRec.close(); } catch { /* ignore */ }
+          azureRec = null;
+        }
+        if (open && !muted && !busy) startListen();
+      }
     }
 
     async function startNeuralListen() {
@@ -1119,24 +1328,26 @@
       micChunks = [];
       setMode("listening");
       setCaption("Listening");
+      startCaptionListen();
       const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
       mediaRec = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
       mediaRec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size) micChunks.push(ev.data);
       };
       mediaRec.onstop = () => finishNeuralListen();
-      mediaRec.start();
+      mediaRec.start(120);
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      const watchCtx = new Ctx();
-      const source = watchCtx.createMediaStreamSource(micStream);
-      const meter = watchCtx.createAnalyser();
+      micCtx = micCtx || new Ctx();
+      if (micCtx.state === "suspended") micCtx.resume().catch(() => {});
+      const source = micCtx.createMediaStreamSource(micStream);
+      const meter = micCtx.createAnalyser();
       meter.fftSize = 512;
       source.connect(meter);
       const buf = new Uint8Array(meter.fftSize);
       const started = performance.now();
       const tick = () => {
         if (!listening || !mediaRec) {
-          watchCtx.close().catch(() => {});
+          try { source.disconnect(); } catch { /* already stopped */ }
           return;
         }
         meter.getByteTimeDomainData(buf);
@@ -1153,18 +1364,18 @@
         if (!speaking && rms > 0.045) {
           heardSpeech = true;
           quietSince = 0;
-          setCaption("Listening");
+          if (liveLabel?.hidden || liveLabel?.textContent === "Listening") setCaption("Listening");
         } else if (heardSpeech && !speaking) {
           quietSince = quietSince || now;
-          if (now - quietSince > 850) {
+          if (now - quietSince > 420) {
             try { mediaRec.stop(); } catch { /* already stopped */ }
-            watchCtx.close().catch(() => {});
+            try { source.disconnect(); } catch { /* already stopped */ }
             return;
           }
         }
         if (now - started > 12000) {
           try { mediaRec.stop(); } catch { /* already stopped */ }
-          watchCtx.close().catch(() => {});
+          try { source.disconnect(); } catch { /* already stopped */ }
           return;
         }
         micWatch = requestAnimationFrame(tick);
@@ -1224,6 +1435,7 @@
         if (open && !muted && !busy) startListen();
         return;
       }
+      setCaption(liveLabel?.textContent && liveLabel.textContent !== "Listening" ? liveLabel.textContent : "Checking what you said…");
       try {
         const raw = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
         const wav = await blobToWav(raw);
@@ -1262,15 +1474,29 @@
       }
     }
 
-    async function speakNeural(gen, line) {
-      const res = await fetch("/api/speech/speak", {
+    function requestSpeech(line) {
+      if (speechPrefetch.has(line)) return speechPrefetch.get(line);
+      const pending = fetch("/api/speech/speak", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: line, language: activeLanguage(line) })
+      }).then(async (res) => {
+        if (!res.ok) throw new Error("neural-speech");
+        return res.blob();
       });
-      if (!res.ok) throw new Error("neural-speech");
-      const blob = await res.blob();
+      speechPrefetch.set(line, pending);
+      return pending;
+    }
+
+    function prefetchSpeech(line) {
+      if (!line || !neuralReady) return;
+      requestSpeech(line).catch(() => speechPrefetch.delete(line));
+    }
+
+    async function speakNeural(gen, line) {
+      const blob = await requestSpeech(line);
+      speechPrefetch.delete(line);
       if (gen !== speakGen) return;
       stopNeural();
       player = player || new Audio();
@@ -1333,9 +1559,14 @@
       if (gen !== speakGen) return;
       const line = queue.shift();
       if (!line) {
+        if (speechOpen) {
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
+          return;
+        }
         finishSpeaking(gen);
         return;
       }
+      if (queue[0]) prefetchSpeech(queue[0]);
       speaking = true;
       setMode("speaking");
       setCaption(line);
@@ -1359,7 +1590,7 @@
           if (gen !== speakGen) return;
           moved = true;
           if (speakTimer) clearTimeout(speakTimer);
-          speakTimer = setTimeout(() => sayNext(gen, queue), 120);
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
           return;
         } catch {
           neuralReady = false;
@@ -1371,6 +1602,9 @@
     function speak(text) {
       const plain = spokenText(text);
       if (!plain || !open) return;
+      speechOpen = false;
+      speechQueue = sentences(plain);
+      queuedLines = new Set(speechQueue);
       const gen = ++speakGen;
       if (speakTimer) clearTimeout(speakTimer);
       stopNeural();
@@ -1378,7 +1612,45 @@
       speaking = true;
       stopListen();
       watchBargeIn();
-      sayNext(gen, sentences(plain));
+      if (speechQueue[0]) prefetchSpeech(speechQueue[0]);
+      sayNext(gen, speechQueue);
+    }
+
+    function speakLive(text, finished) {
+      if (!open) return;
+      const plain = spokenText(text);
+      if (!plain) return;
+      let parts = sentences(plain);
+      if (!finished) {
+        const last = parts[parts.length - 1] || "";
+        if (!/[.!?۔]$/.test(last)) parts = parts.slice(0, -1);
+      }
+      if (!parts.length) {
+        speechOpen = !finished;
+        return;
+      }
+      const fresh = parts.filter((line) => !queuedLines.has(line));
+      if (!speaking && !speechQueue.length) {
+        speechOpen = !finished;
+        speechQueue = fresh.slice();
+        queuedLines = new Set(speechQueue);
+        const gen = ++speakGen;
+        if (speakTimer) clearTimeout(speakTimer);
+        stopNeural();
+        speakStartedAt = Date.now();
+        speaking = true;
+        stopListen();
+        watchBargeIn();
+        if (speechQueue[0]) prefetchSpeech(speechQueue[0]);
+        sayNext(gen, speechQueue);
+        return;
+      }
+      fresh.forEach((line) => {
+        queuedLines.add(line);
+        speechQueue.push(line);
+        prefetchSpeech(line);
+      });
+      speechOpen = !finished;
     }
 
     function closeCall() {
@@ -1422,7 +1694,8 @@
       ensureLoop();
       neuralChecked = false;
       ensureSpeechStatus().then(async () => {
-        if (neuralListen) {
+        if (azureListen) ensureListenTicket().catch(() => {});
+        if (neuralListen && !azureListen) {
           try { micStream = micStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
           catch { neuralListen = false; }
         }
@@ -1482,7 +1755,7 @@
     appendMessage = function (role, content, agent, data) {
       originalAppend(role, content, agent, data);
       if (role === "assistant" && content && String(content).trim()) spokenLanguage = activeLanguage(content);
-      if (role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
+      if (!holdAppendSpeak && role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
     };
 
     window.addEventListener("pagehide", () => {
@@ -1493,8 +1766,13 @@
 
     return {
       armVoice() { voiceOn = true; },
+      speakLive,
+      holdSpeak(on) { holdAppendSpeak = !!on; },
       interrupt() {
         speakGen += 1;
+        speechOpen = false;
+        speechQueue = [];
+        queuedLines = new Set();
         if (speakTimer) clearTimeout(speakTimer);
         speakTimer = null;
         speaking = false;

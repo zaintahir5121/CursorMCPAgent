@@ -19,11 +19,43 @@ public sealed class SpeechAudio
     public string ContentType { get; set; } = "audio/mpeg";
 }
 
+public sealed class SpeechListenTicket
+{
+    public string Token { get; set; } = string.Empty;
+    public string Region { get; set; } = string.Empty;
+}
+
 public interface ISpeechService
 {
     Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default);
     Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default, string? language = null);
     Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default, string? language = null);
+    Task<SpeechListenTicket?> IssueListenTicketAsync(CancellationToken ct = default);
+}
+
+public interface IReplyStream
+{
+    bool IsOpen { get; }
+    Task WriteAsync(string eventName, object payload, CancellationToken ct = default);
+}
+
+public static class ReplyStreamAmbient
+{
+    private static readonly AsyncLocal<IReplyStream?> Slot = new();
+
+    public static IReplyStream? Current => Slot.Value;
+
+    public static IDisposable Use(IReplyStream stream)
+    {
+        var previous = Slot.Value;
+        Slot.Value = stream;
+        return new Pop(previous);
+    }
+
+    private sealed class Pop(IReplyStream? previous) : IDisposable
+    {
+        public void Dispose() => Slot.Value = previous;
+    }
 }
 
 public interface ISessionStore
