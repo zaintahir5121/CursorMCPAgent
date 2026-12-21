@@ -2188,6 +2188,7 @@ body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
   background: #fff;
   border-top-color: var(--sb-line);
 }
+.login-chat-page .login-field-label { color: var(--sb-ink); }
 .login-chat-page .login-composer input {
   background: #fff;
   color: var(--sb-ink);
@@ -2276,10 +2277,20 @@ body.piper-home .composer .agent-call[data-size="max"] .agent-frame {
 .login-chat .ai-sso { margin: 0 16px 8px; }
 .login-composer {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding: 12px;
   border-top: 1px solid rgba(92, 240, 214, 0.2);
   background: #071015;
+}
+.login-field-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #9ff7e8;
+}
+.login-composer-row {
+  display: flex;
+  gap: 8px;
 }
 .login-composer input {
   flex: 1;

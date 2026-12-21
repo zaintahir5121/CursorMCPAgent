@@ -20,14 +20,17 @@
         <img class="login-portrait" src="/assets/call-avatar.jpg" alt="" />
         <div>
           <strong>Your AG ONE Sales Agent</strong>
-          <span>Sign in to talk with Sales Basic</span>
+          <span>Sign in with your username and password</span>
         </div>
       </header>
       <div class="login-thread" id="loginThread" role="log" aria-live="polite"></div>
       <div id="ssoAction"></div>
       <form id="loginForm" class="login-composer">
-        <input id="loginInput" type="text" autocomplete="username" placeholder="Type your username" />
-        <button type="submit" id="submitBtn" aria-label="Send">Send</button>
+        <label class="login-field-label" id="loginLabel" for="loginInput">Username</label>
+        <div class="login-composer-row">
+          <input id="loginInput" type="text" autocomplete="username" placeholder="Type your username" />
+          <button type="submit" id="submitBtn" aria-label="Continue">Continue</button>
+        </div>
       </form>
       <p id="loginError" class="ai-error" role="alert"></p>
     </section>
@@ -39,6 +42,7 @@
     const form = document.getElementById("loginForm");
     const input = document.getElementById("loginInput");
     const submitBtn = document.getElementById("submitBtn");
+    const loginLabel = document.getElementById("loginLabel");
     const error = document.getElementById("loginError");
     const ssoAction = document.getElementById("ssoAction");
     let step = "username";
@@ -60,7 +64,10 @@
       input.autocomplete = "username";
       input.placeholder = "Type your username";
       input.value = "";
-      addBubble("agent", message || "Hi. I'm the AG ONE sign-in desk. Type your username to sign in.");
+      loginLabel.textContent = "Username";
+      submitBtn.textContent = "Continue";
+      submitBtn.setAttribute("aria-label", "Continue");
+      addBubble("agent", message || "Hi. Sign in to talk with Sales Basic. Type your username, then continue.");
       input.focus();
     }
 
@@ -70,7 +77,10 @@
       input.autocomplete = "current-password";
       input.placeholder = "Type your password";
       input.value = "";
-      addBubble("agent", "Username received. Type your password. It stays hidden.");
+      loginLabel.textContent = "Password";
+      submitBtn.textContent = "Login";
+      submitBtn.setAttribute("aria-label", "Login");
+      addBubble("agent", "Username received. Type your password, then click Login. The password stays hidden.");
       input.focus();
     }
 
@@ -107,6 +117,7 @@
       input.value = "";
       busy = true;
       submitBtn.disabled = true;
+      submitBtn.textContent = "Logging in";
       addBubble("agent", "Checking your username and password.");
       const res = await fetch("/api/auth/login", {
         method: "POST",
