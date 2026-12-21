@@ -96,7 +96,18 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             merged.Insert(0, handbook);
         }
 
-        return merged.Take(top).ToList();
+        // Azure can fill the whole page with older notes. Keep the local catalogue notes in the same result
+        // so a marketplace question is not answered from an unrelated handbook hit.
+        var chosen = merged.Take(top).ToList();
+        foreach (var fileHit in fileHits.Select(Normalize))
+        {
+            if (chosen.All(hit => !hit.Id.Equals(fileHit.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                chosen.Add(fileHit);
+            }
+        }
+
+        return chosen;
     }
 
     private async Task<IReadOnlyList<KnowledgeHit>> SearchLocalVectorsAsync(string query, string? vendor, int top, CancellationToken ct)
@@ -120,7 +131,7 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
                     Id = c.Id,
                     Vendor = c.Vendor,
                     Title = c.Title,
-                    Snippet = Truncate(c.Content, 420),
+                    Snippet = Truncate(c.Content, 1600),
                     Source = string.IsNullOrWhiteSpace(c.Source) ? c.FileName : c.Source,
                     Score = score
                 };
@@ -172,7 +183,7 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
                 Id = d.Id ?? Guid.NewGuid().ToString("N"),
                 Vendor = d.Vendor ?? "handbook",
                 Title = d.Title ?? d.FileName ?? "Document",
-                Snippet = Truncate(d.Content ?? string.Empty, 420),
+                Snippet = Truncate(d.Content ?? string.Empty, 1600),
                 Source = string.IsNullOrWhiteSpace(d.Source) ? "azure-search" : d.Source,
                 Score = d.Score ?? 0
             })

@@ -197,4 +197,52 @@ public sealed class FileAnalyticsSink(IOptions<SalesBasicOptions> options, ILogg
         await File.AppendAllTextAsync(path, line + Environment.NewLine, ct);
         logger.LogInformation("Analytics handoff appended for {SessionId}", packet.SessionId);
     }
+
+    public async Task PublishConversionAsync(ConversionRecord record, CancellationToken ct = default)
+    {
+        var root = Path.GetFullPath(Path.Combine(options.Value.AnalyticsPath, "powerbi"));
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "conversions.jsonl");
+        await File.AppendAllTextAsync(path, JsonSerializer.Serialize(record) + Environment.NewLine, ct);
+        logger.LogInformation("Conversion {Kind} recorded for {SessionId}", record.Kind, record.SessionId);
+    }
+
+    public async Task<IReadOnlyList<ConversionRecord>> ListConversionsAsync(int take = 80, CancellationToken ct = default)
+    {
+        var path = Path.Combine(Path.GetFullPath(Path.Combine(options.Value.AnalyticsPath, "powerbi")), "conversions.jsonl");
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        var lines = await File.ReadAllLinesAsync(path, ct);
+        var items = new List<ConversionRecord>();
+        foreach (var line in lines.AsEnumerable().Reverse())
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            try
+            {
+                var item = JsonSerializer.Deserialize<ConversionRecord>(line);
+                if (item is not null)
+                {
+                    items.Add(item);
+                }
+            }
+            catch (JsonException)
+            {
+                // A damaged line should not hide the rest of the conversion list.
+            }
+
+            if (items.Count >= take)
+            {
+                break;
+            }
+        }
+
+        return items;
+    }
 }

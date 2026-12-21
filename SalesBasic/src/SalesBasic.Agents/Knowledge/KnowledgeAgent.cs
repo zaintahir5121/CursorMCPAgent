@@ -36,18 +36,21 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
                || lower.Contains("manual")
                || lower.Contains("ask about")
                || lower.Contains("tell me about")
-               || lower.Contains("explain");
+               || lower.Contains("explain")
+               || AgOneCatalog.Mentions(userMessage);
     }
 
     public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
     {
-        var vendor = session.Prospect.Interest switch
-        {
-            VendorFocus.Salesforce => "salesforce",
-            VendorFocus.Planview => "planview",
-            VendorFocus.Both => null,
-            _ => DetectVendor(userMessage)
-        };
+        var vendor = AgOneCatalog.Mentions(userMessage)
+            ? null
+            : session.Prospect.Interest switch
+            {
+                VendorFocus.Salesforce => "salesforce",
+                VendorFocus.Planview => "planview",
+                VendorFocus.Both => null,
+                _ => DetectVendor(userMessage)
+            };
 
         var answer = await rag.AnswerAsync(userMessage, vendor, session.Metadata.GetValueOrDefault("buyer-context") ?? BuyerConversation.PromptContext(session, null), ct);
         logger.LogInformation("RAG mode={Mode} llm={Llm} citations={Count} session={SessionId}",

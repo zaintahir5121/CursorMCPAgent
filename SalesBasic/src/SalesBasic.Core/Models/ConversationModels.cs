@@ -204,11 +204,28 @@ public sealed class CrmUpsertResult
 {
     public string LeadId { get; set; } = string.Empty;
     public string? ContactId { get; set; }
+    public string? AccountId { get; set; }
     public string? OpportunityId { get; set; }
+    public string? TaskId { get; set; }
+    public string? UseCase { get; set; }
     public string Status { get; set; } = "Created";
     public string PortalUrl { get; set; } = string.Empty;
     /// <summary>salesforce-api | local-file</summary>
     public string Source { get; set; } = "local-file";
+}
+
+public sealed class ConversionRecord
+{
+    public string SessionId { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string? Company { get; set; }
+    public string? Email { get; set; }
+    public string? Product { get; set; }
+    public string Qualification { get; set; } = string.Empty;
+    public int FitScore { get; set; }
+    public string? MeetingId { get; set; }
+    public string? PackageId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class HandoffPacket

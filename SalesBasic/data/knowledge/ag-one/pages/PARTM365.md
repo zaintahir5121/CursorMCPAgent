@@ -1,0 +1,15 @@
+# Microsoft 365 — Microsoft Cloud Licensing on AG ONE
+
+Public catalogue notes for Sales Basic.
+
+## Microsoft 365 — Microsoft Cloud Licensing on AG ONE
+
+Microsoft 365 — Microsoft Cloud Licensing (PARTM365) is listed on the AG ONE marketplace. Category: Saas Category. Vendor: by Microsoft. Tailored Value by Department. Don't just buy licenses—transform how your business operates. We deliver a complete Microsoft 365 ecosystem: seamless subscription management via the AG ONE Marketplace, proactive IT managed services, continuous FinOps optimization, and native integration with our AI-powered workforce management suite. Published marketplace plan figures: Business Business Basic: USD 2.96 /user/month, USD 29.52 /user/year | Business Business Standard: USD 9.84 /user/month, USD 98.4 /user/year | Business Business Premium: USD 21.65 /user/month, USD 216.48 /user/year | Business Business Basic with Copilot: USD 29.49 /user/month, USD 294.84 /user/year | Business Business Standard with Copilot: USD 35.78 /user/month, USD 357.78 /user/year | Business Business Premium with Copilot: USD 45.41 /user/month, USD 454.08 /user/year | Enterprise Microsoft 365 E3: USD 29.52 /user/month, USD 354.25 /user/year | Enterprise Microsoft 365 E5: USD 46.74 /user/month, USD 560.88 /user/year | Enterprise Microsoft 365 E7: USD 81.18 /user/month, USD 974.16 /user/year | Enterprise Microsoft 365 F1: USD 1.89 /user/month, USD 22.63 /user/year | Enterprise Microsoft 365 F3: USD 6.56 /user/month, USD 78.72 /user/year. These figures are indicative catalogue prices. Personalized pricing needs a marketplace account, and the sales team confirms the quote, discount, and contract. When the buyer is ready to buy, book a demo, or confirm a quote, hand the conversation to the AG ONE sales team.
+
+Source: https://ag-one.aventragroup.com/partner-product-details/PARTM365
+
+## Microsoft 365 — Microsoft Cloud Licensing published plans
+
+Microsoft 365 — Microsoft Cloud Licensing pricing on the AG ONE marketplace. Published marketplace plan figures: Business Business Basic: USD 2.96 /user/month, USD 29.52 /user/year | Business Business Standard: USD 9.84 /user/month, USD 98.4 /user/year | Business Business Premium: USD 21.65 /user/month, USD 216.48 /user/year | Business Business Basic with Copilot: USD 29.49 /user/month, USD 294.84 /user/year | Business Business Standard with Copilot: USD 35.78 /user/month, USD 357.78 /user/year | Business Business Premium with Copilot: USD 45.41 /user/month, USD 454.08 /user/year | Enterprise Microsoft 365 E3: USD 29.52 /user/month, USD 354.25 /user/year | Enterprise Microsoft 365 E5: USD 46.74 /user/month, USD 560.88 /user/year | Enterprise Microsoft 365 E7: USD 81.18 /user/month, USD 974.16 /user/year | Enterprise Microsoft 365 F1: USD 1.89 /user/month, USD 22.63 /user/year | Enterprise Microsoft 365 F3: USD 6.56 /user/month, USD 78.72 /user/year. These figures are indicative catalogue prices. Personalized pricing needs a marketplace account, and the sales team confirms the quote, discount, and contract.
+
+Source: https://ag-one.aventragroup.com/partner-product-details/PARTM365
