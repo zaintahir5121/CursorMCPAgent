@@ -443,7 +443,7 @@ public sealed class HybridRagAnswerer(
             if (ai.IsConfigured)
             {
                 var general = await CompleteAsync(
-                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer the customer yourself as the sales advisor.", language),
+                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer only if the question is about the AG ONE marketplace, Planview, or Salesforce. Otherwise say: Please ask me something related to this context.", language),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
                     spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
@@ -475,7 +475,7 @@ public sealed class HybridRagAnswerer(
 
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await CompleteAsync(
-            SalesReplyStyle.SystemPrompt(detailed, "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer.", language),
+            SalesReplyStyle.SystemPrompt(detailed, "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it. Do not answer a question that is outside the AG ONE marketplace, Planview, or Salesforce.", language),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
             spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));

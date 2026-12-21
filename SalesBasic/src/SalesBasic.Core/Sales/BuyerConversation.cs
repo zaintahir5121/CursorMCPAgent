@@ -152,10 +152,11 @@ public static class BuyerConversation
             bits.Add(memory.Interest);
         }
 
+        _ = companyName;
         var remembered = bits.Count == 0
-            ? "I still have our last conversation."
-            : "I remember " + string.Join(" — ", bits) + ".";
-        return $"Welcome back, {who}. I'm Sales Basic for {companyName}. {remembered} Ask me anything, or we can book the next step.";
+            ? string.Empty
+            : " I remember " + string.Join(" — ", bits) + ".";
+        return $"Hi {who}, welcome back.{remembered} Ask me about the AG ONE marketplace, Planview, or Salesforce.";
     }
 
     private static void Absorb(BuyerMemory memory, string? content)

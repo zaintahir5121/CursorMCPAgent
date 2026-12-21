@@ -882,7 +882,7 @@
     let holdAppendSpeak = false;
     const speechPrefetch = new Map();
     const levelBuf = new Uint8Array(256);
-    const greeting = "Hi. I'm Sales Basic, the A G One marketplace sales advisor. Ask me about a product, what to buy, or a meeting with the sales team.";
+    const greeting = "Hi, I'm Sales Basic. Ask me about the A G One marketplace, Planview, or Salesforce.";
 
     function setMode(mode) {
       if (face) face.dataset.mode = mode;

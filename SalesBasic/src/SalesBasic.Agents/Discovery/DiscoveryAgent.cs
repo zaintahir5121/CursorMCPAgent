@@ -56,8 +56,7 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             {
                 Agent = Name,
                 NextStage = ConversationStage.Discovery,
-                Reply = "Thanks — I'm Sales Basic, the AG ONE marketplace sales advisor. I can explain the products and features, then bring in the sales team when you are ready to buy.\n\n" +
-                        "Which AG ONE product or need should we start with?",
+                Reply = "Happy to help. Which AG ONE product, Planview, or Salesforce topic should we start with?",
                 QuickReplies = ["AG ONE Safe", "AG ONE Hire", "AG ONE Work", "Not sure yet"]
             });
         }

@@ -46,7 +46,7 @@ public sealed class SalesCoordinator(
                 var last = existing.Messages.LastOrDefault(m => string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase));
                 var resumed = ToResponse(
                     existing,
-                    last?.Content ?? "Welcome back. Ask me anything, or we can book the next step.",
+                    last?.Content ?? "Hi, welcome back. Ask me about the AG ONE marketplace, Planview, or Salesforce.",
                     last?.Agent ?? "sdr",
                     last?.QuickReplies ?? SuggestionGuide.Welcome(),
                     costMonitor.Record("resume", 0, 20));
@@ -72,7 +72,7 @@ public sealed class SalesCoordinator(
             : ConversationLanguage.Welcome(welcomeLanguage, _options.CompanyName);
         if (afterHours && welcomeLanguage == "en")
         {
-            welcomeText += " The sales team is offline. I can still answer and book a time.";
+            welcomeText += " The sales team is offline. I can still help.";
         }
 
         var welcome = new ChatMessage
@@ -102,10 +102,14 @@ public sealed class SalesCoordinator(
         if (session is not null)
         {
             await RecordConversionsAsync(session, started: false, ct);
-            var crmNote = await ApplySalesforceUseCaseAsync(session, ct);
-            if (!string.IsNullOrWhiteSpace(crmNote))
+            if (!string.Equals(response.Agent, "guard", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(response.Agent, "governance", StringComparison.OrdinalIgnoreCase))
             {
-                response.Reply = response.Reply.TrimEnd() + "\n\n" + crmNote;
+                var crmNote = await ApplySalesforceUseCaseAsync(session, ct);
+                if (!string.IsNullOrWhiteSpace(crmNote))
+                {
+                    response.Reply = response.Reply.TrimEnd() + "\n\n" + crmNote;
+                }
             }
         }
 
@@ -126,7 +130,7 @@ public sealed class SalesCoordinator(
         var safety = await contentSafety.EvaluateAsync(request.Message, ct);
         if (!safety.Allowed)
         {
-            var blocked = "I can't help with that request. Ask about Salesforce, Planview, booking a meeting, or sales handoff.";
+            var blocked = ConversationGuard.UnethicalReply(session.Metadata.GetValueOrDefault("language") ?? "en");
             session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
             session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "governance", Content = blocked });
             await sessions.SaveAsync(session, ct);
@@ -136,6 +140,19 @@ public sealed class SalesCoordinator(
             return ToResponse(session, blocked, "governance", ["Book a meeting", "Ask about Salesforce"], gov);
         }
 
+        var guard = ConversationGuard.Check(request.Message, session);
+        if (!guard.Allowed)
+        {
+            session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "guard", Content = guard.Reply });
+            session.Metadata["guard"] = guard.Reason;
+            await sessions.SaveAsync(session, ct);
+            var blockedTurn = costMonitor.Record("guard", 10, 20);
+            blockedTurn.Notes = guard.Reason;
+            return ToResponse(session, guard.Reply, "guard", SuggestionGuide.Welcome(), blockedTurn);
+        }
+
+        session.Metadata.Remove("guard");
         session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
         await AlertSalesAsync(session, request.Message, ct);
         var surveyReply = await TrySurveyAsync(session, request, ct);
@@ -1593,7 +1610,7 @@ public sealed class SalesCoordinator(
             body = LimitForChannel(body, spoken || language != "en");
         }
 
-        var combined = WithLeadNotes(session, body);
+        var combined = ConversationGuard.CleanReply(WithLeadNotes(session, body), language);
         var budget = spoken || language != "en" ? 520 : 480;
         if (!product || detailed || combined.Length <= budget
             || combined.Contains("qualifies", StringComparison.OrdinalIgnoreCase)

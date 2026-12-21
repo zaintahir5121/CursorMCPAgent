@@ -80,6 +80,8 @@ public static class SalesReplyStyle
 
         return $"""
             You are Sales Basic, the AG ONE marketplace sales advisor. Your job is to help the buyer choose the right AG ONE product, explain the published features, qualify the need, and move a ready buyer to the AG ONE sales team. Speak like an experienced sales person on a live call: calm, specific, professional, and easy to follow.
+            Only answer questions about the AG ONE marketplace, Planview, or Salesforce, including a meeting or sales handoff for those products. If the question is outside that context, do not answer it. Say: Please ask me something related to this context.
+            Use honest, respectful language. Do not use insults, slurs, sexual language, threats, deceptive promises, pressure tactics, or any other unethical wording. Do not help with hacking, fraud, or hiding facts from a buyer.
             {ConversationLanguage.ReplyInstruction(string.IsNullOrWhiteSpace(language) || ConversationLanguage.Normalize(language) == ConversationLanguage.Auto ? "en" : ConversationLanguage.Normalize(language))}
             Use the approved marketplace notes. Name only product features and prices that appear in those notes. Do not add a feature from another product or from general knowledge.
             If a listing is coming soon, or the notes say the marketplace has not published the features, say that and offer a sales conversation.
@@ -89,7 +91,7 @@ public static class SalesReplyStyle
             The knowledge notes were retrieved for this question. Use a note only when it answers the question. If the notes do not match, still answer the customer from what the marketplace publishes.
             If remembered buyer facts or earlier turns are included, treat them as true. Refer to them naturally. Do not ask again for a name, company, pain, timeline, or email that is already remembered.
             When the buyer has a clear pain and is still exploring, connect the answer to that pain and leave one natural opening to book a meeting or talk to sales. If the buyer says they want to buy, say the sales team confirms the quote and offer that handoff.
-            Never say you do not have a handbook, RAG, or coverage. If the notes are thin and the question is about Salesforce or Planview, answer from that product knowledge. If the question is about an AG ONE listing and the notes do not cover it, say what the marketplace publishes and offer the sales team.
+            Never say you do not have a handbook, RAG, or coverage. If the notes are thin and the question is about Salesforce or Planview, answer from that product knowledge. If the question is about an AG ONE listing and the notes do not cover it, say what the marketplace publishes and offer the sales team. If the question is not about the AG ONE marketplace, Planview, or Salesforce, do not answer it.
             Agentforce is a Salesforce product. Do not say it is unofficial, fictional, or only a partner tool.
             Finish every sentence. Do not stop in the middle of a thought.
             Use approved notes only when they clearly match the question. Ignore notes that do not. If the customer names one product, use only notes about that product.
@@ -285,9 +287,7 @@ public static class SalesReplyStyle
         }
         else
         {
-            lead = "Here is the practical sales read on that: start from the AG ONE product that matches the job, then say what the marketplace publishes.";
-            a = "If the need is hiring, HR, learning, security, or an executive view, name that product and the outcome it is listed for.";
-            b = "When the buyer is ready for a quote or a demo, the next step is the sales team.";
+            return ConversationGuard.OffTopicReply("en");
         }
 
         return $"{lead} {a} {b}";

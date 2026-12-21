@@ -20,6 +20,8 @@ public sealed class AgOneCatalogTests
     {
         var welcome = ConversationLanguage.Welcome("en", "Aventra");
         Assert.Contains("marketplace", welcome, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("sales team", welcome, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Planview", welcome, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Salesforce", welcome, StringComparison.OrdinalIgnoreCase);
+        Assert.True(welcome.Length < 90);
     }
 }

@@ -146,17 +146,18 @@ public static class ConversationLanguage
 
     public static string Welcome(string code, string company)
     {
+        _ = company;
         return code switch
         {
-            "ms" => $"Helo. Saya Sales Basic, ejen jualan marketplace AG ONE untuk {company}. Tanya saya tentang produk AG ONE, ciri-cirinya, apa yang patut dibeli, atau satu mesyuarat dengan pasukan jualan.",
-            "ur" => $"السلام علیکم۔ میں سیلز بیسک ہوں، {company} کے لیے اے جی ون مارکیٹ پلیس سیلز ایجنٹ۔ اے جی ون مصنوعات، خصوصیات، خریداری، یا سیلز ٹیم سے میٹنگ کے بارے میں پوچھیں۔",
-            "hi" => $"नमस्ते। मैं Sales Basic हूँ, {company} के लिए AG ONE मार्केटप्लेस सेल्स एजेंट। AG ONE उत्पाद, उनकी विशेषताएँ, खरीदारी, या सेल्स टीम से मीटिंग के बारे में पूछें।",
-            "ar" => $"مرحباً. أنا Sales Basic، مستشار مبيعات سوق AG ONE لدى {company}. اسألني عن منتجات AG ONE وميزاتها أو ما ينبغي شراؤه أو عن لقاء مع فريق المبيعات.",
-            "zh" => $"您好。我是 Sales Basic，{company} 的 AG ONE 商城销售顾问。可以问我 AG ONE 产品、功能、采购建议，或预约销售团队。",
-            "ta" => $"வணக்கம். நான் Sales Basic, {company} க்கான AG ONE சந்தை விற்பனை ஆலோசகர். AG ONE தயாரிப்புகள், அம்சங்கள், என்ன வாங்கலாம், அல்லது விற்பனைக் குழு சந்திப்பு பற்றி கேளுங்கள்.",
-            "es" => $"Hola. Soy Sales Basic, la asesora de ventas del marketplace AG ONE para {company}. Pregúnteme por los productos AG ONE, sus funciones, qué comprar o una reunión con ventas.",
-            "fr" => $"Bonjour. Je suis Sales Basic, la conseillère commerciale de la marketplace AG ONE pour {company}. Posez-moi vos questions sur les produits AG ONE, leurs fonctions, un achat ou un rendez-vous avec l'équipe commerciale.",
-            _ => $"Hello. I'm Sales Basic, the AG ONE marketplace sales advisor for {company}. Ask me about an AG ONE product, its features, what to buy, or a meeting with the sales team."
+            "ms" => "Hai, saya Sales Basic. Tanya saya tentang marketplace AG ONE, Planview, atau Salesforce.",
+            "ur" => "السلام علیکم، میں سیلز بیسک ہوں۔ اے جی ون مارکیٹ پلیس، پلان ویو، یا سیلز فورس کے بارے میں پوچھیں۔",
+            "hi" => "नमस्ते, मैं Sales Basic हूँ। AG ONE मार्केटप्लेस, Planview या Salesforce के बारे में पूछें।",
+            "ar" => "مرحباً، أنا Sales Basic. اسألني عن سوق AG ONE أو Planview أو Salesforce.",
+            "zh" => "你好，我是 Sales Basic。可以问我 AG ONE 商城、Planview 或 Salesforce。",
+            "ta" => "வணக்கம், நான் Sales Basic. AG ONE சந்தை, Planview அல்லது Salesforce பற்றி கேளுங்கள்.",
+            "es" => "Hola, soy Sales Basic. Pregúnteme por el marketplace AG ONE, Planview o Salesforce.",
+            "fr" => "Bonjour, je suis Sales Basic. Posez-moi vos questions sur la marketplace AG ONE, Planview ou Salesforce.",
+            _ => "Hi, I'm Sales Basic. Ask me about the AG ONE marketplace, Planview, or Salesforce."
         };
     }
 
