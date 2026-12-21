@@ -107,7 +107,7 @@ public sealed class SalesBasicOptions
 
     public bool HasAzureSpeech =>
         !string.IsNullOrWhiteSpace(AzureSpeechKey) &&
-        !string.IsNullOrWhiteSpace(AzureSpeechRegion);
+        !string.IsNullOrWhiteSpace(EffectiveSpeechRegion);
 
     public bool HasAzureSearch =>
         !string.IsNullOrWhiteSpace(AzureSearchEndpoint) &&
@@ -145,7 +145,39 @@ public sealed class SalesBasicOptions
         !string.IsNullOrWhiteSpace(GraphClientSecret);
 
     public string EffectiveOpenAiEndpoint =>
-        string.IsNullOrWhiteSpace(AzureOpenAiEndpoint) ? FoundryEndpoint : AzureOpenAiEndpoint;
+        NormalizeOpenAiEndpoint(string.IsNullOrWhiteSpace(AzureOpenAiEndpoint) ? FoundryEndpoint : AzureOpenAiEndpoint);
+
+    /// <summary>Azure Speech region id, for example eastus. Portal display names such as East US are accepted.</summary>
+    public string EffectiveSpeechRegion => NormalizeSpeechRegion(AzureSpeechRegion);
+
+    /// <summary>
+    /// Speech and chat calls append /openai/deployments to the resource root.
+    /// Foundry also shows the OpenAI-compatible URL ending in /openai/v1.
+    /// </summary>
+    public static string NormalizeOpenAiEndpoint(string? endpoint)
+    {
+        var value = (endpoint ?? string.Empty).Trim().TrimEnd('/');
+        foreach (var suffix in new[] { "/openai/v1", "/openai" })
+        {
+            if (value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return value[..^suffix.Length].TrimEnd('/');
+            }
+        }
+
+        return value;
+    }
+
+    public static string NormalizeSpeechRegion(string? region)
+    {
+        if (string.IsNullOrWhiteSpace(region))
+        {
+            return string.Empty;
+        }
+
+        var chars = region.Where(ch => !char.IsWhiteSpace(ch) && ch != '-').ToArray();
+        return new string(chars).ToLowerInvariant();
+    }
 
     public string EffectiveChatDeployment =>
         string.IsNullOrWhiteSpace(ChatDeployment) ? FoundryDeployment : ChatDeployment;

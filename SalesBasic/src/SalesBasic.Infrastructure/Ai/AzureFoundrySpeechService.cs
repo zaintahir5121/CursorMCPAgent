@@ -146,7 +146,7 @@ public sealed class AzureFoundrySpeechService(
 
         try
         {
-            var region = options.AzureSpeechRegion.Trim();
+            var region = options.EffectiveSpeechRegion;
             var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
             var type = string.IsNullOrWhiteSpace(contentType) ? "audio/wav" : contentType;
             using var request = new HttpRequestMessage(
@@ -329,7 +329,7 @@ public sealed class AzureFoundrySpeechService(
 
         try
         {
-            var region = options.AzureSpeechRegion.Trim();
+            var region = options.EffectiveSpeechRegion;
             var voice = string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice.Trim();
             var styled = await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: true), ct);
             if (styled is not null)

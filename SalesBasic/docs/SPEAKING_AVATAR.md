@@ -36,7 +36,7 @@ Until a speech deployment or an Azure Speech key is added:
 Use this when the Foundry resource already hosts `gpt-4.1`.
 
 1. Open [Azure AI Foundry](https://ai.azure.com).
-2. Open the same project or Azure OpenAI resource that serves Sales Basic chat. The endpoint looks like `https://YOUR-RESOURCE.openai.azure.com/`.
+2. Open the same project or Azure OpenAI resource that serves Sales Basic chat. The endpoint looks like `https://YOUR-RESOURCE.openai.azure.com/`. A copied URL that ends in `/openai/v1` is trimmed back to that resource root.
 3. Go to **Deployments** → **Deploy model**.
 4. Deploy **gpt-4o-mini-tts**. Set the deployment name to `salesbasic-tts`. If you use another name, put that name in `AZURE_OPENAI_TTS_DEPLOYMENT`.
 5. Deploy **gpt-4o-mini-transcribe**. Set the deployment name to `salesbasic-stt`. If you use another name, put that name in `AZURE_OPENAI_STT_DEPLOYMENT`.
@@ -71,7 +71,7 @@ Use this when Foundry speech models are not deployed, or when you want Azure neu
 4. Open the resource → **Keys and Endpoint**.
 5. Copy:
    - Key 1 → `AZURE_SPEECH_KEY`
-   - Location/Region → `AZURE_SPEECH_REGION` (the short name, `eastus`, not the full URL)
+   - Location/Region → `AZURE_SPEECH_REGION`. The short name `eastus` is preferred. The portal display name `East US` is also accepted.
 6. Optional voice: `AZURE_SPEECH_VOICE`. The default is `en-US-AvaNeural`.
 7. Restart the API.
 
