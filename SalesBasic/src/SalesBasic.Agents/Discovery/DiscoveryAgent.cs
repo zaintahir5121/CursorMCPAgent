@@ -172,7 +172,7 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
 
         if (lower.Contains("implementation") || lower.Contains("license") || lower.Contains("integrat") ||
             lower.Contains("advisory") || lower.Contains("ppm") || lower.Contains("crm") ||
-            AgOneCatalog.Mentions(text) || lower.Contains("not sure"))
+            AgOneCatalog.Mentions(text) || lower.Contains("not sure") || IsNeedChoice(lower))
         {
             prospect.PainPoint ??= text.Trim();
         }
@@ -249,9 +249,18 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         return Math.Min(score, 100);
     }
 
+    internal static bool IsNeedChoice(string lower) =>
+        lower.Contains("security") || lower.Contains("compliance") ||
+        lower.Contains("hiring") || lower.Contains("recruitment") || lower.Contains("core hr") ||
+        lower.Contains("learning") || lower.Contains("workforce") ||
+        lower.Contains("salesforce or planview");
+
     private static bool IsQuickReply(string lower) =>
         lower is "salesforce" or "planview" or "both salesforce & planview" or "not sure yet" or
-            "recommend a package" or "ask a product question first" or "talk to sales";
+            "recommend a package" or "ask a product question first" or "talk to sales" or
+            "need security and compliance" or "need hiring or core hr" or
+            "need workforce learning" or "need salesforce or planview" or
+            "ag one safe" or "ag one hire" or "ag one work";
 
     private static string VendorLabel(VendorFocus focus) => focus switch
     {

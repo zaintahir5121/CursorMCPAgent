@@ -65,6 +65,13 @@ public sealed class FileCatalogueService : ICatalogueService
                 (pain.Contains("implement") && s.Tags.Any(t => t.Contains("implementation", StringComparison.OrdinalIgnoreCase)) ? 4 : 0) +
                 (pain.Contains("license") && s.Tags.Any(t => t.Contains("license", StringComparison.OrdinalIgnoreCase)) ? 3 : 0));
         }
+        else if (prospect.Interest is VendorFocus.Salesforce or VendorFocus.Planview)
+        {
+            var vendor = prospect.Interest == VendorFocus.Salesforce ? "Salesforce" : "Planview";
+            query = query
+                .OrderByDescending(s => s.Vendor.Equals(vendor, StringComparison.OrdinalIgnoreCase))
+                .ThenBy(s => s.ListPriceMonthly);
+        }
         else
         {
             query = query
