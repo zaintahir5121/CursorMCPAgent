@@ -45,17 +45,23 @@
         <span></span>
       </div>
       <h1>Your AG ONE Sales Agent</h1>
+      <p class="robot-prompt" id="robotPrompt" aria-live="polite">UNIT ONLINE.</p>
       <div id="ssoAction"></div>
-      <form id="loginForm" class="ai-form">
-        <label>Username
-          <input id="email" type="text" autocomplete="username" required />
-        </label>
-        <label>Password
-          <input id="password" type="password" autocomplete="current-password" required />
-        </label>
+      <form id="loginForm" class="ai-form" novalidate>
+        <div class="robot-step" id="usernameStep">
+          <label>Username
+            <input id="email" type="text" autocomplete="username" />
+          </label>
+        </div>
+        <div class="robot-step" id="passwordStep" hidden>
+          <label>Password
+            <input id="password" type="password" autocomplete="current-password" />
+          </label>
+          <button type="button" class="robot-back" id="changeUser">Change username</button>
+        </div>
         <button type="submit" id="submitBtn">
-          <span class="btn-label">Sign in</span>
-          <span class="btn-wait" hidden>Signing in…</span>
+          <span class="btn-label">Continue</span>
+          <span class="btn-wait" hidden>Checking…</span>
         </button>
         <p id="loginError" class="ai-error" role="alert"></p>
       </form>
@@ -68,7 +74,66 @@
     const form = document.getElementById("loginForm");
     const submitBtn = document.getElementById("submitBtn");
     const error = document.getElementById("loginError");
+    const promptEl = document.getElementById("robotPrompt");
+    const usernameStep = document.getElementById("usernameStep");
+    const passwordStep = document.getElementById("passwordStep");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const changeUser = document.getElementById("changeUser");
     const robot = document.querySelector(".robot");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let step = "username";
+    let typeTimer = null;
+
+    function say(text) {
+      if (typeTimer) window.clearInterval(typeTimer);
+      robot?.classList.add("is-asking");
+      if (reduceMotion) {
+        promptEl.textContent = text;
+        robot?.classList.remove("is-asking");
+        return;
+      }
+      promptEl.textContent = "";
+      let i = 0;
+      typeTimer = window.setInterval(() => {
+        i += 1;
+        promptEl.textContent = text.slice(0, i);
+        if (i >= text.length) {
+          window.clearInterval(typeTimer);
+          typeTimer = null;
+          robot?.classList.remove("is-asking");
+        }
+      }, 18);
+    }
+
+    function showUsername(message) {
+      step = "username";
+      usernameStep.hidden = false;
+      passwordStep.hidden = true;
+      passwordInput.value = "";
+      submitBtn.querySelector(".btn-label").textContent = "Continue";
+      error.textContent = "";
+      robot?.classList.remove("is-denied");
+      say(message || "UNIT ONLINE. STATE YOUR USERNAME.");
+      emailInput.focus();
+    }
+
+    function showPassword() {
+      const username = emailInput.value.trim();
+      if (!username) {
+        error.textContent = "Enter your username.";
+        emailInput.focus();
+        return;
+      }
+      step = "password";
+      usernameStep.hidden = true;
+      passwordStep.hidden = false;
+      submitBtn.querySelector(".btn-label").textContent = "Sign in";
+      error.textContent = "";
+      robot?.classList.remove("is-denied");
+      say("USERNAME RECEIVED. STATE YOUR PASSWORD.");
+      passwordInput.focus();
+    }
 
     fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
       if (res.ok) {
@@ -90,29 +155,46 @@
       });
     }
 
+    changeUser.addEventListener("click", () => showUsername("STATE YOUR USERNAME."));
+    showUsername();
+
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       error.textContent = "";
+      if (step === "username") {
+        showPassword();
+        return;
+      }
+      if (!passwordInput.value) {
+        error.textContent = "Enter your password.";
+        passwordInput.focus();
+        return;
+      }
       submitBtn.disabled = true;
       submitBtn.querySelector(".btn-label").hidden = true;
       submitBtn.querySelector(".btn-wait").hidden = false;
+      say("CHECKING CREDENTIALS.");
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: document.getElementById("email").value,
-          password: document.getElementById("password").value
+          email: emailInput.value,
+          password: passwordInput.value
         })
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
+        robot?.classList.add("is-denied");
+        say("ACCESS DENIED. CHECK USERNAME AND PASSWORD.");
         error.textContent = body.message || "Sign-in failed.";
         submitBtn.disabled = false;
         submitBtn.querySelector(".btn-label").hidden = false;
         submitBtn.querySelector(".btn-wait").hidden = true;
+        passwordInput.focus();
         return;
       }
+      say("ACCESS GRANTED.");
       location.href = next;
     });
   </script>

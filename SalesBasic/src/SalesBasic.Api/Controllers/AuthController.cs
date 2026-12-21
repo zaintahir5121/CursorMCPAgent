@@ -40,7 +40,7 @@ public sealed class AuthController(ISalesSignIn signIn, IIntegrationSettings set
         var user = await signIn.ValidateLocalAsync(body.Email, body.Password, ct);
         if (user is null)
         {
-            return Unauthorized(new { message = "That email or password is not recognized." });
+            return Unauthorized(new { message = "That username or password is not recognized." });
         }
 
         await SignInAsync(user.Email, user.DisplayName, user.Role);
