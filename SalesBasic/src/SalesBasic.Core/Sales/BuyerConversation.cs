@@ -85,6 +85,13 @@ public static class BuyerConversation
             text.AppendLine("This is a spoken turn. Answer in one or two natural sentences a person can say out loud.");
         }
 
+        var language = session.Metadata.GetValueOrDefault("language");
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            text.AppendLine("Language: " + language);
+            text.AppendLine("Language note: " + ConversationLanguage.ReplyInstruction(language));
+        }
+
         text.AppendLine("Remembered buyer facts. Use them. Do not ask again for a fact that is already here.");
         AppendFact(text, "Name", session.Prospect.FullName ?? memory?.FullName);
         AppendFact(text, "Email", session.Prospect.Email ?? memory?.Email);

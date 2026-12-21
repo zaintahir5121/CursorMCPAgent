@@ -19,6 +19,7 @@ public sealed class AzureFoundrySpeechService(
     private string? _ttsDeployment;
     private string? _sttDeployment;
     private string? _ttsApiVersion;
+    private string _speechLanguage = "en";
 
     public async Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default)
     {
@@ -39,8 +40,9 @@ public sealed class AzureFoundrySpeechService(
         return status;
     }
 
-    public async Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default)
+    public async Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default, string? language = null)
     {
+        _speechLanguage = ConversationLanguage.Detect(text, language);
         var line = SpokenSalesText.ForSpeech(text);
         if (string.IsNullOrWhiteSpace(line))
         {
@@ -65,8 +67,11 @@ public sealed class AzureFoundrySpeechService(
         return await SpeakAzureSpeechAsync(line, ct);
     }
 
-    public async Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default)
+    public async Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default, string? language = null)
     {
+        _speechLanguage = ConversationLanguage.Normalize(language) == ConversationLanguage.Auto
+            ? "en"
+            : ConversationLanguage.Normalize(language);
         var status = await GetStatusAsync(ct);
         if (!status.Stt)
         {
@@ -151,7 +156,7 @@ public sealed class AzureFoundrySpeechService(
             var type = string.IsNullOrWhiteSpace(contentType) ? "audio/wav" : contentType;
             using var request = new HttpRequestMessage(
                 HttpMethod.Post,
-                $"https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=simple");
+                $"https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language={ConversationLanguage.Locale(_speechLanguage)}&format=simple");
             request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Content = new ByteArrayContent(bytes);
@@ -251,6 +256,7 @@ public sealed class AzureFoundrySpeechService(
         var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
         var endpoint = options.EffectiveOpenAiEndpoint.TrimEnd('/');
         var voice = string.IsNullOrWhiteSpace(options.SpeechVoice) ? "coral" : options.SpeechVoice.Trim();
+        var spokenLanguage = ConversationLanguage.Name(_speechLanguage);
         var versions = string.IsNullOrWhiteSpace(_ttsApiVersion) ? TtsApiVersions : [_ttsApiVersion, .. TtsApiVersions];
         var payload = JsonSerializer.Serialize(new
         {
@@ -258,7 +264,7 @@ public sealed class AzureFoundrySpeechService(
             input = text,
             voice,
             response_format = "mp3",
-            instructions = SpokenSalesText.FoundryInstructions()
+            instructions = SpokenSalesText.FoundryInstructions() + " Speak in " + spokenLanguage + "."
         });
 
         foreach (var version in versions.Distinct())
@@ -332,14 +338,17 @@ public sealed class AzureFoundrySpeechService(
         try
         {
             var region = options.EffectiveSpeechRegion;
-            var voice = string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice.Trim();
-            var styled = await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: true), ct);
+            var voice = _speechLanguage == "en"
+                ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice.Trim())
+                : ConversationLanguage.Voice(_speechLanguage);
+            var locale = ConversationLanguage.Locale(_speechLanguage);
+            var styled = await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: _speechLanguage == "en", locale), ct);
             if (styled is not null)
             {
                 return styled;
             }
 
-            return await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: false), ct);
+            return await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: false, locale), ct);
         }
         catch (Exception ex)
         {

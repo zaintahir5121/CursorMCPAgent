@@ -34,7 +34,7 @@ public sealed class SalesCoordinator(
 {
     private readonly SalesBasicOptions _options = options.Value;
 
-    public async Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default)
+    public async Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default, string? language = null)
     {
         if (!string.IsNullOrWhiteSpace(sessionId))
         {
@@ -60,6 +60,8 @@ public sealed class SalesCoordinator(
 
         var session = await sessions.GetOrCreateAsync(null, ct);
         session.Metadata["channel"] = channel;
+        var welcomeLanguage = ConversationLanguage.Detect("", language);
+        session.Metadata["language"] = welcomeLanguage;
         session.Stage = ConversationStage.Greeting;
         session.ActiveGoal = SdrGoal.Engage;
         var memory = await LoadBuyerMemoryAsync(session, buyerEmail, ct);
@@ -67,8 +69,8 @@ public sealed class SalesCoordinator(
         var afterHours = IsAfterHours();
         var welcomeText = memory is not null && !string.IsNullOrWhiteSpace(memory.Summary)
             ? BuyerConversation.ReturningGreeting(memory, _options.CompanyName)
-            : $"Hi, I'm Sales Basic, your AG ONE agent for {_options.CompanyName}. Ask about Salesforce, Planview, what to buy, or a meeting.";
-        if (afterHours)
+            : ConversationLanguage.Welcome(welcomeLanguage, _options.CompanyName);
+        if (afterHours && welcomeLanguage == "en")
         {
             welcomeText += " The sales team is offline. I can still answer and book a time.";
         }
@@ -660,6 +662,12 @@ public sealed class SalesCoordinator(
             return agents.First(a => a.Name == "nurture");
         }
 
+        // Every real question searches the knowledge index before the model answers.
+        if (LooksLikeQuestion(lower) || SalesReplyStyle.WantsMoreDetail(message) || LooksLikeKnowledgeQuestion(lower))
+        {
+            return agents.First(a => a.Name == "knowledge");
+        }
+
         if (lower.Contains("recommend") || lower.Contains("best option") || lower.Contains("package"))
         {
             return agents.First(a => a.Name == "recommendation");
@@ -707,6 +715,9 @@ public sealed class SalesCoordinator(
     private void ApplyRequestContext(ConversationSession session, ChatRequest request)
     {
         session.Metadata["channel"] = request.Channel;
+        var language = ConversationLanguage.Detect(request.Message, request.Language);
+        session.Metadata["language"] = language;
+        session.Metadata["buyer-language"] = ConversationLanguage.ReplyInstruction(language);
         if (!string.IsNullOrWhiteSpace(request.CampaignSource))
         {
             session.Prospect.CampaignSource = request.CampaignSource;
@@ -1237,7 +1248,8 @@ public sealed class SalesCoordinator(
     }
 
     private static bool LooksLikeQuestion(string lower) =>
-        lower.Contains('?') || lower.StartsWith("what") || lower.StartsWith("how") || lower.StartsWith("ask about");
+        lower.Contains('?') || lower.Contains('؟') || lower.StartsWith("what") || lower.StartsWith("how") || lower.StartsWith("ask about")
+        || lower.StartsWith("apa") || lower.StartsWith("bagaimana") || lower.StartsWith("boleh") || lower.Contains(" کیا") || lower.StartsWith("کیا");
 
     private static int Priority(string name) => name switch
     {
@@ -1257,18 +1269,18 @@ public sealed class SalesCoordinator(
     private static string LimitForChannel(string text, bool spoken)
     {
         var limited = SalesReplyStyle.Limit(text, detailed: false);
-        if (!spoken || text.Length <= 280)
+        if (!spoken || text.Length <= 420)
         {
-            return spoken && text.Length <= 280 ? text.Trim() : limited;
+            return spoken && text.Length <= 420 ? text.Trim() : limited;
         }
 
         var flat = string.Join(' ', text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Select(part => part.Trim()));
-        if (flat.Length <= 280)
+        if (flat.Length <= 420)
         {
             return flat;
         }
 
-        var end = flat.LastIndexOfAny(['.', '!', '?'], 279);
+        var end = flat.LastIndexOfAny(['.', '!', '?', '۔'], 419);
         return end >= 40 ? flat[..(end + 1)].Trim() : limited;
     }
 
@@ -1425,7 +1437,9 @@ public sealed class SalesCoordinator(
             }
         }
 
-        if (session.Metadata.TryGetValue("agone-note", out var insight)
+        var language = session.Metadata.GetValueOrDefault("language") ?? "en";
+        if (language == "en"
+            && session.Metadata.TryGetValue("agone-note", out var insight)
             && !reply.Contains("AG ONE", StringComparison.OrdinalIgnoreCase)
             && session.Metadata.TryAdd("agone-note-shown", "1"))
         {
@@ -1438,36 +1452,21 @@ public sealed class SalesCoordinator(
         }
 
         var combined = $"{reply.Trim()} {string.Join(" ", extras)}".Trim();
-        if (combined.Length <= 200)
+        if (combined.Length <= 480)
         {
             return combined;
         }
 
         var note = extras.FirstOrDefault(item => item.Contains("Salesforce Contact", StringComparison.OrdinalIgnoreCase)) ?? extras[0];
-        var budget = 200 - note.Length - 1;
-        if (budget < 40)
-        {
-            return note;
-        }
-
         var head = SalesReplyStyle.Limit(reply, detailed: false);
-        var sentenceEnd = head.IndexOfAny(['.', '!', '?']);
-        if (sentenceEnd >= 40 && sentenceEnd + 1 + note.Length + 1 <= 200)
+        var sentenceEnd = head.LastIndexOfAny(['.', '!', '?']);
+        if (sentenceEnd >= 40)
         {
             head = head[..(sentenceEnd + 1)];
         }
-        else if (head.Length > budget)
-        {
-            var space = head.LastIndexOf(' ', Math.Max(0, budget - 1));
-            head = head[..(space >= 40 ? space : budget)].Trim().TrimEnd(',', ';', ':', '-', '—');
-        }
 
-        if (!head.EndsWith('.') && !head.EndsWith('!') && !head.EndsWith('?'))
-        {
-            head += ".";
-        }
-
-        return head.Length + 1 + note.Length <= 200 ? $"{head} {note}" : note;
+        combined = $"{head} {note}".Trim();
+        return combined.Length <= 480 ? combined : head;
     }
 
     private static string PresentReply(ConversationSession session, string reply, string agent)
@@ -1475,15 +1474,16 @@ public sealed class SalesCoordinator(
         var lastUser = session.Messages.LastOrDefault(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase))?.Content;
         var detailed = SalesReplyStyle.WantsMoreDetail(lastUser);
         var spoken = string.Equals(session.Metadata.GetValueOrDefault("channel"), "voice", StringComparison.OrdinalIgnoreCase);
+        var language = session.Metadata.GetValueOrDefault("language") ?? "en";
         var product = agent is "knowledge" or "pitch" or "licensing" or "recommendation";
         var body = SalesReplyStyle.AsPlainChat(reply);
         if (product && !detailed)
         {
-            body = LimitForChannel(body, spoken);
+            body = LimitForChannel(body, spoken || language != "en");
         }
 
         var combined = WithLeadNotes(session, body);
-        var budget = spoken ? 280 : 200;
+        var budget = spoken || language != "en" ? 520 : 480;
         if (!product || detailed || combined.Length <= budget
             || combined.Contains("qualifies", StringComparison.OrdinalIgnoreCase)
             || combined.Contains("not created", StringComparison.OrdinalIgnoreCase))

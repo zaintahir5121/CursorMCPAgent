@@ -22,8 +22,8 @@ public sealed class SpeechAudio
 public interface ISpeechService
 {
     Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default);
-    Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default);
-    Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default);
+    Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default, string? language = null);
+    Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default, string? language = null);
 }
 
 public interface ISessionStore
@@ -243,6 +243,6 @@ public sealed class AgentResult
 public interface ICoordinator
 {
     Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default);
-    Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default);
+    Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default, string? language = null);
     Task<HandoffPacket> HandoffAsync(string sessionId, CancellationToken ct = default);
 }

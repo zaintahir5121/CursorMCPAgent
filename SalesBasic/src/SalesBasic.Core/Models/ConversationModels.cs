@@ -107,6 +107,8 @@ public sealed class ChatRequest
     public string? SessionId { get; set; }
     public string Message { get; set; } = string.Empty;
     public string Channel { get; set; } = "web";
+    /// <summary>auto, or a language code such as ms or ur. Auto follows the customer's words.</summary>
+    public string? Language { get; set; }
     public string? CampaignSource { get; set; }
     public string? CompanyDomainHint { get; set; }
     /// <summary>Active connected tenant key (My Domain / customer id) for live SF/PV chat.</summary>

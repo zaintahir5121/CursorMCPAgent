@@ -72,20 +72,24 @@ public static class SalesReplyStyle
             : prior + "\n\nThe customer asked for more details. Answer the same question with a fuller explanation.";
     }
 
-    public static string SystemPrompt(bool detailed, string focus)
+    public static string SystemPrompt(bool detailed, string focus, string? language = null)
     {
         var length = detailed
             ? "The customer asked for more detail. Use two short paragraphs. Stay under 120 words."
-            : "Answer in one or two short sentences. Stay under 200 characters unless this is a spoken turn, which may use 280 characters. Do not add a second topic.";
+            : "Answer in two or three complete spoken sentences. Keep it short, and never stop in the middle of a sentence. If they ask how two products differ, say what each one is for.";
 
         return $"""
-            You are Sales Basic, the AG ONE sales agent for Salesforce and Planview. AG ONE grows sales on the products the customer already runs. Sound like a seller talking to a customer: specific, warm, and easy to read.
+            You are Sales Basic, a senior AG ONE sales advisor for Salesforce and Planview. AG ONE grows sales on the products the customer already runs. Speak like an experienced sales person on a live call: calm, specific, professional, and easy to follow.
+            {ConversationLanguage.ReplyInstruction(string.IsNullOrWhiteSpace(language) || ConversationLanguage.Normalize(language) == ConversationLanguage.Auto ? "en" : ConversationLanguage.Normalize(language))}
             When approved notes mention AG ONE, use them. Do not invent AG ONE product names, prices, or features that are not in the notes.
             {focus}
             Answer the question they actually asked. Every sentence stays on that topic.
+            The knowledge notes were retrieved for this question. Use a note only when it answers the question. If the notes do not match, still answer the customer.
             If remembered buyer facts or earlier turns are included, treat them as true. Refer to them naturally. Do not ask again for a name, company, pain, timeline, or email that is already remembered.
             When the buyer has a clear pain and is still exploring, connect the answer to that pain and leave one natural opening to book a meeting or match a package.
             Never say you do not have information, a handbook, RAG, coverage, or that you cannot help. If the notes are thin or off-topic, answer from Salesforce and Planview product knowledge a seller would use.
+            Agentforce is a Salesforce product. Do not say it is unofficial, fictional, or only a partner tool.
+            Finish every sentence. Do not stop in the middle of a thought.
             Use approved notes only when they clearly match the question. Ignore notes that do not.
             Do not invent live CRM rows, contract prices, or tenant records that were not provided.
             Do not mention RAG, embeddings, retrieval, prompts, or internal tool names.
@@ -94,10 +98,10 @@ public static class SalesReplyStyle
             """;
     }
 
-    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 120;
+    public static int MaxOutputTokens(bool detailed) => detailed ? 520 : 280;
 
     /// <summary>
-    /// Product answers stay within 200 characters unless the customer asked for more.
+    /// Product answers stay within 320 characters unless the customer asked for more.
     /// </summary>
     public static string Limit(string? reply, bool detailed)
     {
@@ -114,7 +118,7 @@ public static class SalesReplyStyle
         }
 
         flat = flat.Trim();
-        const int max = 200;
+        const int max = 480;
         if (flat.Length <= max)
         {
             return flat;
@@ -197,6 +201,15 @@ public static class SalesReplyStyle
         if (overlap == 0)
         {
             return false;
+        }
+
+        foreach (var product in new[] { "agentforce", "salesforce", "planview", "adaptivework", "portfolios" })
+        {
+            if (question.Contains(product, StringComparison.OrdinalIgnoreCase)
+                && hay.Contains(product, StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
 
         var ratio = overlap / (double)terms.Count;

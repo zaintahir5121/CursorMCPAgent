@@ -27,14 +27,15 @@ public static class SpokenSalesText
         return cut >= 40 ? plain[..(cut + 1)].Trim() : plain[..maxChars].Trim();
     }
 
-    public static string ToSsml(string text, string voice, bool friendlyStyle)
+    public static string ToSsml(string text, string voice, bool friendlyStyle, string locale = "en-US")
     {
         var spoken = WebUtility.HtmlEncode(ForSpeech(text));
         var safeVoice = WebUtility.HtmlEncode(voice);
+        var safeLocale = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(locale) ? "en-US" : locale);
         var body = friendlyStyle
             ? $"<mstts:express-as style=\"friendly\"><prosody rate=\"-4%\">{spoken}</prosody></mstts:express-as>"
             : $"<prosody rate=\"-4%\">{spoken}</prosody>";
-        return "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xmlns:mstts=\"https://www.w3.org/2001/mstts\" xml:lang=\"en-US\">" +
+        return $"<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xmlns:mstts=\"https://www.w3.org/2001/mstts\" xml:lang=\"{safeLocale}\">" +
                $"<voice name=\"{safeVoice}\">{body}</voice></speak>";
     }
 

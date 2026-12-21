@@ -16,44 +16,50 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
 {
     private readonly FileKnowledgeSearch _fileSearch;
     private readonly AzureOpenAiClient _ai;
-    private readonly SalesBasicOptions _options;
+    private readonly IIntegrationSettings _settings;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<HybridKnowledgeSearch> _logger;
     private readonly string _vectorRoot;
     private readonly object _gate = new();
 
+    private SalesBasicOptions _options => _settings.Current;
+
     public HybridKnowledgeSearch(
+        IIntegrationSettings settings,
         IOptions<SalesBasicOptions> options,
         AzureOpenAiClient ai,
         IHttpClientFactory httpClientFactory,
         ILogger<HybridKnowledgeSearch> logger,
         ILoggerFactory loggerFactory)
     {
-        _options = options.Value;
+        _settings = settings;
         _ai = ai;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _fileSearch = new FileKnowledgeSearch(options, loggerFactory.CreateLogger<FileKnowledgeSearch>());
-        _vectorRoot = Path.GetFullPath(_options.LocalVectorPath);
+        _vectorRoot = Path.GetFullPath(settings.Current.LocalVectorPath);
         Directory.CreateDirectory(_vectorRoot);
     }
 
     public async Task<IReadOnlyList<KnowledgeHit>> SearchAsync(string query, string? vendor = null, int top = 5, CancellationToken ct = default)
     {
-        var fileHits = await _fileSearch.SearchAsync(query, vendor, top, ct);
-        var localHits = await SearchLocalVectorsAsync(query, vendor, top, ct);
         IReadOnlyList<KnowledgeHit> azureHits = [];
         if (_options.HasAzureSearch)
         {
             try
             {
-                azureHits = await SearchAzureAsync(query, vendor, top, ct);
+                // Search the whole index first. A vendor filter can hide the note that answers the question.
+                azureHits = await SearchAzureAsync(query, null, top, ct);
+                _logger.LogInformation("Azure AI Search returned {Count} notes for the question", azureHits.Count);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Azure AI Search query failed; continuing with local RAG");
             }
         }
+
+        var fileHits = await _fileSearch.SearchAsync(query, vendor, top, ct);
+        var localHits = await SearchLocalVectorsAsync(query, vendor, top, ct);
 
         static KnowledgeHit Normalize(KnowledgeHit h) => new()
         {
@@ -66,12 +72,17 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             Score = h.Score > 1.5 ? Math.Min(1.0, h.Score / 8.0) : h.Score
         };
 
-        var merged = fileHits.Select(Normalize)
+        var merged = azureHits.Select(hit =>
+            {
+                hit.Source = string.IsNullOrWhiteSpace(hit.Source) ? "azure-search" : hit.Source;
+                return hit;
+            })
+            .Concat(fileHits.Select(Normalize))
             .Concat(localHits)
-            .Concat(azureHits)
             .GroupBy(h => h.Id, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(x => x.Score).First())
-            .OrderByDescending(h => h.Score)
+            .OrderByDescending(h => azureHits.Any(azure => azure.Id == h.Id) ? 1 : 0)
+            .ThenByDescending(h => h.Score)
             .ToList();
 
         // Only prefer an uploaded handbook when it scores with the best hit. A weak upload must not crowd out the question.
@@ -162,7 +173,7 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
                 Vendor = d.Vendor ?? "handbook",
                 Title = d.Title ?? d.FileName ?? "Document",
                 Snippet = Truncate(d.Content ?? string.Empty, 420),
-                Source = d.Source ?? d.FileName ?? "azure-search",
+                Source = string.IsNullOrWhiteSpace(d.Source) ? "azure-search" : d.Source,
                 Score = d.Score ?? 0
             })
             .ToList();
@@ -403,26 +414,30 @@ public sealed class HybridRagAnswerer(
     {
         var detailed = SalesReplyStyle.WantsMoreDetail(question);
         var spoken = buyerContext?.Contains("This is a spoken turn.", StringComparison.OrdinalIgnoreCase) == true;
-        var hits = await search.SearchAsync(question, vendor, top: 6, ct);
+        var language = ConversationLanguage.FromContext(buyerContext, question);
+        var searchText = ConversationLanguage.SearchText(question);
+        var hits = await search.SearchAsync(searchText, vendor, top: 6, ct);
         var relevant = hits
-            .Where(h => SalesReplyStyle.IsRelevantHit(question, h.Title, h.Snippet, h.Score))
-            .OrderByDescending(h => SalesReplyStyle.TermOverlap(question, h.Title, h.Snippet))
+            .Where(h => SalesReplyStyle.IsRelevantHit(searchText, h.Title, h.Snippet, h.Score))
+            .OrderByDescending(h => SalesReplyStyle.TermOverlap(searchText, h.Title, h.Snippet))
             .ThenByDescending(h => h.Score)
             .Take(detailed ? 4 : 3)
             .ToList();
+        logger.LogInformation("Knowledge search returned {Hits} notes, {Relevant} used, language {Language}", hits.Count, relevant.Count, language);
 
         if (relevant.Count == 0)
         {
             if (ai.IsConfigured)
             {
                 var general = await ai.ChatAsync(
-                    SalesReplyStyle.SystemPrompt(detailed, "No approved note matched this question. Answer it yourself as the sales agent."),
+                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer the customer yourself as the sales advisor.", language),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
                     spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
 
                 if (!string.IsNullOrWhiteSpace(general))
                 {
+                    general = await FinishAnswerAsync(question, general, language, detailed, spoken, ct);
                     logger.LogInformation("No relevant knowledge hit → company LLM sales answer");
                     return new RagAnswer
                     {
@@ -445,13 +460,14 @@ public sealed class HybridRagAnswerer(
 
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await ai.ChatAsync(
-            SalesReplyStyle.SystemPrompt(detailed, "Approved notes are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer."),
+            SalesReplyStyle.SystemPrompt(detailed, "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it and still answer.", language),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
             spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
 
         if (!string.IsNullOrWhiteSpace(llm))
         {
+            llm = await FinishAnswerAsync(question, llm, language, detailed, spoken, ct);
             return new RagAnswer
             {
                 Answer = CustomerSurvey.Weave(llm.Trim(), buyerContext),
@@ -473,12 +489,63 @@ public sealed class HybridRagAnswerer(
         };
     }
 
+    private async Task<string> FinishAnswerAsync(string question, string answer, string language, bool detailed, bool spoken, CancellationToken ct)
+    {
+        if (!NeedsRewrite(question, answer))
+        {
+            return answer;
+        }
+
+        var rewritten = await ai.ChatAsync(
+            SalesReplyStyle.SystemPrompt(detailed, "Rewrite the draft as a complete professional sales answer. Keep the same language. Finish every sentence. If the question asks for a difference, name both products.", language),
+            $"Customer question: {question}\nDraft answer: {answer}",
+            ct,
+            spoken && !detailed ? 220 : SalesReplyStyle.MaxOutputTokens(detailed));
+        if (!string.IsNullOrWhiteSpace(rewritten) && !NeedsRewrite(question, rewritten))
+        {
+            return rewritten;
+        }
+
+        var fallback = SalesReplyStyle.FallbackAnswer(question);
+        return language == "en" ? fallback : (string.IsNullOrWhiteSpace(rewritten) ? answer : rewritten);
+    }
+
+    private static bool NeedsRewrite(string question, string answer)
+    {
+        var text = answer.Trim();
+        if (text.Length < 24 || !(text.EndsWith('.') || text.EndsWith('!') || text.EndsWith('?') || text.EndsWith('۔')))
+        {
+            return true;
+        }
+
+        var lower = text.ToLowerInvariant();
+        if (lower.Contains("within the salesforce.") || lower.Contains("within the.") || lower.Contains("into.") || lower.EndsWith(" the."))
+        {
+            return true;
+        }
+
+        var asked = question.ToLowerInvariant();
+        var comparison = asked.Contains("difference") || asked.Contains("compare") || asked.Contains("beza") || asked.Contains("versus") || asked.Contains(" vs ");
+        if (!comparison)
+        {
+            return false;
+        }
+
+        var namesPortfolios = lower.Contains("portfolio");
+        var namesAdaptive = lower.Contains("adaptive");
+        return asked.Contains("portfolio") && asked.Contains("adaptive") && !(namesPortfolios && namesAdaptive);
+    }
+
     private static string UserPrompt(string question, string? vendor, string? buyerContext, string? notes)
     {
         var survey = string.IsNullOrWhiteSpace(buyerContext)
             ? ""
             : $"\n\nWhat this buyer already told us, including earlier turns. Use it when it changes the answer. Do not repeat it as a form.\n{buyerContext}";
         var approved = string.IsNullOrWhiteSpace(notes) ? "" : $"\n\nApproved notes:\n{notes}";
-        return $"Customer question: {question}\nVendor focus: {vendor ?? "general"}{survey}{approved}";
+        var comparison = question.Contains("difference", StringComparison.OrdinalIgnoreCase)
+                         || question.Contains("compare", StringComparison.OrdinalIgnoreCase)
+            ? "\nIf this is a comparison, say what each product is for."
+            : "";
+        return $"Customer question: {question}\nVendor focus: {vendor ?? "general"}{comparison}{survey}{approved}";
     }
 }

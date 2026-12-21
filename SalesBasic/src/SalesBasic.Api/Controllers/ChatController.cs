@@ -18,8 +18,9 @@ public sealed class ChatController(
         [FromQuery] string channel = "web",
         [FromQuery] string? sessionId = null,
         [FromQuery] string? buyerEmail = null,
+        [FromQuery] string? language = null,
         CancellationToken ct = default) =>
-        coordinator.StartAsync(channel, sessionId, buyerEmail, ct);
+        coordinator.StartAsync(channel, sessionId, buyerEmail, ct, language);
 
     [HttpPost("message")]
     public Task<ChatResponse> Message([FromBody] ChatRequest request, CancellationToken ct = default)

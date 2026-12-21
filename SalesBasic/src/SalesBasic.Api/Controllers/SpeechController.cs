@@ -13,7 +13,7 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
     [HttpPost("speak")]
     public async Task<IActionResult> Speak([FromBody] SpeakBody body, CancellationToken ct)
     {
-        var audio = await speech.SpeakAsync(body.Text ?? string.Empty, ct);
+        var audio = await speech.SpeakAsync(body.Text ?? string.Empty, ct, body.Language);
         if (audio is null)
         {
             var status = await speech.GetStatusAsync(ct);
@@ -25,7 +25,7 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
 
     [HttpPost("listen")]
     [RequestSizeLimit(8_000_000)]
-    public async Task<IActionResult> Listen(IFormFile? file, CancellationToken ct)
+    public async Task<IActionResult> Listen(IFormFile? file, [FromQuery] string? language, CancellationToken ct)
     {
         if (file is null || file.Length < 64)
         {
@@ -33,7 +33,7 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
         }
 
         await using var stream = file.OpenReadStream();
-        var text = await speech.ListenAsync(stream, file.ContentType, file.FileName, ct);
+        var text = await speech.ListenAsync(stream, file.ContentType, file.FileName, ct, language);
         if (string.IsNullOrWhiteSpace(text))
         {
             var status = await speech.GetStatusAsync(ct);
@@ -46,5 +46,6 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
     public sealed class SpeakBody
     {
         public string? Text { get; set; }
+        public string? Language { get; set; }
     }
 }
