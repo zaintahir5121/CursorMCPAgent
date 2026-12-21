@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Knowledge index — SalesBasic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
 <body class="guide-page">
@@ -54,8 +55,11 @@
         return;
       }
       const docs = await list.json();
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[ch]));
       document.getElementById("docList").innerHTML = docs.length
-        ? "<ul>" + docs.map((d) => `<li><strong>${d.fileName || d.FileName}</strong> — ${d.chunkCount ?? d.ChunkCount} chunks · ${d.indexMode || d.IndexMode}</li>`).join("") + "</ul>"
+        ? "<ul>" + docs.map((d) => `<li><strong>${esc(d.fileName || d.FileName)}</strong> — ${esc(d.chunkCount ?? d.ChunkCount)} chunks · ${esc(d.indexMode || d.IndexMode)}</li>`).join("") + "</ul>"
         : "<p>Nothing indexed yet.</p>";
     }
     document.getElementById("uploadForm").addEventListener("submit", async (ev) => {

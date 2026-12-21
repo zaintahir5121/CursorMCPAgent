@@ -304,7 +304,9 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
             });
         }
 
-        var existing = _search.LoadLocalChunks();
+        var existing = _search.LoadLocalChunks()
+            .Where(chunk => !string.Equals(chunk.FileName, safeName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
         existing.AddRange(chunks);
         _search.SaveLocalChunks(existing);
 
@@ -344,7 +346,11 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
         }
 
         var list = JsonSerializer.Deserialize<List<DocumentIngestResult>>(File.ReadAllText(_manifestPath)) ?? [];
-        return Task.FromResult<IReadOnlyList<DocumentIngestResult>>(list);
+        var latest = list
+            .GroupBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.Last())
+            .ToList();
+        return Task.FromResult<IReadOnlyList<DocumentIngestResult>>(latest);
     }
 
     private async Task UploadAzureChunksAsync(List<IndexedDocumentChunk> chunks, CancellationToken ct)
@@ -379,6 +385,7 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
         var list = File.Exists(_manifestPath)
             ? JsonSerializer.Deserialize<List<DocumentIngestResult>>(File.ReadAllText(_manifestPath)) ?? []
             : [];
+        list.RemoveAll(item => string.Equals(item.FileName, result.FileName, StringComparison.OrdinalIgnoreCase));
         list.Add(result);
         File.WriteAllText(_manifestPath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }));
     }
