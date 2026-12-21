@@ -155,9 +155,11 @@ public sealed class AzureFoundrySpeechService(
             request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Content = new ByteArrayContent(bytes);
-            request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(type.Contains("wav", StringComparison.OrdinalIgnoreCase)
+            // MediaTypeHeaderValue.Parse rejects the spaced Azure Speech wav content type.
+            var speechType = type.Contains("wav", StringComparison.OrdinalIgnoreCase)
                 ? "audio/wav; codecs=audio/pcm; samplerate=16000"
-                : type);
+                : type;
+            request.Content.Headers.TryAddWithoutValidation("Content-Type", speechType);
             using var response = await client.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
