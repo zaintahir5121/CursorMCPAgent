@@ -30,8 +30,15 @@ public sealed class HandoffsController(IOptions<SalesBasicOptions> options) : Co
         var items = new List<JsonElement>();
         foreach (var file in files)
         {
-            await using var stream = file.OpenRead();
-            items.Add(await JsonSerializer.DeserializeAsync<JsonElement>(stream, cancellationToken: ct));
+            try
+            {
+                await using var stream = file.OpenRead();
+                items.Add(await JsonSerializer.DeserializeAsync<JsonElement>(stream, cancellationToken: ct));
+            }
+            catch (JsonException)
+            {
+                // A damaged brief should not hide the rest of the handoff list.
+            }
         }
 
         return Ok(items);

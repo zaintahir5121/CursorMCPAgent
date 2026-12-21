@@ -160,6 +160,7 @@
         location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
         return;
       }
+      if (!res.ok) throw new Error("start failed");
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
@@ -242,6 +243,7 @@
         location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
         return;
       }
+      if (!res.ok) throw new Error("message failed");
       const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
@@ -1056,7 +1058,7 @@
             lips.index = Math.min(line.length - 1, Math.floor(ratio * line.length));
             lips.at = performance.now();
           }
-          if (!player || player.ended || player.paused) {
+          if (!player || player.ended) {
             resolve();
             return;
           }
