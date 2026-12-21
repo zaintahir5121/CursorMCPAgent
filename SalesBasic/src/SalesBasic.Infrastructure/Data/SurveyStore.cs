@@ -54,7 +54,7 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
                 return created;
             }
 
-            return FromRow(row);
+            return await KeepCurrentAsync(FromRow(row), ct);
         }
 
         await _gate.WaitAsync(ct);
@@ -69,7 +69,15 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
                 return created;
             }
 
-            return SalesJson.Deserialize<SurveyDefinition>(await File.ReadAllTextAsync(path, ct)) ?? CustomerSurvey.Default(id);
+            var stored = SalesJson.Deserialize<SurveyDefinition>(await File.ReadAllTextAsync(path, ct)) ?? CustomerSurvey.Default(id);
+            if (!CustomerSurvey.UsesRetiredDefaults(stored))
+            {
+                return stored;
+            }
+
+            var current = CustomerSurvey.Default(id);
+            await File.WriteAllTextAsync(path, SalesJson.Serialize(current), ct);
+            return current;
         }
         finally
         {
@@ -205,6 +213,18 @@ public sealed class SurveyStore(IServiceScopeFactory scopes, IOptions<SalesBasic
             );
             """;
         await db.Database.ExecuteSqlRawAsync(sql, ct);
+    }
+
+    private async Task<SurveyDefinition> KeepCurrentAsync(SurveyDefinition stored, CancellationToken ct)
+    {
+        if (!CustomerSurvey.UsesRetiredDefaults(stored))
+        {
+            return stored;
+        }
+
+        var current = CustomerSurvey.Default(stored.Id);
+        await SaveDefinitionAsync(current, ct);
+        return current;
     }
 
     private string DefinitionPath(string surveyId) => Path.Combine(_root, surveyId + ".json");

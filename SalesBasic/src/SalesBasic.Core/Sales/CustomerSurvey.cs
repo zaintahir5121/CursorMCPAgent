@@ -25,6 +25,20 @@ public static class CustomerSurvey
         _ => SalesforceSurvey()
     };
 
+    /// <summary>Older built-in surveys asked several questions. Those stored copies should become the single question.</summary>
+    public static bool UsesRetiredDefaults(SurveyDefinition definition)
+    {
+        var ids = (definition.Questions ?? []).Select(q => q.Id).ToArray();
+        return definition.Id?.Trim().ToLowerInvariant() switch
+        {
+            Salesforce => ids.SequenceEqual(["area", "goal", "who"]),
+            Planview => ids.SequenceEqual(["product", "goal", "today"]),
+            Buying => ids.SequenceEqual(["product", "pain", "timing", "size"]),
+            Together => ids.SequenceEqual(["priority", "goal"]),
+            _ => false
+        };
+    }
+
     public static string? Match(string message)
     {
         if (string.IsNullOrWhiteSpace(message) || IsSurveyTraffic(message))
@@ -300,9 +314,7 @@ public static class CustomerSurvey
         Intro = "One detail helps me answer this Salesforce question.",
         Questions =
         [
-            new() { Id = "area", Prompt = "Which Salesforce area is this about?", Options = ["Sales Cloud", "Agentforce", "Service Cloud", "Not sure yet"] },
-            new() { Id = "goal", Prompt = "What should Salesforce improve?", Options = ["Pipeline", "Forecasting", "Seller productivity", "Just learning"] },
-            new() { Id = "who", Prompt = "Who would use it?", Options = ["Sellers", "Managers", "A small pilot"] }
+            new() { Id = "area", Prompt = "Which Salesforce area is this about?", Options = ["Sales Cloud", "Agentforce", "Service Cloud", "Not sure yet"] }
         ]
     };
 
@@ -314,9 +326,7 @@ public static class CustomerSurvey
         Intro = "One detail helps me answer this Planview question.",
         Questions =
         [
-            new() { Id = "product", Prompt = "Which Planview product is this about?", Options = ["AdaptiveWork", "AgilePlace", "ProjectPlace", "Not sure yet"] },
-            new() { Id = "goal", Prompt = "What should Planview improve?", Options = ["Delivery dates", "Resource planning", "Portfolio visibility", "Just learning"] },
-            new() { Id = "today", Prompt = "How are projects run today?", Options = ["Spreadsheets", "Another tool", "Already on Planview"] }
+            new() { Id = "product", Prompt = "Which Planview product is this about?", Options = ["AdaptiveWork", "AgilePlace", "ProjectPlace", "Not sure yet"] }
         ]
     };
 
@@ -325,13 +335,10 @@ public static class CustomerSurvey
         Id = Buying,
         Title = "What to buy",
         Audience = Buying,
-        Intro = "A few choices help me recommend the right package.",
+        Intro = "One choice helps me recommend the right package.",
         Questions =
         [
-            new() { Id = "product", Prompt = "What are you trying to buy?", Options = ["Salesforce", "Planview", "Both"] },
-            new() { Id = "pain", Prompt = "What hurts most?", Options = ["Pipeline and forecasting", "Project delivery", "Both revenue and delivery"] },
-            new() { Id = "timing", Prompt = "When do you need it?", Options = ["This quarter", "Next quarter", "Later"] },
-            new() { Id = "size", Prompt = "How many people would use it?", Options = ["Under 50", "50 to 200", "More than 200"] }
+            new() { Id = "product", Prompt = "What are you trying to buy?", Options = ["Salesforce", "Planview", "Both"] }
         ]
     };
 
@@ -340,11 +347,10 @@ public static class CustomerSurvey
         Id = Together,
         Title = "Salesforce and Planview",
         Audience = Together,
-        Intro = "Two choices help me answer how these work together.",
+        Intro = "One choice helps me answer how these work together.",
         Questions =
         [
-            new() { Id = "priority", Prompt = "Which side matters more right now?", Options = ["Salesforce", "Planview", "They need to work together"] },
-            new() { Id = "goal", Prompt = "What should the connection improve?", Options = ["Pipeline to delivery", "Status for executives", "License fit"] }
+            new() { Id = "priority", Prompt = "Which side matters more right now?", Options = ["Salesforce", "Planview", "They need to work together"] }
         ]
     };
 
