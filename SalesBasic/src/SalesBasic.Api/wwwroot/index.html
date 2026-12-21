@@ -68,6 +68,8 @@
             </div>
             <div class="agent-frame" id="agentFace" data-mode="idle">
               <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
+              <video class="agent-avatar" id="agentAvatar" autoplay playsinline hidden></video>
+              <audio id="agentAvatarAudio" autoplay hidden></audio>
               <span class="agent-state" id="agentState">Ready</span>
               <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false" aria-label="Speak with Sales Basic">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

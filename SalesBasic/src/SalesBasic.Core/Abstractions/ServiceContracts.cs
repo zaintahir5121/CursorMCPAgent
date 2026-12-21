@@ -25,12 +25,25 @@ public sealed class SpeechListenTicket
     public string Region { get; set; } = string.Empty;
 }
 
+public sealed class SpeechAvatarTicket
+{
+    public string Token { get; set; } = string.Empty;
+    public string Region { get; set; } = string.Empty;
+    public string Voice { get; set; } = string.Empty;
+    public string Character { get; set; } = "lisa";
+    public string Style { get; set; } = "casual-sitting";
+    public IReadOnlyList<string> IceUrls { get; set; } = [];
+    public string IceUsername { get; set; } = string.Empty;
+    public string IceCredential { get; set; } = string.Empty;
+}
+
 public interface ISpeechService
 {
     Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default);
     Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default, string? language = null);
     Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default, string? language = null);
     Task<SpeechListenTicket?> IssueListenTicketAsync(CancellationToken ct = default);
+    Task<SpeechAvatarTicket?> IssueAvatarTicketAsync(CancellationToken ct = default);
 }
 
 public interface IReplyStream

@@ -151,6 +151,60 @@ public sealed class AzureFoundrySpeechService(
         }
     }
 
+    public async Task<SpeechAvatarTicket?> IssueAvatarTicketAsync(CancellationToken ct = default)
+    {
+        var listen = await IssueListenTicketAsync(ct);
+        if (listen is null)
+        {
+            return null;
+        }
+
+        var options = settings.Current;
+        try
+        {
+            var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"https://{listen.Region}.tts.speech.microsoft.com/cognitiveservices/avatar/relay/token/v1");
+            request.Headers.Add("Ocp-Apim-Subscription-Key", options.AzureSpeechKey);
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Azure Speech avatar relay failed with {Status}", (int)response.StatusCode);
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var root = doc.RootElement;
+            var urls = root.TryGetProperty("Urls", out var urlNode) && urlNode.ValueKind == JsonValueKind.Array
+                ? urlNode.EnumerateArray().Select(item => item.GetString() ?? string.Empty).Where(url => url.StartsWith("turn:", StringComparison.OrdinalIgnoreCase)).ToList()
+                : [];
+            var username = root.TryGetProperty("Username", out var userNode) ? userNode.GetString() : null;
+            var credential = root.TryGetProperty("Password", out var passNode) ? passNode.GetString() : null;
+            if (urls.Count == 0 || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(credential))
+            {
+                return null;
+            }
+
+            return new SpeechAvatarTicket
+            {
+                Token = listen.Token,
+                Region = listen.Region,
+                Voice = string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice,
+                Character = "lisa",
+                Style = "casual-sitting",
+                IceUrls = urls,
+                IceUsername = username,
+                IceCredential = credential
+            };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Azure Speech avatar ticket failed");
+            return null;
+        }
+    }
+
     private async Task<string?> ListenFoundryAsync(byte[] bytes, string contentType, string fileName, CancellationToken ct)
     {
         var options = settings.Current;

@@ -2,7 +2,7 @@
 
 This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. Minimize and maximize signs on the portrait change its size. The microphone on that portrait listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
 
-The face and mouth are drawn in the browser. Azure does not need a talking-avatar video service for this. What Azure must provide is:
+When Azure Speech is configured on a Standard S0 resource, the portrait is the default Azure Speech avatar, Lisa, in the casual-sitting style. The avatar video and voice come from Azure Speech. If the resource is not Standard S0, or the avatar cannot start, the app portrait and the neural voice are used. Azure must also provide:
 
 1. A chat model, so she can answer and remember the buyer.
 2. Speech-to-text, so she hears the buyer.

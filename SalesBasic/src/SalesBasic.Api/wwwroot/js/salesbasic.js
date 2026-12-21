@@ -827,6 +827,13 @@
     talk.ah.src = "/assets/agent-ah.jpg";
     talk.oh.src = "/assets/agent-oh.jpg";
     photo.onload = () => { paintFace(); ensureLoop(); };
+    const avatarVideo = document.getElementById("agentAvatar");
+    const avatarAudio = document.getElementById("agentAvatarAudio");
+    let avatarReady = false;
+    let avatarFailed = false;
+    let avatarStarting = null;
+    let avatarSynthesizer = null;
+    let avatarPeer = null;
     Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
     let blinkUntil = 0;
     let nextBlink = performance.now() + 2400;
@@ -1419,11 +1426,105 @@
       requestAnimationFrame(tick);
     }
 
+    function stopAvatarSpeech() {
+      if (!avatarSynthesizer || typeof avatarSynthesizer.stopSpeakingAsync !== "function") return;
+      try { avatarSynthesizer.stopSpeakingAsync(() => {}, () => {}); } catch { /* ignore */ }
+    }
+
+    function closeAvatar() {
+      avatarReady = false;
+      stopAvatarSpeech();
+      try { avatarSynthesizer?.close(); } catch { /* ignore */ }
+      avatarSynthesizer = null;
+      try { avatarPeer?.close(); } catch { /* ignore */ }
+      avatarPeer = null;
+      if (avatarVideo) {
+        avatarVideo.hidden = true;
+        avatarVideo.srcObject = null;
+      }
+      if (face) face.dataset.avatar = "portrait";
+    }
+
+    async function ensureAvatar() {
+      if (avatarReady) return true;
+      if (avatarFailed || !window.SpeechSDK || !avatarVideo) return false;
+      if (avatarStarting) return avatarStarting;
+      avatarStarting = (async () => {
+        const res = await fetch("/api/speech/avatar-ticket", { credentials: "include" });
+        if (!res.ok) throw new Error("avatar-ticket");
+        const ticket = await res.json();
+        const sdk = window.SpeechSDK;
+        const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(ticket.token, ticket.region);
+        speechConfig.speechSynthesisVoiceName = ticket.voice || "en-US-AvaNeural";
+        const avatarConfig = new sdk.AvatarConfig(ticket.character || "lisa", ticket.style || "casual-sitting");
+        avatarPeer = new RTCPeerConnection({
+          iceServers: [{
+            urls: ticket.iceUrls,
+            username: ticket.iceUsername,
+            credential: ticket.iceCredential
+          }]
+        });
+        avatarPeer.ontrack = (event) => {
+          if (event.track.kind === "video") {
+            avatarVideo.srcObject = event.streams[0];
+            avatarVideo.hidden = false;
+            avatarVideo.play().catch(() => {});
+          }
+          if (event.track.kind === "audio" && avatarAudio) {
+            avatarAudio.srcObject = event.streams[0];
+            avatarAudio.play().catch(() => {});
+          }
+        };
+        avatarPeer.addTransceiver("video", { direction: "sendrecv" });
+        avatarPeer.addTransceiver("audio", { direction: "sendrecv" });
+        avatarSynthesizer = new sdk.AvatarSynthesizer(speechConfig, avatarConfig);
+        const started = await avatarSynthesizer.startAvatarAsync(avatarPeer);
+        if (started.reason !== sdk.ResultReason.SynthesizingAudioCompleted && started.reason !== sdk.ResultReason.Canceled) {
+          // startAvatarAsync resolves when the connection is up; a canceled result is a failure.
+        }
+        if (started.reason === sdk.ResultReason.Canceled) throw new Error("avatar-start");
+        const videoReady = await new Promise((resolve) => {
+          const startedAt = performance.now();
+          const tick = () => {
+            if (avatarVideo.srcObject && avatarVideo.videoWidth > 0) {
+              resolve(true);
+              return;
+            }
+            if (performance.now() - startedAt > 8000) {
+              resolve(false);
+              return;
+            }
+            requestAnimationFrame(tick);
+          };
+          tick();
+        });
+        if (!videoReady) throw new Error("avatar-video");
+        avatarReady = true;
+        if (face) face.dataset.avatar = "live";
+        avatarVideo.play().catch(() => {});
+        return true;
+      })().catch(() => {
+        avatarFailed = true;
+        closeAvatar();
+        return false;
+      }).finally(() => { avatarStarting = null; });
+      return avatarStarting;
+    }
+
+    async function speakAvatar(gen, line) {
+      const ready = await ensureAvatar();
+      if (!ready || gen !== speakGen || !avatarSynthesizer) throw new Error("avatar");
+      const result = await avatarSynthesizer.speakTextAsync(line);
+      if (gen !== speakGen) return;
+      if (result.reason !== window.SpeechSDK.ResultReason.SynthesizingAudioCompleted) throw new Error("avatar-speak");
+    }
+
     function interruptSpeech() {
       speakGen += 1;
       speaking = false;
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      stopAvatarSpeech();
     }
 
     async function finishNeuralListen() {
@@ -1582,6 +1683,19 @@
         const wait = Math.max(140, minHold - (performance.now() - started));
         speakTimer = setTimeout(() => sayNext(gen, queue), wait);
       };
+      if (await ensureAvatar()) {
+        try {
+          await speakAvatar(gen, line);
+          if (gen !== speakGen) return;
+          moved = true;
+          if (speakTimer) clearTimeout(speakTimer);
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
+          return;
+        } catch {
+          avatarFailed = true;
+          closeAvatar();
+        }
+      }
       const neural = await ensureSpeechStatus();
       if (gen !== speakGen) return;
       if (neural) {
@@ -1668,6 +1782,7 @@
       paintFace();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      stopAvatarSpeech();
       stopListen();
       if (micStream) {
         micStream.getTracks().forEach((track) => track.stop());
@@ -1762,7 +1877,10 @@
       stopListen();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      closeAvatar();
     });
+
+    ensureAvatar();
 
     return {
       armVoice() { voiceOn = true; },
@@ -1779,6 +1897,7 @@
         lips = { text: "", index: 0, at: 0 };
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         stopNeural();
+        stopAvatarSpeech();
         stopListen();
       },
       hold() {

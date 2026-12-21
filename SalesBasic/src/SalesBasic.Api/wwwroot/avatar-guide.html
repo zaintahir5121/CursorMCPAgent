@@ -26,7 +26,7 @@
       <h1>Connect speech, knowledge, and chat</h1>
       <p class="lede">
         Sales Basic answers in the chat, then speaks that same answer. Her portrait sits beside the chat send button.
-        The face is the portrait in this app. Azure Speech, or Foundry speech, supplies the voice and the listening.
+        When Azure Speech is configured on a Standard S0 resource, the portrait is the default Azure Speech avatar, Lisa, in the casual-sitting style. She speaks the chat answer. If the avatar cannot start, the app portrait and the neural voice are used instead.
         The answer itself comes from the chat model plus the knowledge notes.
       </p>
       <div class="guide-jump">
@@ -115,7 +115,7 @@
 
     <section id="azure-speech" class="guide-card">
       <h2>4. Connect Azure Speech</h2>
-      <p>Use Azure Speech when Foundry speech is not deployed, or when you want a neural voice such as <code>en-US-AvaNeural</code>. This resource speaks the chat answer and can transcribe the buyer's question. It does not replace the chat model or the knowledge search.</p>
+      <p>Use Azure Speech when Foundry speech is not deployed, or when you want a neural voice such as <code>en-US-AvaNeural</code>. This resource speaks the chat answer and can transcribe the buyer's question. It does not replace the chat model or the knowledge search. The default talking avatar, Lisa, needs that Speech resource on the Standard S0 pricing tier.</p>
       <ol>
         <li>Open <a href="https://portal.azure.com" target="_blank" rel="noopener">Azure Portal</a>.</li>
         <li>Create a resource: <strong>Speech</strong> or <strong>Azure AI services</strong>.</li>

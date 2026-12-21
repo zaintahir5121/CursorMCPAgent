@@ -1255,6 +1255,16 @@ body.piper-home .agent-identity span { white-space: nowrap; }
   object-position: center center;
   background: #d5deef;
 }
+.agent-avatar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  background: #d5deef;
+}
+.agent-frame[data-avatar="live"] .agent-stage { visibility: hidden; }
 .agent-call.is-speaking .agent-frame {
   box-shadow: 0 0 0 3px rgba(31, 80, 175, 0.55);
 }
