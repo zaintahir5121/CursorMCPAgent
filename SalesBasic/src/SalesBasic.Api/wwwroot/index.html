@@ -54,16 +54,34 @@
       </p>
       <div class="chat-stage">
         <div class="chat-thread">
-          <section class="agent-call" id="agentCall" aria-label="Sales Basic speaking">
-            <div class="agent-frame" id="agentFace" data-mode="idle">
-              <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
-              <span class="agent-state" id="agentState">Ready</span>
-              <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                Speak with Sales Basic
-              </button>
-              <button type="button" class="agent-close" id="callEnd" hidden aria-label="Stop speaking">×</button>
+          <section class="agent-call" id="agentCall" data-size="normal" aria-label="Sales Basic speaking">
+            <aside class="agent-side agent-side-left">
+              <p class="agent-side-kicker">Avantra Partners</p>
+              <strong>Sales Basic</strong>
+              <span>AG ONE sales agent</span>
+              <p>Ask about Salesforce, Planview, a purchase, or a meeting. The full portrait stays centered.</p>
+            </aside>
+            <div class="agent-portrait">
+              <div class="agent-frame" id="agentFace" data-mode="idle">
+                <canvas class="agent-stage" id="agentStage" width="864" height="1152" aria-label="AI sales agent"></canvas>
+                <span class="agent-state" id="agentState">Ready</span>
+                <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <span class="agent-speak-label">Speak with Sales Basic</span>
+                </button>
+                <button type="button" class="agent-close" id="callEnd" hidden aria-label="Stop speaking">×</button>
+              </div>
+              <div class="agent-window-controls">
+                <button type="button" class="agent-size" id="avatarMin" aria-label="Minimize portrait">–</button>
+                <button type="button" class="agent-size" id="avatarMax" aria-label="Maximize portrait">▢</button>
+              </div>
             </div>
+            <aside class="agent-side agent-side-right">
+              <p class="agent-side-kicker">In this chat</p>
+              <strong>Plain answers</strong>
+              <span>Short replies and a next step</span>
+              <p>Use the size buttons beside her portrait to minimize or show more of the picture.</p>
+            </aside>
           </section>
           <div class="widget-messages" id="messages" role="log" aria-live="polite"></div>
           <section class="survey-card" id="surveyCard" hidden></section>

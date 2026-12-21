@@ -10,129 +10,75 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/salesbasic.css" />
 </head>
-<body class="ai-auth ai-auth-3d ai-auth-robot">
+<body class="ai-auth ai-auth-3d ai-auth-robot login-chat-page">
   <div class="ai-scene" aria-hidden="true">
     <div class="ai-scan"></div>
     <div class="ai-hud ai-hud-tl"></div>
     <div class="ai-hud ai-hud-tr"></div>
     <div class="ai-hud ai-hud-bl"></div>
     <div class="ai-hud ai-hud-br"></div>
-    <div class="robot">
-      <div class="robot-antenna"><span></span></div>
-      <div class="robot-ear robot-ear-l"></div>
-      <div class="robot-ear robot-ear-r"></div>
-      <div class="robot-head">
-        <div class="robot-brow"></div>
-        <div class="robot-visor">
-          <span class="robot-eye"></span>
-          <span class="robot-eye"></span>
-        </div>
-        <div class="robot-mouth">
-          <i></i><i></i><i></i><i></i><i></i>
-        </div>
-        <div class="robot-bolt robot-bolt-l"></div>
-        <div class="robot-bolt robot-bolt-r"></div>
-      </div>
-      <div class="robot-neck"></div>
-      <div class="robot-chest">
-        <span class="robot-core"></span>
-      </div>
-    </div>
   </div>
-  <main class="ai-auth-layout ai-auth-simple">
-    <section class="ai-auth-card ai-auth-card-3d ai-auth-card-robot">
-      <div class="ai-card-mark" aria-hidden="true">
-        <span></span>
-      </div>
-      <h1>Your AG ONE Sales Agent</h1>
-      <p class="robot-prompt" id="robotPrompt" aria-live="polite">UNIT ONLINE.</p>
+  <main class="login-chat-shell">
+    <section class="login-chat" aria-label="Sign-in chat">
+      <header class="login-chat-header">
+        <div class="login-robot" aria-hidden="true">
+          <span class="login-robot-eye"></span>
+          <span class="login-robot-eye"></span>
+        </div>
+        <div>
+          <strong>Your AG ONE Sales Agent</strong>
+          <span>Sign in by chat</span>
+        </div>
+      </header>
+      <div class="login-thread" id="loginThread" role="log" aria-live="polite"></div>
       <div id="ssoAction"></div>
-      <form id="loginForm" class="ai-form" novalidate>
-        <div class="robot-step" id="usernameStep">
-          <label>Username
-            <input id="email" type="text" autocomplete="username" />
-          </label>
-        </div>
-        <div class="robot-step" id="passwordStep" hidden>
-          <label>Password
-            <input id="password" type="password" autocomplete="current-password" />
-          </label>
-          <button type="button" class="robot-back" id="changeUser">Change username</button>
-        </div>
-        <button type="submit" id="submitBtn">
-          <span class="btn-label">Continue</span>
-          <span class="btn-wait" hidden>Checking…</span>
-        </button>
-        <p id="loginError" class="ai-error" role="alert"></p>
+      <form id="loginForm" class="login-composer">
+        <input id="loginInput" type="text" autocomplete="username" placeholder="Type your username" />
+        <button type="submit" id="submitBtn" aria-label="Send">Send</button>
       </form>
+      <p id="loginError" class="ai-error" role="alert"></p>
     </section>
   </main>
   <script>
     const params = new URLSearchParams(location.search);
     const next = params.get("returnUrl") || params.get("return") || "/";
-    const ssoAction = document.getElementById("ssoAction");
+    const thread = document.getElementById("loginThread");
     const form = document.getElementById("loginForm");
+    const input = document.getElementById("loginInput");
     const submitBtn = document.getElementById("submitBtn");
     const error = document.getElementById("loginError");
-    const promptEl = document.getElementById("robotPrompt");
-    const usernameStep = document.getElementById("usernameStep");
-    const passwordStep = document.getElementById("passwordStep");
-    const emailInput = document.getElementById("email");
-    const passwordInput = document.getElementById("password");
-    const changeUser = document.getElementById("changeUser");
-    const robot = document.querySelector(".robot");
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ssoAction = document.getElementById("ssoAction");
     let step = "username";
-    let typeTimer = null;
+    let username = "";
+    let busy = false;
 
-    function say(text) {
-      if (typeTimer) window.clearInterval(typeTimer);
-      robot?.classList.add("is-asking");
-      if (reduceMotion) {
-        promptEl.textContent = text;
-        robot?.classList.remove("is-asking");
-        return;
-      }
-      promptEl.textContent = "";
-      let i = 0;
-      typeTimer = window.setInterval(() => {
-        i += 1;
-        promptEl.textContent = text.slice(0, i);
-        if (i >= text.length) {
-          window.clearInterval(typeTimer);
-          typeTimer = null;
-          robot?.classList.remove("is-asking");
-        }
-      }, 18);
+    function addBubble(role, text) {
+      const bubble = document.createElement("div");
+      bubble.className = "login-bubble " + role;
+      bubble.textContent = text;
+      thread.appendChild(bubble);
+      thread.scrollTop = thread.scrollHeight;
     }
 
-    function showUsername(message) {
+    function askUsername(message) {
       step = "username";
-      usernameStep.hidden = false;
-      passwordStep.hidden = true;
-      passwordInput.value = "";
-      submitBtn.querySelector(".btn-label").textContent = "Continue";
-      error.textContent = "";
-      robot?.classList.remove("is-denied");
-      say(message || "UNIT ONLINE. STATE YOUR USERNAME.");
-      emailInput.focus();
+      username = "";
+      input.type = "text";
+      input.autocomplete = "username";
+      input.placeholder = "Type your username";
+      input.value = "";
+      addBubble("agent", message || "Hi. I'm the AG ONE sign-in desk. Type your username to sign in.");
+      input.focus();
     }
 
-    function showPassword() {
-      const username = emailInput.value.trim();
-      if (!username) {
-        error.textContent = "Enter your username.";
-        emailInput.focus();
-        return;
-      }
+    function askPassword() {
       step = "password";
-      usernameStep.hidden = true;
-      passwordStep.hidden = false;
-      submitBtn.querySelector(".btn-label").textContent = "Sign in";
-      error.textContent = "";
-      robot?.classList.remove("is-denied");
-      say("USERNAME RECEIVED. STATE YOUR PASSWORD.");
-      passwordInput.focus();
+      input.type = "password";
+      input.autocomplete = "current-password";
+      input.placeholder = "Type your password";
+      input.value = "";
+      addBubble("agent", "Username received. Type your password. It stays hidden.");
+      input.focus();
     }
 
     fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
@@ -144,57 +90,47 @@
       if (body.sso) {
         ssoAction.innerHTML = `<a class="ai-sso" href="/api/auth/sso?returnUrl=${encodeURIComponent(next)}">Continue with Microsoft</a>`;
       }
-    });
-
-    if (robot && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-      window.addEventListener("pointermove", (ev) => {
-        const x = (ev.clientX / window.innerWidth - 0.5) * 16;
-        const y = (ev.clientY / window.innerHeight - 0.5) * 10;
-        robot.style.setProperty("--look-x", `${x.toFixed(2)}deg`);
-        robot.style.setProperty("--look-y", `${(-y).toFixed(2)}deg`);
-      });
-    }
-
-    changeUser.addEventListener("click", () => showUsername("STATE YOUR USERNAME."));
-    showUsername();
+      askUsername();
+    }).catch(() => askUsername());
 
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (busy) return;
+      const value = input.value.trim();
       error.textContent = "";
+      if (!value) {
+        error.textContent = step === "username" ? "Type your username." : "Type your password.";
+        input.focus();
+        return;
+      }
       if (step === "username") {
-        showPassword();
+        username = value;
+        addBubble("user", username);
+        input.value = "";
+        askPassword();
         return;
       }
-      if (!passwordInput.value) {
-        error.textContent = "Enter your password.";
-        passwordInput.focus();
-        return;
-      }
+      addBubble("user", "••••••••");
+      input.value = "";
+      busy = true;
       submitBtn.disabled = true;
-      submitBtn.querySelector(".btn-label").hidden = true;
-      submitBtn.querySelector(".btn-wait").hidden = false;
-      say("CHECKING CREDENTIALS.");
+      addBubble("agent", "Checking your username and password.");
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: emailInput.value,
-          password: passwordInput.value
-        })
+        body: JSON.stringify({ email: username, password: value })
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        robot?.classList.add("is-denied");
-        say("ACCESS DENIED. CHECK USERNAME AND PASSWORD.");
-        error.textContent = body.message || "Sign-in failed.";
+        busy = false;
         submitBtn.disabled = false;
-        submitBtn.querySelector(".btn-label").hidden = false;
-        submitBtn.querySelector(".btn-wait").hidden = true;
-        passwordInput.focus();
+        error.textContent = body.message || "Sign-in failed.";
+        addBubble("agent", "Access denied. That username or password is not recognized.");
+        askUsername("Type your username to try again.");
         return;
       }
-      say("ACCESS GRANTED.");
+      addBubble("agent", "Access granted. Opening Sales Basic.");
       location.href = next;
     });
   </script>

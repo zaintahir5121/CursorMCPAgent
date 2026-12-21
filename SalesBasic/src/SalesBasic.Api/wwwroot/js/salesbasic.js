@@ -1419,6 +1419,21 @@
     });
     endBtn?.addEventListener("click", closeCall);
 
+    const portrait = document.getElementById("agentCall");
+    const minBtn = document.getElementById("avatarMin");
+    const maxBtn = document.getElementById("avatarMax");
+    function setPortraitSize(size) {
+      if (!portrait) return;
+      portrait.dataset.size = size;
+      localStorage.setItem("salesbasic.portrait", size);
+      minBtn?.setAttribute("aria-pressed", size === "min" ? "true" : "false");
+      maxBtn?.setAttribute("aria-pressed", size === "max" ? "true" : "false");
+    }
+    const savedPortrait = localStorage.getItem("salesbasic.portrait");
+    setPortraitSize(savedPortrait === "min" || savedPortrait === "max" ? savedPortrait : "normal");
+    minBtn?.addEventListener("click", () => setPortraitSize(portrait?.dataset.size === "min" ? "normal" : "min"));
+    maxBtn?.addEventListener("click", () => setPortraitSize(portrait?.dataset.size === "max" ? "normal" : "max"));
+
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
     pickVoice();
     photo.onload = () => paintFace();
