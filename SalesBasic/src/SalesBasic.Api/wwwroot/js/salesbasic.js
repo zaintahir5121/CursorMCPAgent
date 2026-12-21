@@ -1387,7 +1387,7 @@
       if (callEnd) callEnd.hidden = true;
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "false");
-        talkBtn.lastChild.textContent = " Speak with Sales Basic";
+        talkBtn.setAttribute("aria-label", "Speak with Sales Basic");
       }
       setMode("idle");
       lips = { text: "", index: 0, at: 0 };
@@ -1400,7 +1400,7 @@
       if (callEnd) callEnd.hidden = false;
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "true");
-        talkBtn.lastChild.textContent = " Listening";
+        talkBtn.setAttribute("aria-label", "Listening. Tap to stop.");
       }
       ensureLoop();
       neuralChecked = false;
@@ -1418,21 +1418,6 @@
       else openCall();
     });
     endBtn?.addEventListener("click", closeCall);
-
-    const portrait = document.getElementById("agentCall");
-    const minBtn = document.getElementById("avatarMin");
-    const maxBtn = document.getElementById("avatarMax");
-    function setPortraitSize(size) {
-      if (!portrait) return;
-      portrait.dataset.size = size;
-      localStorage.setItem("salesbasic.portrait", size);
-      minBtn?.setAttribute("aria-pressed", size === "min" ? "true" : "false");
-      maxBtn?.setAttribute("aria-pressed", size === "max" ? "true" : "false");
-    }
-    const savedPortrait = localStorage.getItem("salesbasic.portrait");
-    setPortraitSize(savedPortrait === "min" || savedPortrait === "max" ? savedPortrait : "normal");
-    minBtn?.addEventListener("click", () => setPortraitSize(portrait?.dataset.size === "min" ? "normal" : "min"));
-    maxBtn?.addEventListener("click", () => setPortraitSize(portrait?.dataset.size === "max" ? "normal" : "max"));
 
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => pickVoice());
     pickVoice();
