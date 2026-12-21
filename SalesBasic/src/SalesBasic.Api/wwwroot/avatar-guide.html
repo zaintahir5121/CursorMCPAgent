@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speech, knowledge, and chat setup — Sales Basic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to Sales Basic</a>
+    <div class="nav-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <strong>Speech guide</strong>
+        <span>Azure Speech, knowledge search, and the chat model</span>
+      </div>
+    </div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-hero">
+      <h1>Connect speech, knowledge, and chat</h1>
+      <p class="lede">
+        Sales Basic answers in the chat, then speaks that same answer. Her small portrait sits in the header, beside her name.
+        The face is the portrait in this app. Azure Speech, or Foundry speech, supplies the voice and the listening.
+        The answer itself comes from the chat model plus the knowledge notes.
+      </p>
+      <div class="guide-jump">
+        <a class="btn-primary" href="#flow">How one turn works</a>
+        <a class="btn-ghost" href="#chat">Chat model</a>
+        <a class="btn-ghost" href="#rag">Knowledge search</a>
+        <a class="btn-ghost" href="#foundry-speech">Foundry speech</a>
+        <a class="btn-ghost" href="#azure-speech">Azure Speech</a>
+        <a class="btn-ghost" href="#check">Check the setup</a>
+      </div>
+    </section>
+
+    <section id="flow" class="guide-card">
+      <h2>How one spoken turn works</h2>
+      <ol>
+        <li>Sign in, then tap the microphone on her portrait in the header.</li>
+        <li>The browser records the question and sends the audio to <code>/api/speech/listen</code>. The speech key stays on the server.</li>
+        <li>The transcript goes to <code>/api/chat/message</code>.</li>
+        <li>Sales Basic looks up matching knowledge notes, then the chat model writes the reply.</li>
+        <li>The reply appears in the chat.</li>
+        <li>The page sends that same reply to <code>/api/speech/speak</code> and plays the audio. Her portrait moves with the speech.</li>
+        <li>If the buyer talks over her, playback stops and she listens again.</li>
+      </ol>
+      <p>Typed questions use the same knowledge search and the same chat model. Speech is added when the microphone is on.</p>
+    </section>
+
+    <section id="chat" class="guide-card">
+      <h2>1. Connect the chat model</h2>
+      <p>This app uses Azure OpenAI or Azure AI Foundry for the chat reply. The current Development deployment is <code>gpt-4.1</code>. That model is the ChatGPT-style answerer in this setup. The key stays in server configuration.</p>
+      <ol>
+        <li>Open <a href="https://ai.azure.com" target="_blank" rel="noopener">Azure AI Foundry</a> or the Azure OpenAI resource.</li>
+        <li>Open <strong>Keys and Endpoint</strong>.</li>
+        <li>Copy the endpoint, for example <code>https://YOUR-RESOURCE.openai.azure.com/</code>.</li>
+        <li>Copy Key 1.</li>
+        <li>Open <strong>Deployments</strong> and confirm the chat deployment name, currently <code>gpt-4.1</code>.</li>
+        <li>Put the values in gitignored <code>SalesBasic/src/SalesBasic.Api/appsettings.Local.json</code>, or set the environment variables below.</li>
+        <li>Restart the API.</li>
+      </ol>
+      <table>
+        <thead><tr><th>Setting</th><th>Environment variable</th></tr></thead>
+        <tbody>
+          <tr><td><code>AzureOpenAiEndpoint</code></td><td><code>AZURE_OPENAI_ENDPOINT</code></td></tr>
+          <tr><td><code>AzureOpenAiApiKey</code></td><td><code>AZURE_OPENAI_API_KEY</code></td></tr>
+          <tr><td><code>ChatDeployment</code></td><td><code>AZURE_OPENAI_CHAT_DEPLOYMENT</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="rag" class="guide-card">
+      <h2>2. Connect knowledge search</h2>
+      <p>Knowledge search, often called RAG, finds handbook notes that match the question. The chat model then answers from those notes. Upload notes on the <a href="/knowledge.html">Knowledge</a> page.</p>
+      <ol>
+        <li>In Azure Portal, create an <strong>Azure AI Search</strong> service.</li>
+        <li>Copy the service URL and the primary admin key.</li>
+        <li>Choose an index name. The default is <code>salesbasic-knowledge</code>. The app can create the index.</li>
+        <li>In the same Foundry resource, deploy an embedding model. The current deployment is <code>text-embedding-3-large</code>.</li>
+        <li>Save the search endpoint, key, and index name, then restart the API.</li>
+        <li>Sign in, open Knowledge, and upload a handbook, battle card, or AG ONE note.</li>
+        <li>Ask a question that the uploaded note answers. The reply should use that note.</li>
+      </ol>
+      <table>
+        <thead><tr><th>Setting</th><th>Environment variable</th></tr></thead>
+        <tbody>
+          <tr><td><code>AzureSearchEndpoint</code></td><td><code>AZURE_SEARCH_ENDPOINT</code></td></tr>
+          <tr><td><code>AzureSearchApiKey</code></td><td><code>AZURE_SEARCH_API_KEY</code></td></tr>
+          <tr><td><code>AzureSearchIndexName</code></td><td><code>AZURE_SEARCH_INDEX_NAME</code></td></tr>
+          <tr><td><code>EmbeddingDeployment</code></td><td><code>AZURE_OPENAI_EMBEDDING_DEPLOYMENT</code></td></tr>
+        </tbody>
+      </table>
+      <p>If search is not configured, Sales Basic can still answer from local notes. Connected search is the production path.</p>
+    </section>
+
+    <section id="foundry-speech" class="guide-card">
+      <h2>3. Connect Foundry speech</h2>
+      <p>Use this path when the chat model already lives in the same Foundry resource. Chat and embeddings do not speak. Speech needs its own deployments.</p>
+      <ol>
+        <li>Open the same Foundry resource that serves chat.</li>
+        <li>Deploy <strong>gpt-4o-mini-tts</strong>. Name the deployment <code>salesbasic-tts</code>.</li>
+        <li>Deploy <strong>gpt-4o-mini-transcribe</strong>. Name the deployment <code>salesbasic-stt</code>.</li>
+        <li>If you use other names, set <code>AZURE_OPENAI_TTS_DEPLOYMENT</code> and <code>AZURE_OPENAI_STT_DEPLOYMENT</code>.</li>
+        <li>Optional voice: <code>AZURE_OPENAI_TTS_VOICE</code>. The default is <code>coral</code>.</li>
+        <li>Restart the API.</li>
+      </ol>
+      <p>The speak call is <code>POST {endpoint}/openai/deployments/{tts-deployment}/audio/speech</code>. The listen call is <code>POST {endpoint}/openai/deployments/{stt-deployment}/audio/transcriptions</code>. The browser never receives the Foundry key.</p>
+    </section>
+
+    <section id="azure-speech" class="guide-card">
+      <h2>4. Connect Azure Speech</h2>
+      <p>Use Azure Speech when Foundry speech is not deployed, or when you want a neural voice such as <code>en-US-AvaNeural</code>. This resource speaks the chat answer and can transcribe the buyer's question. It does not replace the chat model or the knowledge search.</p>
+      <ol>
+        <li>Open <a href="https://portal.azure.com" target="_blank" rel="noopener">Azure Portal</a>.</li>
+        <li>Create a resource: <strong>Speech</strong> or <strong>Azure AI services</strong>.</li>
+        <li>Choose the region you will save in config, for example <code>eastus</code>.</li>
+        <li>Open <strong>Keys and Endpoint</strong>.</li>
+        <li>Copy Key 1 to <code>AZURE_SPEECH_KEY</code>.</li>
+        <li>Copy the region short name to <code>AZURE_SPEECH_REGION</code>. Use <code>eastus</code>, not the full URL.</li>
+        <li>Optional voice: <code>AZURE_SPEECH_VOICE</code>. The default is <code>en-US-AvaNeural</code>.</li>
+        <li>Restart the API.</li>
+      </ol>
+      <p>Sales Basic speaks through <code>https://{region}.tts.speech.microsoft.com/cognitiveservices/v1</code> and listens through <code>https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1</code>.</p>
+      <p>If both Foundry speech and Azure Speech are configured, Foundry is used first. Azure Speech is used when the Foundry speech call is missing or fails.</p>
+    </section>
+
+    <section id="local" class="guide-card">
+      <h2>5. Where the values go</h2>
+      <p>Local Development reads <code>appsettings.Local.json</code>. Do not commit that file. Environment variables override it.</p>
+      <pre>{
+  "SalesBasic": {
+    "AzureOpenAiEndpoint": "https://YOUR-RESOURCE.openai.azure.com/",
+    "AzureOpenAiApiKey": "YOUR-FOUNDRY-KEY",
+    "ChatDeployment": "gpt-4.1",
+    "EmbeddingDeployment": "text-embedding-3-large",
+    "AzureSearchEndpoint": "https://YOUR-SEARCH.search.windows.net",
+    "AzureSearchApiKey": "YOUR-SEARCH-KEY",
+    "AzureSearchIndexName": "salesbasic-knowledge",
+    "SpeechTtsDeployment": "salesbasic-tts",
+    "SpeechSttDeployment": "salesbasic-stt",
+    "SpeechVoice": "coral",
+    "AzureSpeechKey": "",
+    "AzureSpeechRegion": "",
+    "AzureSpeechVoice": "en-US-AvaNeural"
+  }
+}</pre>
+    </section>
+
+    <section id="check" class="guide-card">
+      <h2>6. Check that she speaks the answer</h2>
+      <ol>
+        <li>Start the API and sign in.</li>
+        <li>Call <code>GET /api/health</code>. <code>azureOpenAi</code> should be true. <code>azureSpeech</code> is true when the Speech key and region are set.</li>
+        <li>Call <code>GET /api/speech/status</code>. <code>provider</code> should be <code>foundry</code> or <code>azure-speech</code>, and <code>tts</code> should be true.</li>
+        <li>Ask a product question in the chat. The answer should appear in the thread.</li>
+        <li>Tap the microphone on the header portrait and ask the same kind of question. She should speak the reply.</li>
+      </ol>
+      <table>
+        <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td>Status stays <code>browser</code></td><td>Deploy the Foundry speech models, or set the Speech key and region, then restart.</td></tr>
+          <tr><td>Speak returns 503</td><td>Read <code>missing</code> on <code>/api/speech/status</code> and match the deployment name.</td></tr>
+          <tr><td>The answer ignores the handbook</td><td>Confirm the note was uploaded on Knowledge, and that search and embeddings are configured.</td></tr>
+          <tr><td>The microphone is blocked</td><td>Allow the microphone. Typing still works, and she can still speak the typed answer when speech is on.</td></tr>
+        </tbody>
+      </table>
+      <p>Production needs HTTPS, because browsers block the microphone on insecure sites other than localhost. Longer notes are in <code>SalesBasic/docs/SPEAKING_AVATAR.md</code>.</p>
+    </section>
+  </main>
+</body>
+</html>

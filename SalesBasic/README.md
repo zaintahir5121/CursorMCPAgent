@@ -14,7 +14,7 @@ Prospects chat on the website → qualify → recommend → **book a meeting** o
 
 **Full guide (flows + where to get every credential):** [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md)  
 **Production MCP bridge (admin consent → SF/PV MCP → company LLM):** [`docs/PRODUCTION_READY.md`](docs/PRODUCTION_READY.md)  
-**Speaking avatar (Azure Foundry speech and Azure Speech):** [`docs/SPEAKING_AVATAR.md`](docs/SPEAKING_AVATAR.md)
+**Speaking avatar (Azure Foundry speech and Azure Speech):** [`docs/SPEAKING_AVATAR.md`](docs/SPEAKING_AVATAR.md). The same steps are on `/avatar-guide.html`.
 
 ## Architecture (as designed)
 

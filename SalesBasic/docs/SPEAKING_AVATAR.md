@@ -1,6 +1,6 @@
 # Speaking avatar with Azure Speech and Foundry
 
-This is the setup for the Sales Basic speaking agent. Her portrait sits at the top of the chat. **Speak with Sales Basic** listens, the sales model answers, and the same answer is spoken while the mouth follows the audio.
+This is the setup for the Sales Basic speaking agent. Her small portrait sits in the chat header, beside her name. The microphone on that circle listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
 
 The face and mouth are drawn in the browser. Azure does not need a talking-avatar video service for this. What Azure must provide is:
 
@@ -17,7 +17,7 @@ The Development app already has a Foundry chat deployment, `gpt-4.1`, and embedd
 Until a speech deployment or an Azure Speech key is added:
 
 - Chat still answers.
-- The portrait still shows at the top of the chat.
+- The small portrait still shows in the chat header, beside her name.
 - The browser voice speaks the answer.
 - Browser speech recognition listens, when the browser supports it.
 
