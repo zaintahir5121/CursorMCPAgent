@@ -337,6 +337,11 @@
       if (!quiet || (data.reply && data.reply.trim())) {
         appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
       }
+      if (data.meeting) {
+        document.querySelectorAll(".meet-calendar button").forEach((btn) => {
+          btn.disabled = true;
+        });
+      }
       if (!quiet) {
         const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
         const chips = (data.quickReplies || []).filter((label) => !showSlots || !slotLabels.has(label));
@@ -587,6 +592,44 @@
     appendMessage("assistant", "Saved. This survey will use these steps the next time that kind of question comes up.", "survey");
   }
 
+  function renderCalendar(slots) {
+    const wrap = document.createElement("div");
+    wrap.className = "meet-calendar";
+    const head = document.createElement("div");
+    head.className = "meet-calendar-head";
+    head.textContent = "Sales team calendar";
+    wrap.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "meet-calendar-grid";
+    const days = new Map();
+    slots.forEach((slot) => {
+      const when = new Date(slot.startUtc);
+      const key = when.toDateString();
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(slot);
+    });
+    days.forEach((daySlots) => {
+      const col = document.createElement("div");
+      col.className = "meet-day";
+      const label = document.createElement("strong");
+      const day = new Date(daySlots[0].startUtc);
+      label.textContent = day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      col.appendChild(label);
+      daySlots.forEach((slot) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-card";
+        const when = new Date(slot.startUtc);
+        btn.textContent = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        btn.addEventListener("click", () => sendMessage(slot.label, { display: btn.textContent + ", " + label.textContent }));
+        col.appendChild(btn);
+      });
+      grid.appendChild(col);
+    });
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
   function appendMessage(role, content, agent, data) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
@@ -604,17 +647,7 @@
     }
 
     if (data?.meetingSlots?.length) {
-      const slotWrap = document.createElement("div");
-      slotWrap.className = "slot-cards";
-      data.meetingSlots.forEach((slot) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "slot-card";
-        btn.textContent = slot.label;
-        btn.addEventListener("click", () => sendMessage(slot.label));
-        slotWrap.appendChild(btn);
-      });
-      el.appendChild(slotWrap);
+      el.appendChild(renderCalendar(data.meetingSlots));
     }
 
     const actions = data?.connectActions || data?.ConnectActions;
@@ -910,6 +943,8 @@
     poses.present.src = "/assets/agent-present.jpg";
     poses.greet.src = "/assets/agent-greet.jpg";
     poses.emphasize.src = "/assets/agent-emphasize.jpg";
+    const blinkFrame = new Image();
+    blinkFrame.src = "/assets/agent-rest-blink.jpg";
     const talk = { ee: new Image(), ah: new Image(), oh: new Image() };
     talk.ee.src = "/assets/agent-rest-ee.jpg";
     talk.ah.src = "/assets/agent-rest-ah.jpg";
@@ -930,6 +965,7 @@
     let avatarSynthesizer = null;
     let avatarPeer = null;
     Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
+    blinkFrame.onload = () => paintFace();
     let blinkUntil = 0;
     let nextBlink = performance.now() + 2400;
     let open = false;
@@ -977,7 +1013,7 @@
     let holdAppendSpeak = false;
     const speechPrefetch = new Map();
     const levelBuf = new Uint8Array(256);
-    const greeting = "Hi, I'm Sales Basic. Ask me about the A G One marketplace, Planview, or Salesforce.";
+    const greeting = "Hello, I am Sales Basic. I can help with the marketplace, Planview, or Salesforce.";
 
     function setMode(mode) {
       if (face) face.dataset.mode = mode;
@@ -1032,8 +1068,13 @@
       if (!word) return "explain";
       if (/^(hi|hello|hey|welcome|thanks|thank|goodbye|bye)$/.test(word)) return "greet";
       if (/^(planview|salesforce|marketplace|market|safe|hire|learn|product|sales|ag|one)$/.test(word)) return "present";
-      if (/^(important|recommend|should|must|first|next|note|please|key|remember|start|one|two|three|four|five|\d+)$/.test(word)) return "emphasize";
+      if (/^(important|recommend|should|must|first|next|note|please|key|remember|start)$/.test(word)) return "emphasize";
       return "explain";
+    }
+
+    function ease(value) {
+      const t = Math.max(0, Math.min(1, value));
+      return t * t * (3 - 2 * t);
     }
 
     function updateGesture() {
@@ -1041,14 +1082,14 @@
       const wanted = reduceMotion || !speaking ? "rest" : gestureForWord(word);
       if (word !== gestureWord) gestureWord = word;
       const now = performance.now();
-      const holding = speaking && wanted !== "rest" && now - gestureSince < 720 && gestureTo !== "rest";
+      const holding = speaking && wanted !== gestureTo && now - gestureSince < 1500 && gestureTo !== "rest";
       if (wanted !== gestureTo && !holding) {
-        gestureFrom = gestureMix > 0.55 ? gestureTo : gestureFrom;
+        gestureFrom = gestureMix > 0.45 ? gestureTo : gestureFrom;
         gestureTo = wanted;
         gestureMix = reduceMotion ? 1 : 0;
         gestureSince = now;
       }
-      gestureMix = Math.min(1, gestureMix + (reduceMotion ? 1 : 0.16));
+      gestureMix = Math.min(1, gestureMix + (reduceMotion ? 1 : 0.045));
       if (gestureMix >= 0.995) {
         gestureFrom = gestureTo;
         gestureMix = 1;
@@ -1126,23 +1167,42 @@
       ctx.translate(432 + drift, 700 + breath);
       ctx.rotate(lean);
       ctx.translate(-432, -700);
-      drawPose(gestureMix >= 0.995 ? gestureTo : gestureFrom, 1);
-      if (gestureMix < 0.995 && gestureTo !== gestureFrom) drawPose(gestureTo, gestureMix);
+      const poseMix = ease(gestureMix);
+      drawPose(poseMix >= 0.995 ? gestureTo : gestureFrom, 1);
+      if (poseMix < 0.995 && gestureTo !== gestureFrom) drawPose(gestureTo, poseMix);
       stampHead();
+      paintEyes(performance.now());
       if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
       stampMouth(frameFor(viseme), visemeMix);
-      if (performance.now() < blinkUntil) paintBlink();
       ctx.restore();
     }
 
-    function paintBlink() {
-      if (!ctx) return;
-      ctx.fillStyle = "rgba(206, 158, 136, 0.96)";
-      for (const eye of [[392, 234], [490, 232]]) {
-        ctx.beginPath();
-        ctx.ellipse(eye[0], eye[1], 17, 9, 0, 0, Math.PI * 2);
-        ctx.fill();
+    function stampEyes(src, alpha) {
+      if (!ctx || !sctx || !src?.complete || !src.naturalWidth || alpha < 0.04) return;
+      for (const eye of [[396, 232], [492, 230]]) {
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalCompositeOperation = "source-over";
+        sctx.globalAlpha = 1;
+        sctx.clearRect(0, 0, 864, 1152);
+        sctx.drawImage(src, 0, 0, 864, 1152);
+        sctx.save();
+        sctx.globalCompositeOperation = "destination-in";
+        const mask = sctx.createRadialGradient(eye[0], eye[1], 8, eye[0], eye[1], 28);
+        mask.addColorStop(0, "rgba(0,0,0,1)");
+        mask.addColorStop(0.62, "rgba(0,0,0,0.92)");
+        mask.addColorStop(1, "rgba(0,0,0,0)");
+        sctx.fillStyle = mask;
+        sctx.fillRect(eye[0] - 40, eye[1] - 32, 80, 64);
+        sctx.restore();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(scratch, 0, 0);
+        ctx.globalAlpha = 1;
       }
+    }
+
+    function paintEyes(now) {
+      if (reduceMotion) return;
+      if (now < blinkUntil) stampEyes(blinkFrame, 1);
     }
 
     function readAudioLevel() {
@@ -1188,8 +1248,8 @@
       loopOn = true;
       const frame = (now) => {
         if (now > nextBlink) {
-          blinkUntil = now + 180;
-          nextBlink = now + 2200 + Math.random() * 2600;
+          blinkUntil = now + 160;
+          nextBlink = now + 2800 + Math.random() * 3200;
         }
         renderMouth(now);
         requestAnimationFrame(frame);

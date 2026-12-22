@@ -157,7 +157,7 @@ public static class ConversationLanguage
             "ta" => "வணக்கம், நான் Sales Basic. AG ONE சந்தை, Planview அல்லது Salesforce பற்றி கேளுங்கள்.",
             "es" => "Hola, soy Sales Basic. Pregúnteme por el marketplace AG ONE, Planview o Salesforce.",
             "fr" => "Bonjour, je suis Sales Basic. Posez-moi vos questions sur la marketplace AG ONE, Planview ou Salesforce.",
-            _ => "Hi, I'm Sales Basic. Ask me about the AG ONE marketplace, Planview, or Salesforce."
+            _ => "Hello, I am Sales Basic. I can help with the marketplace, Planview, or Salesforce."
         };
     }
 

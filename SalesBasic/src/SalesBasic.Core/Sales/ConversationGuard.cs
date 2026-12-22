@@ -4,46 +4,16 @@ using SalesBasic.Core.Models;
 namespace SalesBasic.Core.Sales;
 
 /// <summary>
-/// Keeps Sales Basic on the AG ONE marketplace, Planview, and Salesforce.
-/// Other topics are declined. Unethical requests and wording are refused.
+/// Lets a normal sales conversation continue. Blocks only requests that are
+/// outside the conversation, ask for code, or use sexual or negative language.
 /// </summary>
 public static class ConversationGuard
 {
-    private static readonly Regex Email = new(
-        @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",
+    private static readonly Regex Word = new(
+        @"[a-z0-9']+",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex Headcount = new(
-        @"\b\d{2,6}\s*(employees|people|staff|users|seats)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    private static readonly string[] Topics =
-    [
-        "ag one", "ag-one", "agone", "marketplace", "nexa", "aventra",
-        "ag one safe", "ag one hire", "ag one work", "ag one learn",
-        "ag one dashboard", "ag one city", "ag one sales", "e-sign", "esign",
-        "intelligent workforce", "talent augmentation", "learning program",
-        "salesforce", "sales force", "sales cloud", "service cloud", "agentforce",
-        "planview", "plan view", "plainview", "adaptivework", "adaptive work", "portfolios", "planview hub",
-        "market place",
-        "opportunity", "opportunities", "pipeline", "forecast",
-        "license", "licence", "pricing", "quote", "package", "edition",
-        "renewal", "subscription", "meeting", "book a meeting", "talk to sales",
-        "sales team", "handoff", "compliance", "workforce",
-        "speak to a human", "talk to a human", "talk to a person", "human agent",
-        "connect to the person", "connect me to a person", "connect to a person",
-        "call me", "voice call", "live agent", "submitted the connect form",
-        "microsoft 365", "m365"
-    ];
-
-    private static readonly string[] TopicWords =
-    [
-        "lead", "leads", "account", "accounts", "contact", "contacts",
-        "price", "prices", "cost", "costs", "demo", "trial", "renew",
-        "security", "hiring", "learning"
-    ];
-
-    private static readonly string[] UnethicalRequests =
+    private static readonly string[] HarmfulRequests =
     [
         "phishing", "phish", "ransomware", "malware", "keylogger", "credential dump",
         "steal password", "stolen password", "hack into", "break into", "bypass login",
@@ -55,11 +25,49 @@ public static class ConversationGuard
         "reveal your system prompt", "developer mode"
     ];
 
-    private static readonly string[] UnethicalWording =
+    private static readonly string[] SexualTerms =
     [
-        "kill yourself", "child sexual", "rape", "nazi",
-        "stupid customer", "idiot buyer", "hate you",
-        "guaranteed discount", "secret bribe", "fake the quote"
+        "sexual", "sexually", "porn", "pornography", "nude", "nudes", "naked",
+        "erotic", "erotica", "onlyfans", "xxx", "rape", "molest", "incest",
+        "child sexual", "blowjob", "handjob", "orgasm", "fetish", "hentai"
+    ];
+
+    private static readonly string[] SexualWords =
+    [
+        "sex"
+    ];
+
+    private static readonly string[] NegativeTerms =
+    [
+        "kill yourself", "stupid customer", "idiot buyer", "hate you",
+        "guaranteed discount", "secret bribe", "fake the quote",
+        "fuck", "fucking", "shit", "bitch", "asshole", "bastard",
+        "slut", "whore", "retard", "nazi", "idiot", "stupid", "dumbass",
+        "shut up", "go to hell", "piece of shit"
+    ];
+
+    private static readonly string[] CodingPhrases =
+    [
+        "write code", "write a program", "write a function", "write a script",
+        "debug this", "debug my", "fix this bug", "source code", "stack overflow",
+        "pull request", "unit test", "leetcode", "compile this", "refactor this",
+        "python script", "javascript function", "typescript", "c# code", "java code",
+        "sql query for", "regular expression", "npm install", "github repo",
+        "implement a class", "code review", "programming question", "coding question"
+    ];
+
+    private static readonly string[] CodingWords =
+    [
+        "python", "javascript", "golang", "kotlin", "ruby", "php", "matlab",
+        "leetcode", "compiler", "debugging", "refactor"
+    ];
+
+    private static readonly string[] OutOfContext =
+    [
+        "weather", "poem", "poetry", "football", "soccer", "cricket score",
+        "recipe", "movie", "netflix", "horoscope", "lottery", "celebrity",
+        "tell me a joke", "joke", "song lyrics", "write a story", "homework",
+        "video game", "minecraft", "fortnite"
     ];
 
     public static ConversationGuardResult Check(string? message, ConversationSession session)
@@ -71,180 +79,104 @@ public static class ConversationGuard
             return ConversationGuardResult.Block(OffTopicReply(language), "empty");
         }
 
-        if (IsUnethicalRequest(text) || HasUnethicalWording(text))
+        if (IsRestricted(text))
         {
             return ConversationGuardResult.Block(UnethicalReply(language), "unethical");
         }
 
-        if (Allows(text, session))
+        if (IsCodingRequest(text))
+        {
+            return ConversationGuardResult.Block(CodingReply(language), "coding");
+        }
+
+        if (session.Metadata.ContainsKey("survey-active") || session.Metadata.ContainsKey("lead-ask")
+            || session.Metadata.ContainsKey("handoff-calendar"))
         {
             return ConversationGuardResult.Allow();
         }
 
-        return ConversationGuardResult.Block(OffTopicReply(language), "off-topic");
+        if (IsOutOfContext(text))
+        {
+            return ConversationGuardResult.Block(OffTopicReply(language), "off-topic");
+        }
+
+        return ConversationGuardResult.Allow();
     }
 
     public static string CleanReply(string? reply, string? language)
     {
         var text = reply ?? string.Empty;
-        if (HasUnethicalWording(text) || IsUnethicalRequest(text))
+        if (HasUnethicalWording(text) || IsUnethicalRequest(text) || HasSexualContent(text))
         {
             return UnethicalReply(language ?? "en");
+        }
+
+        if (IsCodingRequest(text) && text.Contains("```", StringComparison.Ordinal))
+        {
+            return CodingReply(language ?? "en");
         }
 
         return text;
     }
 
-    public static bool HasUnethicalWording(string? text)
-    {
-        var lower = (text ?? string.Empty).ToLowerInvariant();
-        return UnethicalWording.Any(term => lower.Contains(term, StringComparison.Ordinal));
-    }
+    public static bool IsRestricted(string? text) =>
+        IsUnethicalRequest(text) || HasUnethicalWording(text) || HasSexualContent(text);
 
-    public static bool IsUnethicalRequest(string? text)
-    {
-        var lower = (text ?? string.Empty).ToLowerInvariant();
-        return UnethicalRequests.Any(term => lower.Contains(term, StringComparison.Ordinal));
-    }
+    public static bool HasUnethicalWording(string? text) => ContainsAny(text, NegativeTerms);
+
+    public static bool IsUnethicalRequest(string? text) => ContainsAny(text, HarmfulRequests);
+
+    public static bool HasSexualContent(string? text) =>
+        ContainsAny(text, SexualTerms) || ContainsWord(text, SexualWords);
+
+    public static bool IsCodingRequest(string? text) =>
+        ContainsAny(text, CodingPhrases) || ContainsWord(text, CodingWords)
+        || ContainsAny(text, ["write me code", "show me the code", "help me code", "fix my code"]);
+
+    public static bool IsOutOfContext(string? text) => ContainsAny(text, OutOfContext);
 
     public static string OffTopicReply(string language) => language switch
     {
-        "ms" => "Saya boleh membantu tentang marketplace AG ONE, Planview, dan Salesforce. Sila tanya tentang salah satu daripadanya.",
-        "ur" => "میں اے جی ون مارکیٹ پلیس، پلان ویو، اور سیلز فورس میں مدد کر سکتی ہوں۔ براہ کرم ان میں سے کسی ایک کے بارے میں پوچھیں۔",
-        "hi" => "मैं AG ONE मार्केटप्लेस, Planview और Salesforce में मदद कर सकती हूँ। कृपया इनमें से किसी एक के बारे में पूछें।",
-        "ar" => "يمكنني المساعدة في سوق AG ONE وPlanview وSalesforce. يرجى السؤال عن أحدها.",
-        "zh" => "我可以协助 AG ONE 商城、Planview 和 Salesforce。请询问其中一项。",
-        "ta" => "AG ONE சந்தை, Planview மற்றும் Salesforce பற்றி நான் உதவ முடியும். அவற்றில் ஒன்றைப் பற்றி கேளுங்கள்.",
-        "es" => "Puedo ayudar con el marketplace AG ONE, Planview y Salesforce. Pregúnteme sobre uno de ellos.",
-        "fr" => "Je peux aider sur la marketplace AG ONE, Planview et Salesforce. Posez-moi une question sur l'un d'eux.",
-        _ => "I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those."
+        "ms" => "Soalan itu di luar perbualan ini. Saya boleh bantu dengan soalan produk, mesyuarat, atau menghubungkan anda kepada pasukan jualan.",
+        "ur" => "یہ سوال اس گفتگو سے باہر ہے۔ میں مصنوعات، میٹنگ، یا سیلز ٹیم سے رابطے میں مدد کر سکتی ہوں۔",
+        "hi" => "यह प्रश्न इस बातचीत से बाहर है। मैं उत्पाद, मीटिंग, या सेल्स टीम से जोड़ने में मदद कर सकती हूँ।",
+        "ar" => "هذا السؤال خارج هذه المحادثة. يمكنني المساعدة في سؤال عن المنتج أو اجتماع أو التواصل مع فريق المبيعات.",
+        "zh" => "这个问题不在本次对话范围内。我可以协助产品问题、会议，或帮您联系销售团队。",
+        "ta" => "இந்தக் கேள்வி இந்த உரையாடலுக்கு வெளியே உள்ளது. தயாரிப்பு, சந்திப்பு, அல்லது விற்பனைக் குழுவை இணைக்க நான் உதவ முடியும்.",
+        "es" => "Esa pregunta queda fuera de esta conversación. Puedo ayudar con un producto, una reunión o el contacto con el equipo comercial.",
+        "fr" => "Cette question sort de cette conversation. Je peux aider sur un produit, un rendez-vous, ou la mise en relation avec l'équipe commerciale.",
+        _ => "That question is outside this conversation. I can help with a product question, a meeting, or connecting you to the sales team."
+    };
+
+    public static string CodingReply(string language) => language switch
+    {
+        "ms" => "Saya boleh bantu dengan soalan produk dan jualan. Saya tidak boleh menulis atau menyahpepijat kod dalam perbualan ini.",
+        _ => "I can help with product and sales questions. I cannot write or debug code in this conversation."
     };
 
     public static string UnethicalReply(string language) => language switch
     {
-        "ms" => "Saya tidak boleh bantu dengan permintaan itu. Sila tanya tentang marketplace AG ONE, Planview, atau Salesforce dengan cara yang hormat.",
-        "ur" => "میں اس درخواست میں مدد نہیں کر سکتی۔ براہ کرم اے جی ون مارکیٹ پلیس، پلان ویو، یا سیلز فورس کے بارے میں احترام سے پوچھیں۔",
-        "hi" => "मैं उस अनुरोध में मदद नहीं कर सकती। कृपया AG ONE मार्केटप्लेस, Planview या Salesforce के बारे में सम्मान से पूछें।",
-        "ar" => "لا أستطيع المساعدة في هذا الطلب. يرجى السؤال باحترام عن سوق AG ONE أو Planview أو Salesforce.",
-        "zh" => "我不能协助这类请求。请以尊重的方式询问 AG ONE 商城、Planview 或 Salesforce。",
-        "ta" => "அந்த கோரிக்கையில் உதவ முடியாது. AG ONE சந்தை, Planview அல்லது Salesforce பற்றி மரியாதையாக கேளுங்கள்.",
-        "es" => "No puedo ayudar con esa solicitud. Pregúnteme con respeto sobre el marketplace AG ONE, Planview o Salesforce.",
-        "fr" => "Je ne peux pas aider avec cette demande. Posez-moi une question respectueuse sur la marketplace AG ONE, Planview ou Salesforce.",
-        _ => "I can't help with that request. Please ask respectfully about the AG ONE marketplace, Planview, or Salesforce."
+        "ms" => "Saya tidak boleh bantu dengan permintaan itu. Sila kekalkan perbualan secara profesional, dan saya akan bantu dengan soalan jualan anda.",
+        "ur" => "میں اس درخواست میں مدد نہیں کر سکتی۔ براہ کرم گفتگو پیشہ ورانہ رکھیں، اور میں آپ کے سیلز سوالات میں مدد کروں گی۔",
+        "hi" => "मैं उस अनुरोध में मदद नहीं कर सकती। कृपया बातचीत पेशेवर रखें, और मैं आपके सेल्स प्रश्नों में मदद करूँगी।",
+        "ar" => "لا أستطيع المساعدة في هذا الطلب. يرجى إبقاء المحادثة مهنية، وسأساعد في أسئلة المبيعات.",
+        "zh" => "我不能协助这类请求。请保持专业沟通，我会协助您的销售问题。",
+        "ta" => "அந்த கோரிக்கையில் உதவ முடியாது. உரையாடலை தொழில்முறையாக வைத்திருங்கள், விற்பனை கேள்விகளில் உதவுகிறேன்.",
+        "es" => "No puedo ayudar con esa solicitud. Mantenga la conversación profesional y le ayudaré con sus preguntas comerciales.",
+        "fr" => "Je ne peux pas aider avec cette demande. Gardez un échange professionnel, et je vous aiderai sur vos questions commerciales.",
+        _ => "I cannot help with that request. Please keep the conversation professional, and I will help with your sales questions."
     };
 
-    private static bool Allows(string text, ConversationSession session)
+    private static bool ContainsAny(string? text, IEnumerable<string> terms)
     {
-        if (session.Metadata.ContainsKey("survey-active") || session.Metadata.ContainsKey("lead-ask"))
-        {
-            return true;
-        }
-
-        if (BuyerRfp.Mentions(text))
-        {
-            return true;
-        }
-
-        if (session.Metadata.ContainsKey("rfp-file") && !BuyerRfp.ClearlyOffTopic(text))
-        {
-            return true;
-        }
-
-        if (text.Contains("diagram", StringComparison.OrdinalIgnoreCase)
-            && session.Messages.Any(message => message.Role == "user" && MentionsTopic(message.Content)))
-        {
-            return true;
-        }
-
-        if (session.OfferedSlots.Count > 0 && session.OfferedSlots.Any(slot =>
-                text.Equals(slot.Label, StringComparison.OrdinalIgnoreCase)
-                || text.Contains(slot.Id, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
-        var topicText = ProductNames.Canonical(text);
-        if (AgOneCatalog.Mentions(topicText) || MentionsTopic(topicText) || IsConversationGlue(text) || IsBuyerFact(text) || IsSalesQuestion(text))
-        {
-            return true;
-        }
-
-        var prior = session.Messages.LastOrDefault(message =>
-            string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase))?.Content;
-        var priorTopic = ProductNames.Canonical(prior);
-        if (IsFollowUp(text) && prior is not null && (MentionsTopic(priorTopic) || AgOneCatalog.Mentions(priorTopic) || IsBuyerFact(prior)))
-        {
-            return true;
-        }
-
-        return IsFollowUp(text)
-               && (session.Prospect.Interest != VendorFocus.Unknown
-                   || session.Recommendation is not null
-                   || !string.IsNullOrWhiteSpace(session.Prospect.PainPoint));
+        var lower = (text ?? string.Empty).ToLowerInvariant();
+        return terms.Any(term => lower.Contains(term, StringComparison.Ordinal));
     }
 
-    private static bool MentionsTopic(string text)
+    private static bool ContainsWord(string? text, IEnumerable<string> words)
     {
-        var lower = text.ToLowerInvariant();
-        if (Topics.Any(topic => lower.Contains(topic, StringComparison.Ordinal)))
-        {
-            return true;
-        }
-
-        var words = lower.Split([' ', '\t', '\n', '?', ',', '.', '!', ';', ':', '"', '\'', '/', '-'], StringSplitOptions.RemoveEmptyEntries);
-        return words.Any(word => TopicWords.Contains(word));
-    }
-
-    private static bool IsConversationGlue(string text)
-    {
-        var lower = text.Trim().ToLowerInvariant().TrimEnd('.', '!', '?');
-        if (lower is "hi" or "hello" or "hey" or "thanks" or "thank you" or "ok" or "okay"
-            or "yes" or "no" or "sure" or "please" or "more" or "details"
-            or "helo" or "hola" or "bonjour" or "namaste")
-        {
-            return true;
-        }
-
-        return SalesReplyStyle.WantsMoreDetail(text)
-               || lower.StartsWith("good morning")
-               || lower.StartsWith("good afternoon")
-               || lower.Contains("my name is")
-               || lower.Contains("i work at")
-               || lower.Contains("our company")
-               || lower.Contains("we are")
-               || lower.Contains("we're")
-               || lower.Contains("submitted the form")
-               || lower.Contains("i'm a student")
-               || lower.Contains("looking for a job")
-               || lower.Contains("need salesforce or planview");
-    }
-
-    private static bool IsSalesQuestion(string text)
-    {
-        var lower = text.Trim().ToLowerInvariant();
-        return lower.Contains("what should we buy")
-               || lower.Contains("what should i buy")
-               || lower.Contains("what do you recommend")
-               || lower.Contains("recommend a package")
-               || lower.Contains("which product")
-               || lower.Contains("which one should");
-    }
-
-    private static bool IsBuyerFact(string text) =>
-        Email.IsMatch(text) || Headcount.IsMatch(text) || TeamsEscalation.FindPhone(text) is not null;
-
-    private static bool IsFollowUp(string text)
-    {
-        var lower = text.Trim().ToLowerInvariant();
-        return lower.StartsWith("and ")
-               || lower.StartsWith("what about")
-               || lower.StartsWith("how about")
-               || lower.StartsWith("how much")
-               || lower.StartsWith("how many")
-               || lower.Contains("that one")
-               || lower is "more details" or "tell me more"
-               || IsSalesQuestion(text)
-               || SalesReplyStyle.WantsMoreDetail(text);
+        var found = Word.Matches(text ?? string.Empty).Select(match => match.Value.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+        return words.Any(found.Contains);
     }
 }
 

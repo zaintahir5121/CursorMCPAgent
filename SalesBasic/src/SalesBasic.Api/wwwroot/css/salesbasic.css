@@ -521,6 +521,43 @@ body.chat-only .chat-rail { display: none !important; }
 }
 .calendly-card:hover { transform: translateY(-1px); }
 
+.meet-calendar {
+  margin-top: 12px;
+  border: 1px solid var(--sb-line, #e4e8f4);
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+}
+.meet-calendar-head {
+  padding: 10px 12px;
+  background: var(--sb-primary);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.meet-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+.meet-day {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.meet-day strong {
+  font-size: 0.74rem;
+  color: var(--sb-ink);
+}
+.meet-calendar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
 .slot-cards { display: grid; gap: 6px; margin-top: 10px; }
 .slot-card {
   text-align: left;

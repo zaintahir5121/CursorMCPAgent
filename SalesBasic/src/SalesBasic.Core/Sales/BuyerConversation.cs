@@ -162,7 +162,7 @@ public static class BuyerConversation
         var remembered = bits.Count == 0
             ? string.Empty
             : " I remember " + string.Join(" — ", bits) + ".";
-        return $"Hi {who}, welcome back.{remembered} Ask me about the AG ONE marketplace, Planview, or Salesforce.";
+        return $"Hello {who}, welcome back.{remembered} How may I help with the marketplace, Planview, or Salesforce?";
     }
 
     private static void Absorb(BuyerMemory memory, string? content)

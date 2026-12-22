@@ -250,14 +250,14 @@ public sealed class InMemoryMeetingScheduler : IMeetingScheduler
         var slots = new List<MeetingSlot>();
         for (var i = 0; i < count; i++)
         {
-            var s = start.AddDays(i).AddHours(i % 2 == 0 ? 0 : 3);
+            var s = start.AddDays(i / 2).AddHours(i % 2 == 0 ? 0 : 3);
             slots.Add(new MeetingSlot
             {
                 Id = $"slot-{i + 1}-{s:MMddHHmm}",
                 StartUtc = s,
                 EndUtc = s.AddMinutes(30),
                 Owner = owner,
-                Label = $"{s.ToLocalTime():ddd d MMM, h:mm tt} · {owner}"
+                Label = $"{s.ToLocalTime():ddd d MMM, h:mm tt}"
             });
         }
 
@@ -267,17 +267,16 @@ public sealed class InMemoryMeetingScheduler : IMeetingScheduler
     public Task<BookedMeeting?> BookAsync(string slotId, ProspectProfile prospect, IReadOnlyList<MeetingSlot> offered, CancellationToken ct = default)
     {
         var slot = offered.FirstOrDefault(s => s.Id.Equals(slotId, StringComparison.OrdinalIgnoreCase))
-                   ?? offered.FirstOrDefault(s => slotId.Contains(s.Id, StringComparison.OrdinalIgnoreCase));
-        if (slot is null && int.TryParse(new string(slotId.Where(char.IsDigit).Take(1).ToArray()), out var idx)
+                   ?? offered.FirstOrDefault(s => slotId.Contains(s.Id, StringComparison.OrdinalIgnoreCase))
+                   ?? offered.FirstOrDefault(s =>
+                       slotId.Equals(s.Label, StringComparison.OrdinalIgnoreCase)
+                       || slotId.Contains(s.Label.Split('·')[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        var choice = slotId.Trim();
+        if (slot is null && choice.Length <= 2 && int.TryParse(choice, out var idx)
             && idx >= 1 && idx <= offered.Count)
         {
             slot = offered[idx - 1];
         }
-
-        // Match by label chip text
-        slot ??= offered.FirstOrDefault(s =>
-            slotId.Contains(s.Label.Split('·')[0].Trim(), StringComparison.OrdinalIgnoreCase)
-            || s.Label.Equals(slotId, StringComparison.OrdinalIgnoreCase));
 
         if (slot is null)
         {

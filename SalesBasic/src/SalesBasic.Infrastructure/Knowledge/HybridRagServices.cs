@@ -518,8 +518,8 @@ public sealed class HybridRagAnswerer(
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await CompleteAsync(
             SalesReplyStyle.SystemPrompt(detailed, buyerSession is null
-                ? "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it. Do not answer a question that is outside the AG ONE marketplace, Planview, or Salesforce."
-                : "Approved notes are below, including the buyer's uploaded requirement. Answer from that requirement and the marketplace notes. If the requirement does not cover the question, say so. Stay on the AG ONE marketplace, Planview, or Salesforce.", language),
+                ? "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it. Answer the customer's question in a professional sales tone."
+                : "Approved notes are below, including the buyer's uploaded requirement. Answer from that requirement and the marketplace notes. If the requirement does not cover the question, say so.", language),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
             spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));

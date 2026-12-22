@@ -75,11 +75,7 @@ public static class BuyerRfp
     public static bool ClearlyOffTopic(string? text)
     {
         var lower = (text ?? string.Empty).ToLowerInvariant();
-        return lower.Contains("weather")
-               || lower.Contains("poem")
-               || lower.Contains("football")
-               || lower.Contains("recipe")
-               || lower.Contains("movie");
+        return ConversationGuard.IsOutOfContext(text) || ConversationGuard.IsCodingRequest(text) || ConversationGuard.IsRestricted(text);
     }
 
     private sealed class Pop(string? previous) : IDisposable

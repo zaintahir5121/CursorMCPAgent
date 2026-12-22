@@ -12,6 +12,7 @@ public sealed class TeamsEscalationTests
     [InlineData("Call me about Planview")]
     [InlineData("I want a voice call")]
     [InlineData("connect to the person")]
+    [InlineData("Please connect me to the team")]
     public void Recognises_a_human_or_call_request(string message)
     {
         Assert.True(TeamsEscalation.WantsHuman(message));
@@ -24,7 +25,7 @@ public sealed class TeamsEscalationTests
         var session = new ConversationSession();
         session.Metadata["lead-ask"] = "name";
         Assert.True(ConversationGuard.Check("Maya Chen", session).Allowed);
-        Assert.False(ConversationGuard.Check("Maya Chen", new ConversationSession()).Allowed);
+        Assert.True(ConversationGuard.Check("Maya Chen", new ConversationSession()).Allowed);
     }
 
     [Fact]

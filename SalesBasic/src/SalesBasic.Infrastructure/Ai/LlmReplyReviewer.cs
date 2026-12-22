@@ -33,7 +33,7 @@ public sealed class LlmReplyReviewer(AzureOpenAiClient ai, ILogger<LlmReplyRevie
             {"makesSense": true}
             or
             {"makesSense": false, "reply": "the corrected reply"}
-            The corrected reply uses this format: two or three complete professional sentences, the first sentence answers the question, stay on the AG ONE marketplace, Planview, or Salesforce, no heading, no bullet list, and a full stop at the end.
+            The corrected reply uses this format: two or three complete professional sentences, the first sentence answers the question, no heading, no bullet list, and a full stop at the end. Do not write code, and do not use sexual or abusive language.
             Do not invent a price, a feature, or a CRM record. Keep the same language as the draft.
             """,
             $"Customer question: {question}\nConversation: {conversation}\nAgent: {agent}\nLanguage: {language ?? "en"}\nDraft reply: {draft}",
