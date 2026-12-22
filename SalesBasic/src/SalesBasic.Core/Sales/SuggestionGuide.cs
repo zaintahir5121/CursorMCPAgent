@@ -60,7 +60,7 @@ public static class SuggestionGuide
 
     private static List<string> Follow(string question)
     {
-        var q = question.ToLowerInvariant();
+        var q = ProductNames.Canonical(question).ToLowerInvariant();
         if (q.Contains("agentforce"))
         {
             return ["How is Agentforce priced?", "What should we buy?", "Book a meeting"];

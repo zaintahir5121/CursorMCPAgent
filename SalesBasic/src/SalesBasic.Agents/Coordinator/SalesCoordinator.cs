@@ -30,6 +30,7 @@ public sealed class SalesCoordinator(
     ISurveyStore surveys,
     IBuyerMemoryStore memories,
     IOptions<SalesBasicOptions> options,
+    IReplyReviewer replyReviewer,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
     private readonly SalesBasicOptions _options = options.Value;
@@ -99,6 +100,28 @@ public sealed class SalesCoordinator(
         var response = await HandleTurnAsync(request, ct);
         await PersistBuyerMemoryAsync(response.SessionId, ct);
         var session = await sessions.FindAsync(response.SessionId, ct);
+        if (session is not null && ReplyReview.ShouldReview(response.Agent, session))
+        {
+            var asked = session.Messages.LastOrDefault(message => message.Role == "user")?.Content ?? request.Message;
+            var conversation = string.Join(" | ", session.Messages.TakeLast(6).Select(message => message.Role + ": " + message.Content));
+            var reviewed = await replyReviewer.ReviewAsync(
+                asked,
+                response.Reply,
+                response.Agent,
+                session.Metadata.GetValueOrDefault("language"),
+                conversation,
+                ct);
+            if (!string.IsNullOrWhiteSpace(reviewed) && !string.Equals(reviewed, response.Reply, StringComparison.Ordinal))
+            {
+                response.Reply = reviewed;
+                var last = session.Messages.LastOrDefault(message => message.Role == "assistant");
+                if (last is not null)
+                {
+                    last.Content = reviewed;
+                    await sessions.SaveAsync(session, ct);
+                }
+            }
+        }
         if (session is not null)
         {
             await RecordConversionsAsync(session, started: false, ct);

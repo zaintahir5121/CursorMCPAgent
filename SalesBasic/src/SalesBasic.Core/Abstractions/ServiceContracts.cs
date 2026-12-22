@@ -293,3 +293,11 @@ public interface ICoordinator
     Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default, string? language = null);
     Task<HandoffPacket> HandoffAsync(string sessionId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Checks a draft sales reply with the model and replaces it when the reply does not make sense.
+/// </summary>
+public interface IReplyReviewer
+{
+    Task<string> ReviewAsync(string question, string reply, string agent, string? language, string? conversation, CancellationToken ct = default);
+}

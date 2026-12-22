@@ -511,17 +511,7 @@ public sealed class HybridRagAnswerer(
         var stream = ReplyStreamAmbient.Current;
         if (stream?.IsOpen == true)
         {
-            await stream.WriteAsync("status", new { text = "Answering…" }, ct);
-            var streamed = await ai.ChatStreamAsync(
-                systemPrompt,
-                userPrompt,
-                token => stream.WriteAsync("token", new { text = token }, ct),
-                ct,
-                maxOutputTokens);
-            if (!string.IsNullOrWhiteSpace(streamed))
-            {
-                return streamed;
-            }
+            await stream.WriteAsync("status", new { text = "Checking the answer…" }, ct);
         }
 
         return await ai.ChatAsync(systemPrompt, userPrompt, ct, maxOutputTokens);

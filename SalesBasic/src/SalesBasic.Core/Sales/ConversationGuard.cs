@@ -154,7 +154,7 @@ public static class ConversationGuard
         }
 
         var topicText = ProductNames.Canonical(text);
-        if (AgOneCatalog.Mentions(topicText) || MentionsTopic(topicText) || IsConversationGlue(text) || IsBuyerFact(text))
+        if (AgOneCatalog.Mentions(topicText) || MentionsTopic(topicText) || IsConversationGlue(text) || IsBuyerFact(text) || IsSalesQuestion(text))
         {
             return true;
         }
@@ -209,6 +209,17 @@ public static class ConversationGuard
                || lower.Contains("need salesforce or planview");
     }
 
+    private static bool IsSalesQuestion(string text)
+    {
+        var lower = text.Trim().ToLowerInvariant();
+        return lower.Contains("what should we buy")
+               || lower.Contains("what should i buy")
+               || lower.Contains("what do you recommend")
+               || lower.Contains("recommend a package")
+               || lower.Contains("which product")
+               || lower.Contains("which one should");
+    }
+
     private static bool IsBuyerFact(string text) =>
         Email.IsMatch(text) || Headcount.IsMatch(text) || TeamsEscalation.FindPhone(text) is not null;
 
@@ -222,6 +233,7 @@ public static class ConversationGuard
                || lower.StartsWith("how many")
                || lower.Contains("that one")
                || lower is "more details" or "tell me more"
+               || IsSalesQuestion(text)
                || SalesReplyStyle.WantsMoreDetail(text);
     }
 }
