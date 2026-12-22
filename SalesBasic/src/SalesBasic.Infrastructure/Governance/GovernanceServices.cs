@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
 
 namespace SalesBasic.Infrastructure.Governance;
 
@@ -21,6 +22,11 @@ public sealed class BasicContentSafetyGate : IContentSafetyGate
             {
                 return Task.FromResult((false, $"Blocked by content safety ({term})"));
             }
+        }
+
+        if (ConversationGuard.IsRestricted(text))
+        {
+            return Task.FromResult((false, "Blocked by content safety"));
         }
 
         return Task.FromResult((true, "ok"));

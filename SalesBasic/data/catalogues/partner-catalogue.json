@@ -64,5 +64,82 @@
     "currency": "USD",
     "tags": ["advisory", "services", "retainer"],
     "idealFor": ["ongoing partner support", "complex licensing", "executive advisory"]
+  },
+  {
+    "id": "agone-safe",
+    "vendor": "AG ONE",
+    "name": "AG ONE Safe",
+    "edition": "Marketplace",
+    "description": "Security and compliance platform that centralises frameworks, controls, policies, and evidence. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["ag one safe", "safe", "security", "compliance", "audit"],
+    "idealFor": ["security and compliance", "audit readiness", "iso 27001"]
+  },
+  {
+    "id": "agone-hire",
+    "vendor": "AG ONE",
+    "name": "AG ONE Hire",
+    "edition": "Marketplace",
+    "description": "Recruitment and talent management for structured hiring, candidate evaluation, and offer steps. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["ag one hire", "hire", "recruitment", "hiring", "talent"],
+    "idealFor": ["hiring", "recruitment", "talent acquisition"]
+  },
+  {
+    "id": "agone-work",
+    "vendor": "AG ONE",
+    "name": "AG ONE Work",
+    "edition": "Marketplace",
+    "description": "Core HR platform for employee records, workforce operations, and the employee lifecycle. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["ag one work", "work", "hr", "employee", "workforce"],
+    "idealFor": ["core hr", "employee records", "hr operations"]
+  },
+  {
+    "id": "agone-learn",
+    "vendor": "AG ONE",
+    "name": "AG ONE Learn",
+    "edition": "Marketplace",
+    "description": "Learning platform for courses, compliance training, and workforce development. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["ag one learn", "learn", "learning", "training", "lms"],
+    "idealFor": ["workforce learning", "training", "compliance training"]
+  },
+  {
+    "id": "agone-iwm",
+    "vendor": "AG ONE",
+    "name": "AG ONE Intelligent Workforce Management Suite",
+    "edition": "Marketplace",
+    "description": "Combined Hire, Work, and Learn package for hiring, employee operations, and learning. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["workforce", "suite", "hire", "work", "learn"],
+    "idealFor": ["workforce management", "hire work and learn", "people operations"]
+  },
+  {
+    "id": "agone-dashboard",
+    "vendor": "AG ONE",
+    "name": "AG ONE Dashboard",
+    "edition": "Marketplace",
+    "description": "Executive performance and business intelligence view of pipeline and operational health. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["dashboard", "executive", "analytics", "performance"],
+    "idealFor": ["executive reporting", "business intelligence", "performance visibility"]
+  },
+  {
+    "id": "agone-city",
+    "vendor": "AG ONE",
+    "name": "AG ONE City",
+    "edition": "Marketplace",
+    "description": "Digital city operating platform for smart city data, AI, and ecosystem collaboration. Sales confirms the quote.",
+    "listPriceMonthly": 0,
+    "currency": "USD",
+    "tags": ["city", "smart city", "government"],
+    "idealFor": ["smart city", "digital government"]
   }
 ]

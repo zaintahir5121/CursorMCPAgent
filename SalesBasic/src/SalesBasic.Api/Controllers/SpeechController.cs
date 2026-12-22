@@ -10,6 +10,24 @@ public sealed class SpeechController(ISpeechService speech) : ControllerBase
     [HttpGet("status")]
     public Task<SpeechStatus> Status(CancellationToken ct) => speech.GetStatusAsync(ct);
 
+    [HttpGet("listen-ticket")]
+    public async Task<IActionResult> ListenTicket(CancellationToken ct)
+    {
+        var ticket = await speech.IssueListenTicketAsync(ct);
+        return ticket is null
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Live listen is not ready." })
+            : Ok(ticket);
+    }
+
+    [HttpGet("avatar-ticket")]
+    public async Task<IActionResult> AvatarTicket(CancellationToken ct)
+    {
+        var ticket = await speech.IssueAvatarTicketAsync(ct);
+        return ticket is null
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "The Azure Speech avatar is not ready." })
+            : Ok(ticket);
+    }
+
     [HttpPost("speak")]
     public async Task<IActionResult> Speak([FromBody] SpeakBody body, CancellationToken ct)
     {

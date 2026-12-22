@@ -9,7 +9,7 @@ public static class ConversationLanguage
 
     private static readonly (string Code, string Locale, string Voice, string Name)[] Languages =
     [
-        ("en", "en-US", "en-US-AvaNeural", "English"),
+        ("en", "en-US", "en-US-Ava:DragonHDLatestNeural", "English"),
         ("ms", "ms-MY", "ms-MY-YasminNeural", "Bahasa Melayu"),
         ("ur", "ur-PK", "ur-PK-UzmaNeural", "Urdu"),
         ("hi", "hi-IN", "hi-IN-SwaraNeural", "Hindi"),
@@ -102,9 +102,9 @@ public static class ConversationLanguage
 
     public static string SearchText(string? question)
     {
-        var text = question ?? string.Empty;
+        var text = ProductNames.Canonical(question);
         var extra = new List<string>();
-        AddAlias(text, extra, "Planview", "پلان ویو", "پلانویو", "planview");
+        AddAlias(text, extra, "Planview", "پلان ویو", "پلانویو", "planview", "plan view", "plainview");
         AddAlias(text, extra, "Salesforce", "سیلز فورس", "سیلز فورس", "salesforce", "sales force");
         AddAlias(text, extra, "Agentforce", "ایجنٹ فورس", "ایجنت فورس", "agentforce");
         AddAlias(text, extra, "AdaptiveWork", "adaptivework", "adaptive work");
@@ -141,22 +141,23 @@ public static class ConversationLanguage
             return "Answer in clear professional English, the way a senior sales person speaks with a customer.";
         }
 
-        return $"The customer is speaking {language.Name}. Answer in {language.Name}, in the same professional sales tone. Keep product names such as Salesforce, Planview, and Agentforce unchanged.";
+        return $"The customer is speaking {language.Name}. Answer in {language.Name}, in the same professional sales tone. Keep product names such as AG ONE Safe, AG ONE Hire, AG ONE Work, Salesforce, Planview, and Agentforce unchanged.";
     }
 
     public static string Welcome(string code, string company)
     {
+        _ = company;
         return code switch
         {
-            "ms" => $"Helo. Saya Sales Basic, ejen jualan AG ONE untuk {company}. Tanya saya tentang Salesforce, Planview, apa yang patut dibeli, atau satu mesyuarat.",
-            "ur" => $"السلام علیکم۔ میں سیلز بیسک ہوں، {company} کے لیے اے جی ون سیلز ایجنٹ۔ سیلز فورس، پلان ویو، خریداری، یا میٹنگ کے بارے میں پوچھیں۔",
-            "hi" => $"नमस्ते। मैं Sales Basic हूँ, {company} के लिए AG ONE सेल्स एजेंट। Salesforce, Planview, खरीदारी, या मीटिंग के बारे में पूछें।",
-            "ar" => $"مرحباً. أنا Sales Basic، وكيل مبيعات AG ONE لدى {company}. اسألني عن Salesforce أو Planview أو ما ينبغي شراؤه أو عن اجتماع.",
-            "zh" => $"您好。我是 Sales Basic，{company} 的 AG ONE 销售顾问。可以问我 Salesforce、Planview、采购建议或预约会议。",
-            "ta" => $"வணக்கம். நான் Sales Basic, {company} க்கான AG ONE விற்பனை முகவர். Salesforce, Planview, என்ன வாங்கலாம், அல்லது சந்திப்பு பற்றி கேளுங்கள்.",
-            "es" => $"Hola. Soy Sales Basic, el agente de ventas de AG ONE para {company}. Pregúnteme por Salesforce, Planview, qué comprar o una reunión.",
-            "fr" => $"Bonjour. Je suis Sales Basic, l'agent commercial AG ONE pour {company}. Posez-moi vos questions sur Salesforce, Planview, un achat ou un rendez-vous.",
-            _ => $"Hello. I'm Sales Basic, the AG ONE sales advisor for {company}. Ask me about Salesforce, Planview, what to buy, or a meeting."
+            "ms" => "Hai, saya Sales Basic. Tanya saya tentang marketplace AG ONE, Planview, atau Salesforce.",
+            "ur" => "السلام علیکم، میں سیلز بیسک ہوں۔ اے جی ون مارکیٹ پلیس، پلان ویو، یا سیلز فورس کے بارے میں پوچھیں۔",
+            "hi" => "नमस्ते, मैं Sales Basic हूँ। AG ONE मार्केटप्लेस, Planview या Salesforce के बारे में पूछें।",
+            "ar" => "مرحباً، أنا Sales Basic. اسألني عن سوق AG ONE أو Planview أو Salesforce.",
+            "zh" => "你好，我是 Sales Basic。可以问我 AG ONE 商城、Planview 或 Salesforce。",
+            "ta" => "வணக்கம், நான் Sales Basic. AG ONE சந்தை, Planview அல்லது Salesforce பற்றி கேளுங்கள்.",
+            "es" => "Hola, soy Sales Basic. Pregúnteme por el marketplace AG ONE, Planview o Salesforce.",
+            "fr" => "Bonjour, je suis Sales Basic. Posez-moi vos questions sur la marketplace AG ONE, Planview ou Salesforce.",
+            _ => "Hello, I am Sales Basic. I can help with the marketplace, Planview, or Salesforce."
         };
     }
 

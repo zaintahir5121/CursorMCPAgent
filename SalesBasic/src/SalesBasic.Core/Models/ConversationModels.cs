@@ -36,12 +36,15 @@ public sealed class ChatMessage
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
     public string? Agent { get; set; }
     public IReadOnlyList<string>? QuickReplies { get; set; }
+    /// <summary>Diagram drawn under this assistant turn, kept so a resumed chat can show it again.</summary>
+    public SalesDiagramView? Diagram { get; set; }
 }
 
 public sealed class ProspectProfile
 {
     public string? FullName { get; set; }
     public string? Email { get; set; }
+    public string? Phone { get; set; }
     public string? Company { get; set; }
     public string? Role { get; set; }
     public string? CompanySize { get; set; }
@@ -119,6 +122,28 @@ public sealed class ChatRequest
     public bool IsExistingCustomer { get; set; }
     /// <summary>True when the caller is a signed-in seller who may change survey questions.</summary>
     public bool CanEditSurvey { get; set; }
+    /// <summary>Details from the connect-to-a-person form.</summary>
+    public LeadFormDetails? LeadForm { get; set; }
+}
+
+public sealed class LeadFormDetails
+{
+    public string? FullName { get; set; }
+    public string? Email { get; set; }
+    public string? Company { get; set; }
+    public string? Phone { get; set; }
+    public string? Need { get; set; }
+}
+
+public sealed class LeadFormView
+{
+    public bool Open { get; set; }
+    public string Title { get; set; } = "Connect to a person";
+    public string? FullName { get; set; }
+    public string? Email { get; set; }
+    public string? Company { get; set; }
+    public string? Phone { get; set; }
+    public string? Need { get; set; }
 }
 
 public sealed class ChatResponse
@@ -155,6 +180,24 @@ public sealed class ChatResponse
     public IReadOnlyList<ChatMessage> History { get; set; } = [];
     /// <summary>Short remembered buyer summary, when memory has facts.</summary>
     public string? MemorySummary { get; set; }
+    /// <summary>Robotic form that collects the buyer before a person takes over.</summary>
+    public LeadFormView? LeadForm { get; set; }
+    /// <summary>Simple diagram that explains the current answer.</summary>
+    public SalesDiagramView? Diagram { get; set; }
+}
+
+public sealed class SalesDiagramView
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Caption { get; set; } = string.Empty;
+    public IReadOnlyList<SalesDiagramNode> Nodes { get; set; } = [];
+}
+
+public sealed class SalesDiagramNode
+{
+    public string Label { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
 }
 
 /// <summary>UI action that opens Salesforce or Planview admin-consent OAuth for a customer key.</summary>
@@ -204,11 +247,28 @@ public sealed class CrmUpsertResult
 {
     public string LeadId { get; set; } = string.Empty;
     public string? ContactId { get; set; }
+    public string? AccountId { get; set; }
     public string? OpportunityId { get; set; }
+    public string? TaskId { get; set; }
+    public string? UseCase { get; set; }
     public string Status { get; set; } = "Created";
     public string PortalUrl { get; set; } = string.Empty;
     /// <summary>salesforce-api | local-file</summary>
     public string Source { get; set; } = "local-file";
+}
+
+public sealed class ConversionRecord
+{
+    public string SessionId { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string? Company { get; set; }
+    public string? Email { get; set; }
+    public string? Product { get; set; }
+    public string Qualification { get; set; } = string.Empty;
+    public int FitScore { get; set; }
+    public string? MeetingId { get; set; }
+    public string? PackageId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class HandoffPacket
@@ -222,5 +282,8 @@ public sealed class HandoffPacket
     public string TranscriptMarkdown { get; set; } = string.Empty;
     public CrmUpsertResult? Crm { get; set; }
     public SlackBriefing? Slack { get; set; }
+    public string HandoffEvent { get; set; } = "handoff.initiate";
+    public string? TeamsCallUrl { get; set; }
+    public bool TeamsDelivered { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -19,11 +19,56 @@ public sealed class SpeechAudio
     public string ContentType { get; set; } = "audio/mpeg";
 }
 
+public sealed class SpeechListenTicket
+{
+    public string Token { get; set; } = string.Empty;
+    public string Region { get; set; } = string.Empty;
+}
+
+public sealed class SpeechAvatarTicket
+{
+    public string Token { get; set; } = string.Empty;
+    public string Region { get; set; } = string.Empty;
+    public string Voice { get; set; } = string.Empty;
+    public string Character { get; set; } = "lisa";
+    public string Style { get; set; } = "casual-sitting";
+    public IReadOnlyList<string> IceUrls { get; set; } = [];
+    public string IceUsername { get; set; } = string.Empty;
+    public string IceCredential { get; set; } = string.Empty;
+}
+
 public interface ISpeechService
 {
     Task<SpeechStatus> GetStatusAsync(CancellationToken ct = default);
     Task<SpeechAudio?> SpeakAsync(string text, CancellationToken ct = default, string? language = null);
     Task<string?> ListenAsync(Stream audio, string contentType, string fileName, CancellationToken ct = default, string? language = null);
+    Task<SpeechListenTicket?> IssueListenTicketAsync(CancellationToken ct = default);
+    Task<SpeechAvatarTicket?> IssueAvatarTicketAsync(CancellationToken ct = default);
+}
+
+public interface IReplyStream
+{
+    bool IsOpen { get; }
+    Task WriteAsync(string eventName, object payload, CancellationToken ct = default);
+}
+
+public static class ReplyStreamAmbient
+{
+    private static readonly AsyncLocal<IReplyStream?> Slot = new();
+
+    public static IReplyStream? Current => Slot.Value;
+
+    public static IDisposable Use(IReplyStream stream)
+    {
+        var previous = Slot.Value;
+        Slot.Value = stream;
+        return new Pop(previous);
+    }
+
+    private sealed class Pop(IReplyStream? previous) : IDisposable
+    {
+        public void Dispose() => Slot.Value = previous;
+    }
 }
 
 public interface ISessionStore
@@ -61,7 +106,7 @@ public interface ISurveyStore
 
 public interface IDocumentIngester
 {
-    Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default);
+    Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default, string? source = null);
     Task<IReadOnlyList<DocumentIngestResult>> ListAsync(CancellationToken ct = default);
 }
 
@@ -171,6 +216,7 @@ public sealed class OutboundEmailMessage
     public string To { get; set; } = string.Empty;
     public string Subject { get; set; } = string.Empty;
     public string BodyText { get; set; } = string.Empty;
+    public string? BodyHtml { get; set; }
     public string? Cc { get; set; }
 }
 
@@ -185,6 +231,8 @@ public sealed class EmailSendResult
 public interface IAnalyticsSink
 {
     Task PublishHandoffAsync(HandoffPacket packet, CancellationToken ct = default);
+    Task PublishConversionAsync(ConversionRecord record, CancellationToken ct = default);
+    Task<IReadOnlyList<ConversionRecord>> ListConversionsAsync(int take = 80, CancellationToken ct = default);
 }
 
 public interface IIcpQualifier
@@ -245,4 +293,22 @@ public interface ICoordinator
     Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default);
     Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default, string? language = null);
     Task<HandoffPacket> HandoffAsync(string sessionId, CancellationToken ct = default);
+    Task<ChatResponse> AttachRfpAsync(string sessionId, Stream content, string fileName, CancellationToken ct = default);
+    Task<ChatResponse> FinishCallAsync(string sessionId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Writes the short note that follows a spoken sales call.
+/// </summary>
+public interface ICallNoteWriter
+{
+    Task<string> WriteAsync(string transcript, string? language, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Checks a draft sales reply with the model and replaces it when the reply does not make sense.
+/// </summary>
+public interface IReplyReviewer
+{
+    Task<string> ReviewAsync(string question, string reply, string agent, string? language, string? conversation, CancellationToken ct = default);
 }

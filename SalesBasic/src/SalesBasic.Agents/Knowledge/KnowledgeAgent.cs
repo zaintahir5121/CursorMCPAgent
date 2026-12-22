@@ -11,7 +11,7 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
 
     public bool CanHandle(ConversationSession session, string userMessage)
     {
-        var lower = userMessage.ToLowerInvariant();
+        var lower = ProductNames.Canonical(userMessage).ToLowerInvariant();
         if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me with sales")
             || lower.Contains("book a meeting") || lower.Contains("my name is")
             || lower.Contains("connect salesforce") || lower.Contains("connect planview")
@@ -19,6 +19,11 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
             || lower.Contains("health check") || lower.Contains("what we bought") || lower.Contains("purchased"))
         {
             return false;
+        }
+
+        if (BuyerRfp.Mentions(userMessage) || session.Metadata.ContainsKey("rfp-file"))
+        {
+            return true;
         }
 
         return session.Stage is ConversationStage.Knowledge
@@ -36,18 +41,33 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
                || lower.Contains("manual")
                || lower.Contains("ask about")
                || lower.Contains("tell me about")
-               || lower.Contains("explain");
+               || lower.Contains("explain")
+               || AgOneCatalog.Mentions(userMessage);
     }
 
     public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
     {
-        var vendor = session.Prospect.Interest switch
+        if (BuyerRfp.Mentions(userMessage) && !session.Metadata.ContainsKey("rfp-file") && !userMessage.Contains('?'))
         {
-            VendorFocus.Salesforce => "salesforce",
-            VendorFocus.Planview => "planview",
-            VendorFocus.Both => null,
-            _ => DetectVendor(userMessage)
-        };
+            return new AgentResult
+            {
+                Agent = Name,
+                NextStage = ConversationStage.Knowledge,
+                Reply = "Use Upload RFP beside the question box, or open the buyer guide. After the file is in, ask about that requirement and I will answer from the file and the marketplace notes.",
+                QuickReplies = ["Open the buyer guide", "What is AG ONE?"],
+                GuideUrl = "/buyer-guide.html"
+            };
+        }
+
+        var vendor = AgOneCatalog.Mentions(userMessage)
+            ? null
+            : session.Prospect.Interest switch
+            {
+                VendorFocus.Salesforce => "salesforce",
+                VendorFocus.Planview => "planview",
+                VendorFocus.Both => null,
+                _ => DetectVendor(userMessage)
+            };
 
         var answer = await rag.AnswerAsync(userMessage, vendor, session.Metadata.GetValueOrDefault("buyer-context") ?? BuyerConversation.PromptContext(session, null), ct);
         logger.LogInformation("RAG mode={Mode} llm={Llm} citations={Count} session={SessionId}",
@@ -93,7 +113,7 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
 
     private static string? DetectVendor(string message)
     {
-        var lower = message.ToLowerInvariant();
+        var lower = ProductNames.Canonical(message).ToLowerInvariant();
         if (lower.Contains("salesforce") || lower.Contains("agentforce") || lower.Contains("sales cloud"))
         {
             return "salesforce";

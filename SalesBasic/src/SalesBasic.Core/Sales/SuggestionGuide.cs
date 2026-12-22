@@ -10,8 +10,8 @@ public static class SuggestionGuide
 {
     public static IReadOnlyList<string> Welcome() =>
     [
-        "What is Agentforce?",
-        "How does Planview work with Salesforce?",
+        "What is AG ONE Safe?",
+        "What does AG ONE Hire do?",
         "Book a meeting"
     ];
 
@@ -60,7 +60,7 @@ public static class SuggestionGuide
 
     private static List<string> Follow(string question)
     {
-        var q = question.ToLowerInvariant();
+        var q = ProductNames.Canonical(question).ToLowerInvariant();
         if (q.Contains("agentforce"))
         {
             return ["How is Agentforce priced?", "What should we buy?", "Book a meeting"];
@@ -86,7 +86,12 @@ public static class SuggestionGuide
             return ["What is Agentforce?", "What should we buy?", "Book a meeting"];
         }
 
-        return ["What is Agentforce?", "How does Planview work with Salesforce?", "Book a meeting"];
+        if (q.Contains("ag one") || q.Contains("marketplace") || q.Contains("safe") || q.Contains("hire") || q.Contains("learn"))
+        {
+            return ["What should we buy?", "Book a meeting", "Talk to sales"];
+        }
+
+        return ["What is AG ONE Safe?", "What is Agentforce?", "Book a meeting"];
     }
 
     private static string? DealNudge(ConversationSession session)

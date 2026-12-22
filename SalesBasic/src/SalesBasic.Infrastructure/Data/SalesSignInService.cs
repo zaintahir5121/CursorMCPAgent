@@ -34,19 +34,29 @@ public sealed class SalesSignInService(IServiceScopeFactory scopes, IOptions<Sal
                 return new SalesPrincipal(user.Email, user.DisplayName, user.Role);
             }
 
+            if (MatchesDevLogin(normalized, password))
+            {
+                return new SalesPrincipal(normalized, "Sales Basic demo", "Admin");
+            }
+
             return null;
         }
 
-        var dev = options.Value;
-        if (dev.AllowDevLogin
-            && string.Equals(normalized, dev.DevAdminEmail.Trim(), StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrEmpty(dev.DevAdminPassword)
-            && password == dev.DevAdminPassword)
+        if (MatchesDevLogin(normalized, password))
         {
-            return new SalesPrincipal(normalized, "SalesBasic seller", "Admin");
+            return new SalesPrincipal(normalized, "Sales Basic demo", "Admin");
         }
 
         return null;
+    }
+
+    private bool MatchesDevLogin(string normalized, string password)
+    {
+        var dev = options.Value;
+        return dev.AllowDevLogin
+               && string.Equals(normalized, dev.DevAdminEmail.Trim(), StringComparison.OrdinalIgnoreCase)
+               && !string.IsNullOrEmpty(dev.DevAdminPassword)
+               && password == dev.DevAdminPassword;
     }
 
     public async Task RememberEntraUserAsync(string email, string displayName, string? objectId, CancellationToken ct = default)
@@ -171,6 +181,13 @@ public static class SalesDatabaseBootstrap
         if (options.AllowDevLogin)
         {
             await SalesUserSeeder.SeedAsync(db, options.DevAdminEmail, options.DevAdminPassword, ct);
+            var previous = await db.Users.FirstOrDefaultAsync(u => u.Email == "seller@localhost", ct);
+            if (previous is not null
+                && !string.Equals(options.DevAdminEmail.Trim(), "seller@localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                db.Users.Remove(previous);
+                await db.SaveChangesAsync(ct);
+            }
         }
     }
 }

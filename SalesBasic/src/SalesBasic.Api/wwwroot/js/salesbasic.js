@@ -45,6 +45,45 @@
     localStorage.setItem("salesbasic.boundProvider", boundProvider);
   }
 
+  const rfpUpload = document.getElementById("rfpUpload");
+  const rfpFile = document.getElementById("rfpFile");
+  const rfpStatus = document.getElementById("rfpStatus");
+  rfpUpload?.addEventListener("click", () => rfpFile?.click());
+  rfpFile?.addEventListener("change", async () => {
+    const file = rfpFile.files && rfpFile.files[0];
+    rfpFile.value = "";
+    if (!file || busy) return;
+    if (!sessionId) await startConversation();
+    if (!sessionId) return;
+    setBusy(true, "Reading the requirement…");
+    if (rfpStatus) rfpStatus.textContent = "Reading " + file.name;
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/chat/" + encodeURIComponent(sessionId) + "/rfp", {
+        method: "POST",
+        credentials: "include",
+        body
+      });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        appendMessage("assistant", data.message || "That requirement could not be read. Please upload a PDF, Word, or text file.");
+        return;
+      }
+      appendMessage("assistant", data.reply, data.agent, data);
+      renderQuickReplies(data.quickReplies || []);
+      if (rfpStatus) rfpStatus.textContent = file.name;
+    } catch {
+      appendMessage("assistant", "That requirement could not be uploaded. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  });
+
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -72,12 +111,29 @@
     }).catch(() => {});
   }
 
+  const viewToggle = document.getElementById("viewToggle");
+  function applyView(view) {
+    const next = view === "panel" ? "panel" : "full";
+    document.body.dataset.view = next;
+    localStorage.setItem("salesbasic.view", next);
+    if (viewToggle) {
+      viewToggle.textContent = next === "full" ? "Panel view" : "Full page";
+      viewToggle.setAttribute("aria-pressed", next === "full" ? "true" : "false");
+    }
+  }
+  applyView(localStorage.getItem("salesbasic.view") || "full");
+  viewToggle?.addEventListener("click", () => {
+    applyView(document.body.dataset.view === "full" ? "panel" : "full");
+    const thread = document.getElementById("messages");
+    if (thread) requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
+  });
+
   document.getElementById("newChat")?.addEventListener("click", async () => {
     if (busy) return;
     localStorage.removeItem("salesbasic.sessionId");
     sessionId = null;
     started = false;
-    messages.innerHTML = "";
+    clearMessages();
     renderQuickReplies([]);
     await boot();
   });
@@ -184,8 +240,8 @@
       paintDeal(data);
       paintPlay(data);
       if (data.resumed && Array.isArray(data.history) && data.history.length) {
-        messages.innerHTML = "";
-        data.history.forEach((item) => appendMessage(item.role, item.content, item.agent));
+        clearMessages();
+        data.history.forEach((item) => appendMessage(item.role, item.content, item.agent, item.diagram ? { diagram: item.diagram } : undefined));
       } else {
         appendMessage("assistant", data.reply, data.agent, data);
       }
@@ -233,6 +289,9 @@
       return;
     }
 
+    if (document.body.classList.contains("agent-open")) {
+      document.body.dataset.callAsked = "1";
+    }
     const quiet = !!extras.quiet;
     if (!quiet) {
       appendMessage("user", extras.display || text);
@@ -255,18 +314,18 @@
         isTrialUser: params.get("trial") === "1",
         isExistingCustomer: params.get("customer") === "1"
       };
-      const res = await fetch("/api/chat/message", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+      const data = await readChatReply(payload, (event, piece) => {
+        if (event === "status" && piece?.text) {
+          if (thinkingTimer) {
+            clearInterval(thinkingTimer);
+            thinkingTimer = null;
+          }
+          if (statusPill) statusPill.textContent = piece.text;
+          if (composerHint) composerHint.textContent = piece.text;
+          const label = thinkingEl?.querySelector(".thinking-label");
+          if (label) label.textContent = piece.text;
+        }
       });
-      if (res.status === 401) {
-        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
-        return;
-      }
-      if (!res.ok) throw new Error("message failed");
-      const data = await res.json();
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
       rememberBuyer(data);
@@ -277,6 +336,11 @@
       paintSurvey(data);
       if (!quiet || (data.reply && data.reply.trim())) {
         appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
+      }
+      if (data.meeting) {
+        document.querySelectorAll(".meet-calendar button").forEach((btn) => {
+          btn.disabled = true;
+        });
       }
       if (!quiet) {
         const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
@@ -289,11 +353,65 @@
         started = false;
       }
     } catch (err) {
+      call.interrupt();
       appendMessage("assistant", "Something went wrong sending that message.");
       console.error(err);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readChatReply(payload, onEvent) {
+    const streamRes = await fetch("/api/chat/message/stream", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(payload)
+    });
+    if (streamRes.status === 401) {
+      location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("signed out");
+    }
+    if (streamRes.ok && streamRes.body) {
+      const reader = streamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let donePayload = null;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for (const frame of frames) {
+          let eventName = "message";
+          let dataLine = "";
+          for (const line of frame.split("\n")) {
+            if (line.startsWith("event:")) eventName = line.slice(6).trim();
+            else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+          }
+          if (!dataLine) continue;
+          const piece = JSON.parse(dataLine);
+          if (eventName === "done") donePayload = piece;
+          else if (eventName === "error") throw new Error(piece.text || "message failed");
+          else onEvent(eventName, piece);
+        }
+      }
+      if (donePayload) return donePayload;
+    }
+
+    const res = await fetch("/api/chat/message", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.status === 401) {
+      location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("signed out");
+    }
+    if (!res.ok) throw new Error("message failed");
+    return res.json();
   }
 
   function isConnectChip(lower) {
@@ -305,7 +423,7 @@
 
   function updateStatus(data) {
     if (!statusPill) return;
-    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "BookMeeting", "LiveHandoff", "Nurture", "Deflect", "ClosedWonPath"]);
+    const goal = enumLabel(data.activeGoal, ["Engage", "Qualify", "Recommend", "Book meeting", "Live handoff", "Nurture", "Deflect", "Closed"]);
     const rawQual = data.qualification?.status ?? data.prospect?.qualification ?? "Unknown";
     const qual = enumLabel(rawQual, ["Unknown", "Gathering", "Qualified", "Nurture", "Disqualified"]);
     statusBeforeBusy = `${goal} · ${qual}${data.vipAlert ? " · VIP" : ""}`;
@@ -314,7 +432,11 @@
 
   function enumLabel(value, names) {
     if (typeof value === "number" && names[value] != null) return names[value];
-    if (typeof value === "string" && value.length) return value;
+    if (typeof value === "string" && value.length) {
+      const compact = value.replace(/\s+/g, "").toLowerCase();
+      const match = names.find((name) => name.replace(/\s+/g, "").toLowerCase() === compact);
+      return match || value;
+    }
     return names[0] || "Unknown";
   }
 
@@ -342,6 +464,10 @@
 
   function paintPlay() {
     // Deal-room gaps are suggested as chips when a company is on the deal, not as side buttons.
+  }
+
+  function clearMessages() {
+    messages.innerHTML = "";
   }
 
   function paintSurvey(data) {
@@ -466,6 +592,44 @@
     appendMessage("assistant", "Saved. This survey will use these steps the next time that kind of question comes up.", "survey");
   }
 
+  function renderCalendar(slots) {
+    const wrap = document.createElement("div");
+    wrap.className = "meet-calendar";
+    const head = document.createElement("div");
+    head.className = "meet-calendar-head";
+    head.textContent = "Sales team calendar";
+    wrap.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "meet-calendar-grid";
+    const days = new Map();
+    slots.forEach((slot) => {
+      const when = new Date(slot.startUtc);
+      const key = when.toDateString();
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(slot);
+    });
+    days.forEach((daySlots) => {
+      const col = document.createElement("div");
+      col.className = "meet-day";
+      const label = document.createElement("strong");
+      const day = new Date(daySlots[0].startUtc);
+      label.textContent = day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      col.appendChild(label);
+      daySlots.forEach((slot) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-card";
+        const when = new Date(slot.startUtc);
+        btn.textContent = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        btn.addEventListener("click", () => sendMessage(slot.label, { display: btn.textContent + ", " + label.textContent }));
+        col.appendChild(btn);
+      });
+      grid.appendChild(col);
+    });
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
   function appendMessage(role, content, agent, data) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
@@ -478,19 +642,12 @@
     const body = document.createElement("div");
     body.innerHTML = formatMarkdown(content);
     el.appendChild(body);
+    if (role === "assistant" && data?.diagram) {
+      el.appendChild(renderDiagram(data.diagram));
+    }
 
     if (data?.meetingSlots?.length) {
-      const slotWrap = document.createElement("div");
-      slotWrap.className = "slot-cards";
-      data.meetingSlots.forEach((slot) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "slot-card";
-        btn.textContent = slot.label;
-        btn.addEventListener("click", () => sendMessage(slot.label));
-        slotWrap.appendChild(btn);
-      });
-      el.appendChild(slotWrap);
+      el.appendChild(renderCalendar(data.meetingSlots));
     }
 
     const actions = data?.connectActions || data?.ConnectActions;
@@ -525,7 +682,9 @@
     if (data?.guideUrl || data?.GuideUrl) {
       const link = document.createElement("p");
       link.style.margin = "10px 0 0";
-      link.innerHTML = `<a href="${escapeHtml(data.guideUrl || data.GuideUrl)}" target="_blank" rel="noopener">Open production connect guide →</a>`;
+      const guide = data.guideUrl || data.GuideUrl;
+      const guideLabel = String(guide).includes("buyer-guide") ? "Open the buyer guide →" : "Open production connect guide →";
+      link.innerHTML = `<a href="${escapeHtml(guide)}" target="_blank" rel="noopener">${guideLabel}</a>`;
       el.appendChild(link);
     }
 
@@ -546,6 +705,10 @@
           openConnectDialog(lower.includes("planview") ? "Planview" : "Salesforce", {
             customerKey: boundCustomerKey || "my-org"
           });
+          return;
+        }
+        if (lower.includes("buyer guide")) {
+          window.open("/buyer-guide.html", "_blank", "noopener");
           return;
         }
         sendMessage(label);
@@ -616,6 +779,40 @@
       thinkingEl.remove();
       thinkingEl = null;
     }
+  }
+
+  function renderDiagram(diagram) {
+    const wrap = document.createElement("figure");
+    wrap.className = "sales-diagram";
+    const title = document.createElement("figcaption");
+    title.textContent = diagram.title || "Diagram";
+    wrap.appendChild(title);
+    const flow = document.createElement("div");
+    flow.className = "sales-diagram-flow";
+    (diagram.nodes || []).forEach((node, index) => {
+      if (index > 0) {
+        const arrow = document.createElement("span");
+        arrow.className = "sales-diagram-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "→";
+        flow.appendChild(arrow);
+      }
+      const box = document.createElement("div");
+      box.className = "sales-diagram-node";
+      const label = document.createElement("strong");
+      label.textContent = node.label || "";
+      const detail = document.createElement("span");
+      detail.textContent = node.detail || "";
+      box.append(label, detail);
+      flow.appendChild(box);
+    });
+    wrap.appendChild(flow);
+    if (diagram.caption) {
+      const caption = document.createElement("p");
+      caption.textContent = diagram.caption;
+      wrap.appendChild(caption);
+    }
+    return wrap;
   }
 
   function formatMarkdown(text) {
@@ -725,6 +922,7 @@
     const face = document.getElementById("agentFace");
     const stage = document.getElementById("agentStage");
     const stateLabel = document.getElementById("agentState");
+    const liveLabel = document.getElementById("agentLive");
     const talkBtn = document.getElementById("talkAgent");
     const endBtn = document.getElementById("callEnd");
     const ctx = stage?.getContext("2d");
@@ -733,13 +931,41 @@
     scratch.height = 1152;
     const sctx = scratch.getContext("2d");
     const photo = new Image();
-    photo.src = "/assets/call-avatar.jpg";
+    photo.src = "/assets/agent-rest.jpg";
+    const poses = {
+      rest: photo,
+      explain: new Image(),
+      present: new Image(),
+      greet: new Image(),
+      emphasize: new Image()
+    };
+    poses.explain.src = "/assets/agent-explain.jpg";
+    poses.present.src = "/assets/agent-present.jpg";
+    poses.greet.src = "/assets/agent-greet.jpg";
+    poses.emphasize.src = "/assets/agent-emphasize.jpg";
+    const blinkFrame = new Image();
+    blinkFrame.src = "/assets/agent-rest-blink.jpg";
     const talk = { ee: new Image(), ah: new Image(), oh: new Image() };
-    talk.ee.src = "/assets/agent-ee.jpg";
-    talk.ah.src = "/assets/agent-ah.jpg";
-    talk.oh.src = "/assets/agent-oh.jpg";
+    talk.ee.src = "/assets/agent-rest-ee.jpg";
+    talk.ah.src = "/assets/agent-rest-ah.jpg";
+    talk.oh.src = "/assets/agent-rest-oh.jpg";
     photo.onload = () => { paintFace(); ensureLoop(); };
+    Object.values(poses).forEach((frame) => { if (frame !== photo) frame.onload = () => paintFace(); });
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    let gestureFrom = "rest";
+    let gestureTo = "rest";
+    let gestureMix = 1;
+    let gestureWord = "";
+    let gestureSince = 0;
+    const avatarVideo = document.getElementById("agentAvatar");
+    const avatarAudio = document.getElementById("agentAvatarAudio");
+    let avatarReady = false;
+    let avatarFailed = false;
+    let avatarStarting = null;
+    let avatarSynthesizer = null;
+    let avatarPeer = null;
     Object.values(talk).forEach((frame) => { frame.onload = () => paintFace(); });
+    blinkFrame.onload = () => paintFace();
     let blinkUntil = 0;
     let nextBlink = performance.now() + 2400;
     let open = false;
@@ -774,13 +1000,39 @@
     let audioCtx = null;
     let analyser = null;
     let audioLevel = 0;
+    let azureListen = false;
+    let azureRec = null;
+    let listenTicket = null;
+    let listenTicketAt = 0;
+    let captionRec = null;
+    let micCtx = null;
+    let decodeCtx = null;
+    let speechQueue = [];
+    let speechOpen = false;
+    let queuedLines = new Set();
+    let holdAppendSpeak = false;
+    const speechPrefetch = new Map();
     const levelBuf = new Uint8Array(256);
-    const greeting = "Hi. I'm Sales Basic, the A G One sales agent. Ask me about Salesforce, Planview, what to buy, or a meeting.";
+    const greeting = "Hello, I am Sales Basic. I can help with the marketplace, Planview, or Salesforce.";
 
     function setMode(mode) {
       if (face) face.dataset.mode = mode;
       panel?.classList.toggle("is-speaking", mode === "speaking");
       if (stateLabel) stateLabel.textContent = mode === "speaking" ? "Speaking" : mode === "listening" || mode === "thinking" ? (mode === "thinking" ? "Thinking" : "Listening") : "Ready";
+      const stage = document.getElementById("talkStageCopy");
+      const title = document.getElementById("talkStageTitle");
+      const detail = document.getElementById("talkStageDetail");
+      const connecting = open && (mode === "idle" || mode === "thinking");
+      if (stage) stage.hidden = !connecting;
+      if (title && detail) {
+        if (mode === "thinking") {
+          title.textContent = "Sales Basic is checking the answer";
+          detail.textContent = "One moment";
+        } else {
+          title.textContent = "Connecting you to Sales Basic";
+          detail.textContent = "Joining audio";
+        }
+      }
     }
 
     function shapeFor(text, index) {
@@ -802,10 +1054,82 @@
       return talk.ee;
     }
 
+    function spokenWord(text, index) {
+      const source = text || "";
+      if (!source) return "";
+      let start = Math.max(0, Math.min(source.length - 1, index || 0));
+      while (start > 0 && /[A-Za-z0-9]/.test(source[start - 1])) start -= 1;
+      let end = start;
+      while (end < source.length && /[A-Za-z0-9]/.test(source[end])) end += 1;
+      return source.slice(start, end).toLowerCase();
+    }
+
+    function gestureForWord(word) {
+      if (!word) return "explain";
+      if (/^(hi|hello|hey|welcome|thanks|thank|goodbye|bye)$/.test(word)) return "greet";
+      if (/^(planview|salesforce|marketplace|market|safe|hire|learn|product|sales|ag|one)$/.test(word)) return "present";
+      if (/^(important|recommend|should|must|first|next|note|please|key|remember|start)$/.test(word)) return "emphasize";
+      return "explain";
+    }
+
+    function ease(value) {
+      const t = Math.max(0, Math.min(1, value));
+      return t * t * (3 - 2 * t);
+    }
+
+    function updateGesture() {
+      const word = speaking ? spokenWord(lips.text, lips.index) : "";
+      const wanted = reduceMotion || !speaking ? "rest" : gestureForWord(word);
+      if (word !== gestureWord) gestureWord = word;
+      const now = performance.now();
+      const holding = speaking && wanted !== gestureTo && now - gestureSince < 1500 && gestureTo !== "rest";
+      if (wanted !== gestureTo && !holding) {
+        gestureFrom = gestureMix > 0.45 ? gestureTo : gestureFrom;
+        gestureTo = wanted;
+        gestureMix = reduceMotion ? 1 : 0;
+        gestureSince = now;
+      }
+      gestureMix = Math.min(1, gestureMix + (reduceMotion ? 1 : 0.045));
+      if (gestureMix >= 0.995) {
+        gestureFrom = gestureTo;
+        gestureMix = 1;
+      }
+      if (face) face.dataset.gesture = gestureMix < 0.98 ? gestureFrom : gestureTo;
+    }
+
+    function drawPose(name, alpha) {
+      const frame = poses[name] || poses.rest;
+      if (!frame?.complete || !frame.naturalWidth || alpha < 0.02) return;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(frame, 0, 0, 864, 1152);
+      ctx.globalAlpha = 1;
+    }
+
+    function stampHead() {
+      if (!sctx || !photo.complete || !photo.naturalWidth) return;
+      const cx = 432;
+      const cy = 292;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = "source-over";
+      sctx.globalAlpha = 1;
+      sctx.clearRect(0, 0, 864, 1152);
+      sctx.drawImage(photo, 0, 0, 864, 1152);
+      sctx.save();
+      sctx.globalCompositeOperation = "destination-in";
+      const mask = sctx.createRadialGradient(cx, cy, 150, cx, cy, 248);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.72, "rgba(0,0,0,0.96)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      sctx.fillStyle = mask;
+      sctx.fillRect(cx - 280, cy - 300, 560, 560);
+      sctx.restore();
+      ctx.drawImage(scratch, 0, 0);
+    }
+
     function stampMouth(src, alpha) {
       if (!sctx || !src || alpha < 0.04 || !src.complete || !src.naturalWidth) return;
-      const cx = 432;
-      const cy = 456;
+      const cx = 456;
+      const cy = 332;
       sctx.setTransform(1, 0, 0, 1, 0, 0);
       sctx.globalCompositeOperation = "source-over";
       sctx.globalAlpha = 1;
@@ -813,15 +1137,15 @@
       sctx.drawImage(src, 0, 0, 864, 1152);
       sctx.save();
       sctx.translate(cx, cy);
-      sctx.scale(1.45, 0.78);
+      sctx.scale(1.35, 0.82);
       sctx.translate(-cx, -cy);
       sctx.globalCompositeOperation = "destination-in";
-      const mask = sctx.createRadialGradient(cx, cy, 18, cx, cy, 74);
+      const mask = sctx.createRadialGradient(cx, cy, 14, cx, cy, 58);
       mask.addColorStop(0, "rgba(0,0,0,1)");
       mask.addColorStop(0.55, "rgba(0,0,0,0.92)");
       mask.addColorStop(1, "rgba(0,0,0,0)");
       sctx.fillStyle = mask;
-      sctx.fillRect(cx - 160, cy - 160, 320, 320);
+      sctx.fillRect(cx - 120, cy - 120, 240, 240);
       sctx.restore();
       ctx.globalAlpha = alpha;
       ctx.drawImage(scratch, 0, 0);
@@ -830,23 +1154,55 @@
 
     function paintFace() {
       if (!ctx || !photo.complete || !photo.naturalWidth) return;
+      updateGesture();
+      const t = performance.now() / 1000;
+      const energy = speaking && !reduceMotion ? 0.55 + Math.min(0.45, audioLevel * 4) : 0.22;
+      const breath = reduceMotion ? 0 : Math.sin(t * (speaking ? 1.7 : 1.15)) * (speaking ? 9 : 6) * energy;
+      const drift = reduceMotion ? 0 : Math.sin(t * 0.62) * (speaking ? 5 : 3);
+      const lean = reduceMotion ? 0 : Math.sin(t * 0.7) * (speaking ? 0.012 : 0.005);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, 864, 1152);
-      ctx.drawImage(photo, 0, 0, 864, 1152);
+      ctx.save();
+      ctx.translate(432 + drift, 700 + breath);
+      ctx.rotate(lean);
+      ctx.translate(-432, -700);
+      const poseMix = ease(gestureMix);
+      drawPose(poseMix >= 0.995 ? gestureTo : gestureFrom, 1);
+      if (poseMix < 0.995 && gestureTo !== gestureFrom) drawPose(gestureTo, poseMix);
+      stampHead();
+      paintEyes(performance.now());
       if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
       stampMouth(frameFor(viseme), visemeMix);
-      if (performance.now() < blinkUntil) paintBlink();
+      ctx.restore();
     }
 
-    function paintBlink() {
-      if (!ctx) return;
-      ctx.fillStyle = "rgba(196, 150, 128, 0.96)";
-      for (const eye of [[366, 304], [510, 298]]) {
-        ctx.beginPath();
-        ctx.ellipse(eye[0], eye[1], 28, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
+    function stampEyes(src, alpha) {
+      if (!ctx || !sctx || !src?.complete || !src.naturalWidth || alpha < 0.04) return;
+      for (const eye of [[396, 232], [492, 230]]) {
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalCompositeOperation = "source-over";
+        sctx.globalAlpha = 1;
+        sctx.clearRect(0, 0, 864, 1152);
+        sctx.drawImage(src, 0, 0, 864, 1152);
+        sctx.save();
+        sctx.globalCompositeOperation = "destination-in";
+        const mask = sctx.createRadialGradient(eye[0], eye[1], 8, eye[0], eye[1], 28);
+        mask.addColorStop(0, "rgba(0,0,0,1)");
+        mask.addColorStop(0.62, "rgba(0,0,0,0.92)");
+        mask.addColorStop(1, "rgba(0,0,0,0)");
+        sctx.fillStyle = mask;
+        sctx.fillRect(eye[0] - 40, eye[1] - 32, 80, 64);
+        sctx.restore();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(scratch, 0, 0);
+        ctx.globalAlpha = 1;
       }
+    }
+
+    function paintEyes(now) {
+      if (reduceMotion) return;
+      if (now < blinkUntil) stampEyes(blinkFrame, 1);
     }
 
     function readAudioLevel() {
@@ -892,8 +1248,8 @@
       loopOn = true;
       const frame = (now) => {
         if (now > nextBlink) {
-          blinkUntil = now + 180;
-          nextBlink = now + 2200 + Math.random() * 2600;
+          blinkUntil = now + 160;
+          nextBlink = now + 2800 + Math.random() * 3200;
         }
         renderMouth(now);
         requestAnimationFrame(frame);
@@ -903,6 +1259,10 @@
 
     function setCaption(text) {
       if (face && text) face.setAttribute("aria-label", text);
+      if (!liveLabel) return;
+      const shown = String(text || "").trim().replace(/\bA G One\b/gi, "AG ONE");
+      liveLabel.hidden = !shown;
+      liveLabel.textContent = shown;
     }
 
     function voiceScore(item) {
@@ -946,10 +1306,24 @@
       try { if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); } catch { /* already stopped */ }
       mediaRec = null;
       try { rec?.abort(); } catch { try { rec?.stop(); } catch { /* already stopped */ } }
+      try { captionRec?.abort(); } catch { try { captionRec?.stop(); } catch { /* already stopped */ } }
+      if (azureRec) {
+        const active = azureRec;
+        azureRec = null;
+        try {
+          active.stopContinuousRecognitionAsync(() => active.close(), () => active.close());
+        } catch {
+          try { active.close(); } catch { /* already closed */ }
+        }
+      }
     }
 
     function startListen() {
-      if (!open || muted || busy) return;
+      if (!open || muted || busy || listening) return;
+      if (azureListen) {
+        startAzureListen();
+        return;
+      }
       if (neuralListen) {
         startNeuralListen();
         return;
@@ -1058,6 +1432,7 @@
         const data = await res.json();
         neuralReady = !!data.tts;
         neuralListen = !!data.stt;
+        azureListen = data.sttProvider === "azure-speech" && !!window.SpeechSDK;
       } catch {
         neuralReady = false;
         neuralListen = false;
@@ -1095,11 +1470,93 @@
 
     async function blobToWav(blob) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx({ sampleRate: 16000 });
-      const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
-      const wav = encodeWav(audio);
-      await ctx.close();
-      return wav;
+      decodeCtx = decodeCtx || new Ctx({ sampleRate: 16000 });
+      if (decodeCtx.state === "suspended") await decodeCtx.resume();
+      const audio = await decodeCtx.decodeAudioData(await blob.arrayBuffer());
+      return encodeWav(audio);
+    }
+
+    async function ensureListenTicket() {
+      if (listenTicket && Date.now() - listenTicketAt < 8 * 60 * 1000) return listenTicket;
+      const res = await fetch("/api/speech/listen-ticket", { credentials: "include" });
+      if (!res.ok) return null;
+      listenTicket = await res.json();
+      listenTicketAt = Date.now();
+      return listenTicket?.token ? listenTicket : null;
+    }
+
+    function startCaptionListen() {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Rec) return;
+      if (!captionRec) {
+        captionRec = new Rec();
+        captionRec.continuous = true;
+        captionRec.interimResults = true;
+        captionRec.onresult = (ev) => {
+          if (!listening || speaking) return;
+          let text = "";
+          for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0]?.transcript || "";
+          const live = text.trim();
+          if (live) setCaption(live);
+        };
+        captionRec.onend = () => {
+          if (!listening || speaking || azureListen) return;
+          try { captionRec.start(); } catch { /* already running */ }
+        };
+      }
+      captionRec.lang = speechLocale();
+      try { captionRec.start(); } catch { /* mic may already belong to the recorder */ }
+    }
+
+    async function startAzureListen() {
+      if (!window.SpeechSDK || listening) return;
+      listening = true;
+      setMode("listening");
+      setCaption("Listening");
+      try {
+        const ticket = await ensureListenTicket();
+        if (!ticket || !listening) throw new Error("ticket");
+        const sdk = window.SpeechSDK;
+        const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(ticket.token, ticket.region);
+        speechConfig.speechRecognitionLanguage = speechLocale();
+        const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
+        const recognizer = new sdk.SpeechRecognizer(speechConfig, audioConfig);
+        azureRec = recognizer;
+        recognizer.recognizing = (_sender, ev) => {
+          const live = String(ev.result?.text || "").trim();
+          if (live && listening && !speaking) setCaption(live);
+        };
+        recognizer.recognized = (_sender, ev) => {
+          if (!listening || busy || speaking) return;
+          if (ev.result?.reason !== sdk.ResultReason.RecognizedSpeech) return;
+          const said = String(ev.result.text || "").trim().replace(/\s+/g, " ");
+          if (said.length < 2) return;
+          const key = said.toLowerCase();
+          const now = Date.now();
+          if (key === lastSent && now - lastSentAt < 4000) return;
+          lastSent = key;
+          lastSentAt = now;
+          setCaption(said);
+          sendMessage(said, { display: said });
+        };
+        recognizer.canceled = () => {
+          if (!listening) return;
+          azureListen = false;
+          listening = false;
+          azureRec = null;
+          try { recognizer.close(); } catch { /* already closed */ }
+          if (open && !muted && !busy) startListen();
+        };
+        await recognizer.startContinuousRecognitionAsync();
+      } catch {
+        azureListen = false;
+        listening = false;
+        if (azureRec) {
+          try { azureRec.close(); } catch { /* ignore */ }
+          azureRec = null;
+        }
+        if (open && !muted && !busy) startListen();
+      }
     }
 
     async function startNeuralListen() {
@@ -1119,24 +1576,26 @@
       micChunks = [];
       setMode("listening");
       setCaption("Listening");
+      startCaptionListen();
       const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
       mediaRec = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
       mediaRec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size) micChunks.push(ev.data);
       };
       mediaRec.onstop = () => finishNeuralListen();
-      mediaRec.start();
+      mediaRec.start(120);
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      const watchCtx = new Ctx();
-      const source = watchCtx.createMediaStreamSource(micStream);
-      const meter = watchCtx.createAnalyser();
+      micCtx = micCtx || new Ctx();
+      if (micCtx.state === "suspended") micCtx.resume().catch(() => {});
+      const source = micCtx.createMediaStreamSource(micStream);
+      const meter = micCtx.createAnalyser();
       meter.fftSize = 512;
       source.connect(meter);
       const buf = new Uint8Array(meter.fftSize);
       const started = performance.now();
       const tick = () => {
         if (!listening || !mediaRec) {
-          watchCtx.close().catch(() => {});
+          try { source.disconnect(); } catch { /* already stopped */ }
           return;
         }
         meter.getByteTimeDomainData(buf);
@@ -1153,18 +1612,18 @@
         if (!speaking && rms > 0.045) {
           heardSpeech = true;
           quietSince = 0;
-          setCaption("Listening");
+          if (liveLabel?.hidden || liveLabel?.textContent === "Listening") setCaption("Listening");
         } else if (heardSpeech && !speaking) {
           quietSince = quietSince || now;
-          if (now - quietSince > 850) {
+          if (now - quietSince > 420) {
             try { mediaRec.stop(); } catch { /* already stopped */ }
-            watchCtx.close().catch(() => {});
+            try { source.disconnect(); } catch { /* already stopped */ }
             return;
           }
         }
         if (now - started > 12000) {
           try { mediaRec.stop(); } catch { /* already stopped */ }
-          watchCtx.close().catch(() => {});
+          try { source.disconnect(); } catch { /* already stopped */ }
           return;
         }
         micWatch = requestAnimationFrame(tick);
@@ -1208,11 +1667,105 @@
       requestAnimationFrame(tick);
     }
 
+    function stopAvatarSpeech() {
+      if (!avatarSynthesizer || typeof avatarSynthesizer.stopSpeakingAsync !== "function") return;
+      try { avatarSynthesizer.stopSpeakingAsync(() => {}, () => {}); } catch { /* ignore */ }
+    }
+
+    function closeAvatar() {
+      avatarReady = false;
+      stopAvatarSpeech();
+      try { avatarSynthesizer?.close(); } catch { /* ignore */ }
+      avatarSynthesizer = null;
+      try { avatarPeer?.close(); } catch { /* ignore */ }
+      avatarPeer = null;
+      if (avatarVideo) {
+        avatarVideo.hidden = true;
+        avatarVideo.srcObject = null;
+      }
+      if (face) face.dataset.avatar = "portrait";
+    }
+
+    async function ensureAvatar() {
+      if (avatarReady) return true;
+      if (avatarFailed || !window.SpeechSDK || !avatarVideo) return false;
+      if (avatarStarting) return avatarStarting;
+      avatarStarting = (async () => {
+        const res = await fetch("/api/speech/avatar-ticket", { credentials: "include" });
+        if (!res.ok) throw new Error("avatar-ticket");
+        const ticket = await res.json();
+        const sdk = window.SpeechSDK;
+        const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(ticket.token, ticket.region);
+        speechConfig.speechSynthesisVoiceName = ticket.voice || "en-US-AvaNeural";
+        const avatarConfig = new sdk.AvatarConfig(ticket.character || "lisa", ticket.style || "casual-sitting");
+        avatarPeer = new RTCPeerConnection({
+          iceServers: [{
+            urls: ticket.iceUrls,
+            username: ticket.iceUsername,
+            credential: ticket.iceCredential
+          }]
+        });
+        avatarPeer.ontrack = (event) => {
+          if (event.track.kind === "video") {
+            avatarVideo.srcObject = event.streams[0];
+            avatarVideo.hidden = false;
+            avatarVideo.play().catch(() => {});
+          }
+          if (event.track.kind === "audio" && avatarAudio) {
+            avatarAudio.srcObject = event.streams[0];
+            avatarAudio.play().catch(() => {});
+          }
+        };
+        avatarPeer.addTransceiver("video", { direction: "sendrecv" });
+        avatarPeer.addTransceiver("audio", { direction: "sendrecv" });
+        avatarSynthesizer = new sdk.AvatarSynthesizer(speechConfig, avatarConfig);
+        const started = await avatarSynthesizer.startAvatarAsync(avatarPeer);
+        if (started.reason !== sdk.ResultReason.SynthesizingAudioCompleted && started.reason !== sdk.ResultReason.Canceled) {
+          // startAvatarAsync resolves when the connection is up; a canceled result is a failure.
+        }
+        if (started.reason === sdk.ResultReason.Canceled) throw new Error("avatar-start");
+        const videoReady = await new Promise((resolve) => {
+          const startedAt = performance.now();
+          const tick = () => {
+            if (avatarVideo.srcObject && avatarVideo.videoWidth > 0) {
+              resolve(true);
+              return;
+            }
+            if (performance.now() - startedAt > 8000) {
+              resolve(false);
+              return;
+            }
+            requestAnimationFrame(tick);
+          };
+          tick();
+        });
+        if (!videoReady) throw new Error("avatar-video");
+        avatarReady = true;
+        if (face) face.dataset.avatar = "live";
+        avatarVideo.play().catch(() => {});
+        return true;
+      })().catch(() => {
+        avatarFailed = true;
+        closeAvatar();
+        return false;
+      }).finally(() => { avatarStarting = null; });
+      return avatarStarting;
+    }
+
+    async function speakAvatar(gen, line) {
+      const ready = await ensureAvatar();
+      if (!ready || gen !== speakGen || !avatarSynthesizer) throw new Error("avatar");
+      const result = await avatarSynthesizer.speakTextAsync(line);
+      if (gen !== speakGen) return;
+      if (result.reason !== window.SpeechSDK.ResultReason.SynthesizingAudioCompleted) throw new Error("avatar-speak");
+    }
+
     function interruptSpeech() {
       speakGen += 1;
       speaking = false;
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      stopAvatarSpeech();
     }
 
     async function finishNeuralListen() {
@@ -1224,6 +1777,7 @@
         if (open && !muted && !busy) startListen();
         return;
       }
+      setCaption(liveLabel?.textContent && liveLabel.textContent !== "Listening" ? liveLabel.textContent : "Checking what you said…");
       try {
         const raw = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
         const wav = await blobToWav(raw);
@@ -1262,15 +1816,29 @@
       }
     }
 
-    async function speakNeural(gen, line) {
-      const res = await fetch("/api/speech/speak", {
+    function requestSpeech(line) {
+      if (speechPrefetch.has(line)) return speechPrefetch.get(line);
+      const pending = fetch("/api/speech/speak", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: line, language: activeLanguage(line) })
+      }).then(async (res) => {
+        if (!res.ok) throw new Error("neural-speech");
+        return res.blob();
       });
-      if (!res.ok) throw new Error("neural-speech");
-      const blob = await res.blob();
+      speechPrefetch.set(line, pending);
+      return pending;
+    }
+
+    function prefetchSpeech(line) {
+      if (!line || !neuralReady) return;
+      requestSpeech(line).catch(() => speechPrefetch.delete(line));
+    }
+
+    async function speakNeural(gen, line) {
+      const blob = await requestSpeech(line);
+      speechPrefetch.delete(line);
       if (gen !== speakGen) return;
       stopNeural();
       player = player || new Audio();
@@ -1333,9 +1901,14 @@
       if (gen !== speakGen) return;
       const line = queue.shift();
       if (!line) {
+        if (speechOpen) {
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
+          return;
+        }
         finishSpeaking(gen);
         return;
       }
+      if (queue[0]) prefetchSpeech(queue[0]);
       speaking = true;
       setMode("speaking");
       setCaption(line);
@@ -1351,6 +1924,19 @@
         const wait = Math.max(140, minHold - (performance.now() - started));
         speakTimer = setTimeout(() => sayNext(gen, queue), wait);
       };
+      if (await ensureAvatar()) {
+        try {
+          await speakAvatar(gen, line);
+          if (gen !== speakGen) return;
+          moved = true;
+          if (speakTimer) clearTimeout(speakTimer);
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
+          return;
+        } catch {
+          avatarFailed = true;
+          closeAvatar();
+        }
+      }
       const neural = await ensureSpeechStatus();
       if (gen !== speakGen) return;
       if (neural) {
@@ -1359,7 +1945,7 @@
           if (gen !== speakGen) return;
           moved = true;
           if (speakTimer) clearTimeout(speakTimer);
-          speakTimer = setTimeout(() => sayNext(gen, queue), 120);
+          speakTimer = setTimeout(() => sayNext(gen, queue), 40);
           return;
         } catch {
           neuralReady = false;
@@ -1371,6 +1957,9 @@
     function speak(text) {
       const plain = spokenText(text);
       if (!plain || !open) return;
+      speechOpen = false;
+      speechQueue = sentences(plain);
+      queuedLines = new Set(speechQueue);
       const gen = ++speakGen;
       if (speakTimer) clearTimeout(speakTimer);
       stopNeural();
@@ -1378,10 +1967,50 @@
       speaking = true;
       stopListen();
       watchBargeIn();
-      sayNext(gen, sentences(plain));
+      if (speechQueue[0]) prefetchSpeech(speechQueue[0]);
+      sayNext(gen, speechQueue);
+    }
+
+    function speakLive(text, finished) {
+      if (!open) return;
+      const plain = spokenText(text);
+      if (!plain) return;
+      let parts = sentences(plain);
+      if (!finished) {
+        const last = parts[parts.length - 1] || "";
+        if (!/[.!?۔]$/.test(last)) parts = parts.slice(0, -1);
+      }
+      if (!parts.length) {
+        speechOpen = !finished;
+        return;
+      }
+      const fresh = parts.filter((line) => !queuedLines.has(line));
+      if (!speaking && !speechQueue.length) {
+        speechOpen = !finished;
+        speechQueue = fresh.slice();
+        queuedLines = new Set(speechQueue);
+        const gen = ++speakGen;
+        if (speakTimer) clearTimeout(speakTimer);
+        stopNeural();
+        speakStartedAt = Date.now();
+        speaking = true;
+        stopListen();
+        watchBargeIn();
+        if (speechQueue[0]) prefetchSpeech(speechQueue[0]);
+        sayNext(gen, speechQueue);
+        return;
+      }
+      fresh.forEach((line) => {
+        queuedLines.add(line);
+        speechQueue.push(line);
+        prefetchSpeech(line);
+      });
+      speechOpen = !finished;
     }
 
     function closeCall() {
+      const shouldNote = document.body.dataset.callAsked === "1" && sessionId;
+      document.body.dataset.callAsked = "";
       speakGen += 1;
       if (speakTimer) clearTimeout(speakTimer);
       speakTimer = null;
@@ -1396,6 +2025,7 @@
       paintFace();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      stopAvatarSpeech();
       stopListen();
       if (micStream) {
         micStream.getTracks().forEach((track) => track.stop());
@@ -1405,9 +2035,26 @@
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "false");
         talkBtn.setAttribute("aria-label", "Speak with Sales Basic");
+        const label = talkBtn.querySelector("span");
+        if (label) label.textContent = "Speak with Sales Basic";
       }
       setMode("idle");
       lips = { text: "", index: 0, at: 0 };
+      if (shouldNote) writeCallNote();
+    }
+
+    async function writeCallNote() {
+      const id = sessionId;
+      if (!id) return;
+      try {
+        const res = await fetch("/api/chat/" + encodeURIComponent(id) + "/call-note", {
+          method: "POST",
+          credentials: "include"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.reply) appendMessage("assistant", data.reply, data.agent || "call-note", data);
+      } catch { /* the call is already closed */ }
     }
 
     function openCall() {
@@ -1418,14 +2065,21 @@
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "true");
         talkBtn.setAttribute("aria-label", "Listening. Tap to stop.");
+        const label = talkBtn.querySelector("span");
+        if (label) label.textContent = "End conversation";
       }
+      setMode("idle");
       ensureLoop();
       neuralChecked = false;
       ensureSpeechStatus().then(async () => {
-        if (neuralListen) {
+        if (!open) return;
+        if (azureListen) ensureListenTicket().catch(() => {});
+        if (neuralListen && !azureListen) {
           try { micStream = micStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
           catch { neuralListen = false; }
         }
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        if (!open) return;
         speak(greeting);
       });
     }
@@ -1482,25 +2136,34 @@
     appendMessage = function (role, content, agent, data) {
       originalAppend(role, content, agent, data);
       if (role === "assistant" && content && String(content).trim()) spokenLanguage = activeLanguage(content);
-      if (role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
+      if (!holdAppendSpeak && role === "assistant" && content && String(content).trim() && voiceOn && open) speak(content);
     };
 
     window.addEventListener("pagehide", () => {
       stopListen();
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       stopNeural();
+      closeAvatar();
     });
+
+    ensureAvatar();
 
     return {
       armVoice() { voiceOn = true; },
+      speakLive,
+      holdSpeak(on) { holdAppendSpeak = !!on; },
       interrupt() {
         speakGen += 1;
+        speechOpen = false;
+        speechQueue = [];
+        queuedLines = new Set();
         if (speakTimer) clearTimeout(speakTimer);
         speakTimer = null;
         speaking = false;
         lips = { text: "", index: 0, at: 0 };
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         stopNeural();
+        stopAvatarSpeech();
         stopListen();
       },
       hold() {

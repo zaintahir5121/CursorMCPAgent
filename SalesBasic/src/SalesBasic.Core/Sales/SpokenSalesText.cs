@@ -32,7 +32,8 @@ public static class SpokenSalesText
         var spoken = WebUtility.HtmlEncode(ForSpeech(text));
         var safeVoice = WebUtility.HtmlEncode(voice);
         var safeLocale = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(locale) ? "en-US" : locale);
-        var body = friendlyStyle
+        var hd = voice.Contains(':', StringComparison.Ordinal);
+        var body = friendlyStyle && !hd
             ? $"<mstts:express-as style=\"friendly\"><prosody rate=\"-4%\">{spoken}</prosody></mstts:express-as>"
             : $"<prosody rate=\"-4%\">{spoken}</prosody>";
         return $"<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xmlns:mstts=\"https://www.w3.org/2001/mstts\" xml:lang=\"{safeLocale}\">" +

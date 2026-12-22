@@ -190,19 +190,17 @@ public static class SalesUserSeeder
         var existing = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
         if (existing is not null)
         {
-            if (string.IsNullOrWhiteSpace(existing.PasswordHash))
-            {
-                existing.PasswordHash = PasswordHasher.Hash(password);
-                await db.SaveChangesAsync(ct);
-            }
-
+            existing.PasswordHash = PasswordHasher.Hash(password);
+            existing.DisplayName = "Sales Basic demo";
+            existing.Role = "Admin";
+            await db.SaveChangesAsync(ct);
             return;
         }
 
         db.Users.Add(new AppUserEntity
         {
             Email = normalized,
-            DisplayName = "SalesBasic seller",
+            DisplayName = "Sales Basic demo",
             PasswordHash = PasswordHasher.Hash(password),
             Role = "Admin"
         });

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using SalesBasic.Core.Abstractions;
 using SalesBasic.Core.Models;
 using SalesBasic.Core.Options;
+using SalesBasic.Core.Sales;
 using SalesBasic.Infrastructure.Connections;
 using SalesBasic.Infrastructure.Knowledge;
 
@@ -737,46 +738,86 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
                 return null;
             }
 
+            var plan = SalesUseCase.Detect(session);
             var last = session.Prospect.FullName?.Split(' ').LastOrDefault() ?? "Prospect";
             var first = session.Prospect.FullName?.Split(' ').FirstOrDefault();
             var company = session.Prospect.Company ?? "Unknown";
             var email = session.Prospect.Email;
-                var description = session.HandoffSummary
-                                  ?? session.Prospect.SalesforceContextSummary
-                                  ?? "Sales Basic, the AG ONE agent";
-
-            var lead = new Dictionary<string, object?>
+            var description = session.HandoffSummary
+                              ?? session.Prospect.SalesforceContextSummary
+                              ?? "Sales Basic, the AG ONE agent";
+            if (plan is not null)
             {
-                ["LastName"] = last,
-                ["FirstName"] = first,
-                ["Company"] = company,
-                ["Email"] = email,
-                ["LeadSource"] = "SalesBasic AI SDR",
-                ["Description"] = description
-            };
-            if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
-            {
-                lead["Description"] = description + $"\nAccountId={session.Prospect.SalesforceAccountId}";
+                description = $"{plan.Title}. {description}";
             }
 
-            var leadId = await CreateSObjectAsync(client, instance, token, "Lead", lead, ct);
+            var liveBefore = session.Metadata.GetValueOrDefault("crm-source") == "salesforce-api";
+            var leadId = liveBefore && LooksLikeSalesforceId(session.CrmLeadId, "00Q") ? session.CrmLeadId : null;
+            if (string.IsNullOrWhiteSpace(leadId) && !string.IsNullOrWhiteSpace(email))
+            {
+                leadId = await QueryIdAsync(client, instance, token,
+                    $"SELECT Id FROM Lead WHERE Email = '{Escape(email)}' AND IsConverted = false LIMIT 1", ct);
+            }
+
+            if (string.IsNullOrWhiteSpace(leadId))
+            {
+                var lead = new Dictionary<string, object?>
+                {
+                    ["LastName"] = last,
+                    ["FirstName"] = first,
+                    ["Company"] = company,
+                    ["Email"] = email,
+                    ["Phone"] = session.Prospect.Phone,
+                    ["LeadSource"] = "SalesBasic AI SDR",
+                    ["Description"] = description
+                };
+                if (string.IsNullOrWhiteSpace(session.Prospect.Phone))
+                {
+                    lead.Remove("Phone");
+                }
+                leadId = await CreateSObjectAsync(client, instance, token, "Lead", lead, ct);
+            }
+
             if (string.IsNullOrWhiteSpace(leadId))
             {
                 return null;
             }
 
-            session.Prospect.SalesforceAccountId ??= session.Prospect.SalesforceAccountId;
+            if (plan?.CreateAccount == true && string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+            {
+                session.Prospect.SalesforceAccountId = await QueryIdAsync(client, instance, token,
+                    $"SELECT Id FROM Account WHERE Name = '{Escape(company)}' LIMIT 1", ct);
+                if (string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+                {
+                    session.Prospect.SalesforceAccountId = await CreateSObjectAsync(client, instance, token, "Account",
+                        new Dictionary<string, object?> { ["Name"] = company }, ct);
+                }
+            }
+
             string? contactId = session.Prospect.SalesforceContactId;
-            var qualifiedAccount = session.Prospect.EmployeeCount is >= 500 && !string.IsNullOrWhiteSpace(company);
-            if (string.IsNullOrWhiteSpace(contactId) && (!string.IsNullOrWhiteSpace(email) || qualifiedAccount))
+            if (string.IsNullOrWhiteSpace(contactId) && !string.IsNullOrWhiteSpace(email))
+            {
+                contactId = await QueryIdAsync(client, instance, token,
+                    $"SELECT Id FROM Contact WHERE Email = '{Escape(email)}' LIMIT 1", ct);
+            }
+
+            var shouldContact = plan?.CreateContact == true
+                                || !string.IsNullOrWhiteSpace(email)
+                                || (session.Prospect.EmployeeCount is >= 500 && !string.IsNullOrWhiteSpace(company));
+            if (string.IsNullOrWhiteSpace(contactId) && shouldContact)
             {
                 var contact = new Dictionary<string, object?>
                 {
                     ["LastName"] = last,
                     ["FirstName"] = first,
                     ["Email"] = email,
+                    ["Phone"] = session.Prospect.Phone,
                     ["Description"] = "Created by Sales Basic, the AG ONE agent.\n" + description
                 };
+                if (string.IsNullOrWhiteSpace(session.Prospect.Phone))
+                {
+                    contact.Remove("Phone");
+                }
                 if (string.IsNullOrWhiteSpace(email))
                 {
                     contact.Remove("Email");
@@ -787,17 +828,70 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
                 }
 
                 contactId = await CreateSObjectAsync(client, instance, token, "Contact", contact, ct);
+            }
+
+            if (!string.IsNullOrWhiteSpace(contactId))
+            {
+                session.Prospect.SalesforceContactId = contactId;
+            }
+
+            var opportunityId = liveBefore && LooksLikeSalesforceId(session.CrmOpportunityId, "006") ? session.CrmOpportunityId : null;
+            if (plan?.CreateOpportunity == true && string.IsNullOrWhiteSpace(opportunityId)
+                && !string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+            {
+                opportunityId = await CreateSObjectAsync(client, instance, token, "Opportunity", new Dictionary<string, object?>
+                {
+                    ["Name"] = plan.OpportunityName,
+                    ["AccountId"] = session.Prospect.SalesforceAccountId,
+                    ["StageName"] = "Prospecting",
+                    ["CloseDate"] = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd"),
+                    ["Description"] = description
+                }, ct);
+            }
+
+            var taskId = session.Metadata.GetValueOrDefault("sf-task");
+            if (plan?.CreateTask == true && !(liveBefore && LooksLikeSalesforceId(taskId, "00T")))
+            {
+                var task = new Dictionary<string, object?>
+                {
+                    ["Subject"] = plan.TaskSubject,
+                    ["Status"] = "Not Started",
+                    ["Priority"] = "Normal",
+                    ["Description"] = description
+                };
                 if (!string.IsNullOrWhiteSpace(contactId))
                 {
-                    session.Prospect.SalesforceContactId = contactId;
+                    task["WhoId"] = contactId;
+                }
+                else
+                {
+                    task["WhoId"] = leadId;
+                }
+
+                if (!string.IsNullOrWhiteSpace(opportunityId))
+                {
+                    task["WhatId"] = opportunityId;
+                }
+                else if (!string.IsNullOrWhiteSpace(session.Prospect.SalesforceAccountId))
+                {
+                    task["WhatId"] = session.Prospect.SalesforceAccountId;
+                }
+
+                taskId = await CreateSObjectAsync(client, instance, token, "Task", task, ct);
+                if (!string.IsNullOrWhiteSpace(taskId))
+                {
+                    session.Metadata["sf-task"] = taskId;
                 }
             }
 
             return new CrmUpsertResult
             {
                 LeadId = leadId,
+                AccountId = session.Prospect.SalesforceAccountId,
                 ContactId = contactId,
-                OpportunityId = session.CrmOpportunityId,
+                OpportunityId = opportunityId ?? session.CrmOpportunityId,
+                TaskId = taskId,
+                UseCase = plan?.Id,
                 Status = "Synced",
                 Source = "salesforce-api",
                 PortalUrl = $"{instance}/lightning/r/Lead/{leadId}/view"
@@ -881,6 +975,36 @@ public sealed class SalesforceCustomerLookup : ISalesforceCustomerLookup
             Summary = $"Demo Salesforce {resourceKey} for `{key}`: {rows.Count} sample row(s) (AllowDemoIntegrations)."
         };
     }
+
+    private async Task<string?> QueryIdAsync(
+        HttpClient client,
+        string instance,
+        string token,
+        string soql,
+        CancellationToken ct)
+    {
+        var url = $"{instance}/services/data/v59.0/query?q={Uri.EscapeDataString(soql)}";
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var res = await client.SendAsync(req, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!doc.RootElement.TryGetProperty("records", out var records) || records.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        return records[0].TryGetProperty("Id", out var id) ? id.GetString() : null;
+    }
+
+    private static bool LooksLikeSalesforceId(string? value, string prefix) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        && value.Length is 15 or 18;
 
     private async Task<string?> CreateSObjectAsync(
         HttpClient client,
@@ -1029,8 +1153,11 @@ public sealed class HybridSalesforceConnector(
         return new CrmUpsertResult
         {
             LeadId = live.LeadId,
+            AccountId = live.AccountId ?? local.AccountId,
             ContactId = live.ContactId ?? local.ContactId,
             OpportunityId = live.OpportunityId ?? local.OpportunityId,
+            TaskId = live.TaskId ?? local.TaskId,
+            UseCase = live.UseCase ?? local.UseCase,
             Status = "Synced",
             Source = live.Source,
             PortalUrl = live.PortalUrl

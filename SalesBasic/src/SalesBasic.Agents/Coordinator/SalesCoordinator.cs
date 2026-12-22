@@ -30,6 +30,10 @@ public sealed class SalesCoordinator(
     ISurveyStore surveys,
     IBuyerMemoryStore memories,
     IOptions<SalesBasicOptions> options,
+    IReplyReviewer replyReviewer,
+    IDocumentIngester documents,
+    ICallNoteWriter callNotes,
+    IMeetingScheduler scheduler,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
     private readonly SalesBasicOptions _options = options.Value;
@@ -46,7 +50,7 @@ public sealed class SalesCoordinator(
                 var last = existing.Messages.LastOrDefault(m => string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase));
                 var resumed = ToResponse(
                     existing,
-                    last?.Content ?? "Welcome back. Ask me anything, or we can book the next step.",
+                    last?.Content ?? "Hello, welcome back. How may I help with the marketplace, Planview, or Salesforce?",
                     last?.Agent ?? "sdr",
                     last?.QuickReplies ?? SuggestionGuide.Welcome(),
                     costMonitor.Record("resume", 0, 20));
@@ -72,7 +76,7 @@ public sealed class SalesCoordinator(
             : ConversationLanguage.Welcome(welcomeLanguage, _options.CompanyName);
         if (afterHours && welcomeLanguage == "en")
         {
-            welcomeText += " The sales team is offline. I can still answer and book a time.";
+            welcomeText += " The sales team is offline. I can still help.";
         }
 
         var welcome = new ChatMessage
@@ -90,6 +94,7 @@ public sealed class SalesCoordinator(
         start.GuideUrl = null;
         start.ConnectActions = [];
         start.MemorySummary = memory?.Summary;
+        await RecordConversionsAsync(session, started: true, ct);
         return start;
     }
 
@@ -98,6 +103,64 @@ public sealed class SalesCoordinator(
         var response = await HandleTurnAsync(request, ct);
         await PersistBuyerMemoryAsync(response.SessionId, ct);
         var session = await sessions.FindAsync(response.SessionId, ct);
+        if (session is not null && ReplyReview.ShouldReview(response.Agent, session))
+        {
+            var asked = session.Messages.LastOrDefault(message => message.Role == "user")?.Content ?? request.Message;
+            var conversation = string.Join(" | ", session.Messages.TakeLast(6).Select(message => message.Role + ": " + message.Content));
+            var reviewed = await replyReviewer.ReviewAsync(
+                asked,
+                response.Reply,
+                response.Agent,
+                session.Metadata.GetValueOrDefault("language"),
+                conversation,
+                ct);
+            if (!string.IsNullOrWhiteSpace(reviewed) && !string.Equals(reviewed, response.Reply, StringComparison.Ordinal))
+            {
+                response.Reply = reviewed;
+                var last = session.Messages.LastOrDefault(message => message.Role == "assistant");
+                if (last is not null)
+                {
+                    last.Content = reviewed;
+                    await sessions.SaveAsync(session, ct);
+                }
+            }
+        }
+        if (session is not null)
+        {
+            await RecordConversionsAsync(session, started: false, ct);
+            if (!string.Equals(response.Agent, "guard", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(response.Agent, "governance", StringComparison.OrdinalIgnoreCase)
+                && !session.Metadata.ContainsKey("lead-form-open")
+                && !session.Metadata.ContainsKey("lead-ask")
+                && !session.Metadata.ContainsKey("handoff-calendar")
+                && !session.Metadata.ContainsKey("buyer-case-ask")
+                && !session.Metadata.ContainsKey("buyer-case-calendar")
+                && !string.Equals(response.Agent, "handoff", StringComparison.OrdinalIgnoreCase))
+            {
+                await ApplySalesforceUseCaseAsync(session, ct);
+            }
+        }
+
+        if (session is not null)
+        {
+            var asked = session.Messages.LastOrDefault(message => message.Role == "user")?.Content;
+            response.Diagram = SalesDiagram.For(asked, response.Agent);
+            if (string.Equals(session.Metadata.GetValueOrDefault("buyer-case"), SalesBuyerCase.Compare, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(session.Recommendation?.Title))
+            {
+                response.Diagram = SalesDiagram.For(session.Recommendation.Title, response.Agent);
+            }
+            if (response.Diagram is not null)
+            {
+                var last = session.Messages.LastOrDefault(message => message.Role == "assistant");
+                if (last is not null && last.Diagram is null)
+                {
+                    last.Diagram = response.Diagram;
+                    await sessions.SaveAsync(session, ct);
+                }
+            }
+        }
+
         response.MemorySummary = session?.Metadata.GetValueOrDefault("buyer-summary");
         if (!string.IsNullOrWhiteSpace(response.Prospect.Email) || !string.IsNullOrWhiteSpace(response.Prospect.Company))
         {
@@ -115,7 +178,10 @@ public sealed class SalesCoordinator(
         var safety = await contentSafety.EvaluateAsync(request.Message, ct);
         if (!safety.Allowed)
         {
-            var blocked = "I can't help with that request. Ask about Salesforce, Planview, booking a meeting, or sales handoff.";
+            var language = session.Metadata.GetValueOrDefault("language") ?? "en";
+            var blocked = ConversationGuard.Check(request.Message, session) is { Allowed: false } guarded
+                ? guarded.Reply
+                : ConversationGuard.UnethicalReply(language);
             session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
             session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "governance", Content = blocked });
             await sessions.SaveAsync(session, ct);
@@ -125,6 +191,19 @@ public sealed class SalesCoordinator(
             return ToResponse(session, blocked, "governance", ["Book a meeting", "Ask about Salesforce"], gov);
         }
 
+        var guard = ConversationGuard.Check(request.Message, session);
+        if (!guard.Allowed)
+        {
+            session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "guard", Content = guard.Reply });
+            session.Metadata["guard"] = guard.Reason;
+            await sessions.SaveAsync(session, ct);
+            var blockedTurn = costMonitor.Record("guard", 10, 20);
+            blockedTurn.Notes = guard.Reason;
+            return ToResponse(session, guard.Reply, "guard", SuggestionGuide.Welcome(), blockedTurn);
+        }
+
+        session.Metadata.Remove("guard");
         session.Messages.Add(new ChatMessage { Role = "user", Content = request.Message });
         await AlertSalesAsync(session, request.Message, ct);
         var surveyReply = await TrySurveyAsync(session, request, ct);
@@ -135,6 +214,36 @@ public sealed class SalesCoordinator(
 
         DiscoveryAgent.ExtractSignals(session.Prospect, request.Message);
         await LoadBuyerMemoryAsync(session, session.Prospect.Email, ct);
+
+        if (request.LeadForm is not null)
+        {
+            return await SubmitLeadFormAsync(session, request.LeadForm, ct);
+        }
+
+        if (session.Metadata.ContainsKey("lead-ask"))
+        {
+            return await ContinueLeadQuestionsAsync(session, request.Message, ct);
+        }
+
+        if (session.Metadata.ContainsKey("awaiting-handoff-phone"))
+        {
+            return await ContinuePhoneHandoffAsync(session, request.Message, ct);
+        }
+
+        if (session.Metadata.ContainsKey("handoff-calendar"))
+        {
+            return await ContinueHandoffCalendarAsync(session, request.Message, ct);
+        }
+
+        if (session.Metadata.ContainsKey("buyer-case-calendar"))
+        {
+            return await ContinueDemoCalendarAsync(session, request.Message, ct);
+        }
+
+        if (session.Metadata.ContainsKey("buyer-case-ask"))
+        {
+            return await ContinueBuyerCaseAsync(session, request.Message, ct);
+        }
         var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
@@ -190,6 +299,12 @@ public sealed class SalesCoordinator(
             return await FinalizeAgentResultAsync(session, meetingResult, ct);
         }
 
+        var buyerCase = SalesBuyerCase.Detect(request.Message);
+        if (buyerCase is not null)
+        {
+            return await StartBuyerCaseAsync(session, buyerCase, request.Message, ct);
+        }
+
         var playKind = SalesPlayAdvisor.Kind(request.Message);
         if (playKind is not null || (capturedPlay && !LooksLikeQuestion(request.Message.ToLowerInvariant())))
         {
@@ -202,40 +317,10 @@ public sealed class SalesCoordinator(
             return await HandleDealDeskAsync(session, dealKind, ct);
         }
 
-        // Live handoff / talk to sales / AM → Salesforce Lead + Contact for sales team
-        if (IsHandoffIntent(request.Message))
+        // Connect to the team: collect the details, show the calendar, then email the sales agent.
+        if (IsHandoffIntent(request.Message) || TeamsEscalation.WantsHuman(request.Message))
         {
-            if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
-            {
-                var missing = string.IsNullOrWhiteSpace(session.Prospect.Email) && string.IsNullOrWhiteSpace(session.Prospect.Company)
-                    ? "your **work email** and **company name**"
-                    : string.IsNullOrWhiteSpace(session.Prospect.Email)
-                        ? "your **work email**"
-                        : "your **company name**";
-                var need = $"I can hand this to sales right away. Please share {missing}.";
-                session.Stage = ConversationStage.Handoff;
-                session.ActiveGoal = SdrGoal.LiveHandoff;
-                session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
-                await sessions.SaveAsync(session, ct);
-                return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-precheck", 30, 40));
-            }
-
-            // Prefer book-meeting for soft handoff intents when ICP-qualified; explicit sales handoff always creates SF Lead/Contact
-            if (qualification.Status == QualificationStatus.Qualified
-                && session.Meeting is null
-                && !IsExplicitSalesHandoff(request.Message))
-            {
-                var meetingAgent = agents.First(a => a.Name == "meeting");
-                var offer = await meetingAgent.HandleAsync(session, "book a meeting", ct);
-                offer.Reply = "You're ICP-qualified — fastest path is booking a meeting. " + offer.Reply;
-                return await FinalizeAgentResultAsync(session, offer, ct);
-            }
-
-            var packet = await CompleteHandoffAsync(session, ct);
-            var reply = BuildHandoffReply(packet);
-            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
-            await sessions.SaveAsync(session, ct);
-            return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
+            return await StartLeadQuestionsAsync(session, request.Message, ct);
         }
 
         // VIP greeting when the buyer only names the company. A real question still gets answered.
@@ -314,7 +399,62 @@ public sealed class SalesCoordinator(
     {
         var session = await sessions.FindAsync(sessionId, ct)
                       ?? throw new InvalidOperationException($"Session '{sessionId}' was not found.");
-        return await CompleteHandoffAsync(session, ct);
+        var packet = await CompleteHandoffAsync(session, ct);
+        await RecordConversionsAsync(session, started: false, ct);
+        await ApplySalesforceUseCaseAsync(session, ct);
+        return packet;
+    }
+
+    public async Task<ChatResponse> AttachRfpAsync(string sessionId, Stream content, string fileName, CancellationToken ct = default)
+    {
+        var session = await sessions.GetOrCreateAsync(sessionId, ct);
+        var safeName = Path.GetFileName(fileName);
+        var result = await documents.IngestAsync(
+            content,
+            safeName,
+            BuyerRfp.Vendor,
+            Path.GetFileNameWithoutExtension(safeName),
+            ct,
+            BuyerRfp.Source(session.SessionId, safeName));
+
+        string reply;
+        if (result.ChunkCount == 0)
+        {
+            reply = "I could not read that file. Please upload a PDF, Word, or text requirement, then ask about it.";
+        }
+        else
+        {
+            session.Metadata["rfp-file"] = result.FileName;
+            session.Metadata["buyer-context"] = BuyerConversation.PromptContext(session, null);
+            reply = $"I have read {result.FileName}. Ask about that requirement, and I will answer from the file and the AG ONE marketplace notes.";
+        }
+
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "knowledge", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        var response = ToResponse(session, reply, "knowledge", ["Ask about this requirement", "Open the buyer guide"], costMonitor.Record("rfp", 20, 40));
+        response.GuideUrl = "/buyer-guide.html";
+        return response;
+    }
+
+    public async Task<ChatResponse> FinishCallAsync(string sessionId, CancellationToken ct = default)
+    {
+        var session = await sessions.FindAsync(sessionId, ct)
+                      ?? throw new InvalidOperationException($"Session '{sessionId}' was not found.");
+        var transcript = string.Join(
+            "\n",
+            session.Messages.TakeLast(16).Select(message =>
+                (string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) ? "Buyer: " : "Sales Basic: ")
+                + message.Content));
+        var note = await callNotes.WriteAsync(transcript, session.Metadata.GetValueOrDefault("language"), ct);
+        note = ConversationGuard.CleanReply(note, session.Metadata.GetValueOrDefault("language") ?? "en");
+        if (!note.StartsWith("Call note.", StringComparison.OrdinalIgnoreCase))
+        {
+            note = "Call note. " + note;
+        }
+        session.Metadata["call-note"] = note;
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "call-note", Content = note });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, note, "call-note", ["Book a meeting", "Ask about this requirement"], costMonitor.Record("call-note", 40, 60));
     }
 
     private async Task<ChatResponse> RunFormFollowUpAsync(ConversationSession session, CancellationToken ct)
@@ -351,16 +491,16 @@ public sealed class SalesCoordinator(
         session.Stage = ConversationStage.Deflected;
         var guide = guides.GetById("deflect-self-serve");
         var reply = $"{guide?.Greeting}\n\n" +
-                    "I won't book sales calendar time for student / job-seeker / non-ICP traffic, but I can share public Salesforce & Planview overviews or point you to self-serve docs.";
+                    "I won't book sales calendar time for student / job-seeker / non-ICP traffic, but I can share public AG ONE marketplace overviews or point you to self-serve docs.";
         session.Messages.Add(new ChatMessage
         {
             Role = "assistant",
             Agent = "deflect",
             Content = reply,
-            QuickReplies = ["Ask about Salesforce", "Ask about Planview", "Browse knowledge"]
+            QuickReplies = ["What is AG ONE Safe?", "What does AG ONE Hire do?", "Browse knowledge"]
         });
         await sessions.SaveAsync(session, ct);
-        return ToResponse(session, reply, "deflect", ["Ask about Salesforce", "Ask about Planview", "Browse knowledge"], costMonitor.Record("deflect", 20, 40));
+        return ToResponse(session, reply, "deflect", ["What is AG ONE Safe?", "What does AG ONE Hire do?", "Browse knowledge"], costMonitor.Record("deflect", 20, 40));
     }
 
     private async Task<ChatResponse> FinalizeAgentResultAsync(ConversationSession session, AgentResult result, CancellationToken ct)
@@ -407,8 +547,8 @@ public sealed class SalesCoordinator(
             if (result.TriggerHandoff)
             {
                 result.Reply = string.IsNullOrWhiteSpace(result.Reply)
-                    ? BuildHandoffReply(packet)
-                    : result.Reply + "\n\n" + BuildHandoffReply(packet);
+                    ? BuildHandoffReply(session, packet)
+                    : result.Reply + "\n\n" + BuildHandoffReply(session, packet);
                 result.Agent = result.Meeting is null ? "handoff" : "meeting";
             }
         }
@@ -570,7 +710,7 @@ public sealed class SalesCoordinator(
     {
         var editing = session.Metadata.ContainsKey("survey-editing");
         var opened = false;
-        if (offer && !editing && !session.Metadata.ContainsKey("survey-active"))
+        if (offer && !editing && !session.Metadata.ContainsKey("survey-active") && !session.Metadata.ContainsKey("lead-form-open") && !session.Metadata.ContainsKey("lead-ask"))
         {
             var last = session.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
             var matched = CustomerSurvey.Match(last);
@@ -630,6 +770,11 @@ public sealed class SalesCoordinator(
             return tenant;
         }
 
+        if (BuyerRfp.Mentions(message) || (session.Metadata.ContainsKey("rfp-file") && LooksLikeQuestion(lower)))
+        {
+            return agents.First(a => a.Name == "knowledge");
+        }
+
         if (lower.Contains("pitch") || lower.Contains("presentation") || lower.Contains("slides") || lower.Contains("demo deck"))
         {
             return agents.First(a => a.Name == "pitch");
@@ -663,7 +808,7 @@ public sealed class SalesCoordinator(
         }
 
         // Every real question searches the knowledge index before the model answers.
-        if (LooksLikeQuestion(lower) || SalesReplyStyle.WantsMoreDetail(message) || LooksLikeKnowledgeQuestion(lower))
+        if (LooksLikeQuestion(lower) || SalesReplyStyle.WantsMoreDetail(message) || LooksLikeKnowledgeQuestion(lower) || AgOneCatalog.Mentions(message))
         {
             return agents.First(a => a.Name == "knowledge");
         }
@@ -680,7 +825,8 @@ public sealed class SalesCoordinator(
             (LooksLikeKnowledgeQuestion(lower) || lower.Contains("handbook") || lower.Contains("manual") ||
              lower.Contains("agentforce") || lower.Contains("adaptivework") || lower.Contains("sales cloud") ||
              (lower.Contains("salesforce") && lower.Length > 12) ||
-             (lower.Contains("planview") && lower.Length > 10)))
+             (lower.Contains("planview") && lower.Length > 10) ||
+             AgOneCatalog.Mentions(message)))
         {
             return agents.First(a => a.Name == "knowledge");
         }
@@ -851,6 +997,96 @@ public sealed class SalesCoordinator(
             session.SessionId, snapshot.CustomerKey, snapshot.Health.Healthy);
     }
 
+    private async Task RecordConversionsAsync(ConversationSession session, bool started, CancellationToken ct)
+    {
+        if (started)
+        {
+            await RecordOnceAsync(session, "started", ct);
+        }
+
+        var qualification = session.Prospect.Qualification;
+        if (qualification == QualificationStatus.Qualified)
+        {
+            await RecordOnceAsync(session, "qualified", ct);
+        }
+        else if (qualification == QualificationStatus.Nurture)
+        {
+            await RecordOnceAsync(session, "nurture", ct);
+        }
+        else if (qualification == QualificationStatus.Disqualified || session.Stage == ConversationStage.Deflected)
+        {
+            await RecordOnceAsync(session, "disqualified", ct);
+        }
+
+        if (session.Recommendation is not null)
+        {
+            await RecordOnceAsync(session, "recommended", ct);
+        }
+
+        if (session.Meeting is not null)
+        {
+            await RecordOnceAsync(session, "meeting-booked", ct);
+        }
+
+        if (session.Stage is ConversationStage.Handoff or ConversationStage.Closed && !string.IsNullOrWhiteSpace(session.CrmLeadId))
+        {
+            await RecordOnceAsync(session, "handoff", ct);
+        }
+    }
+
+    private async Task<string?> ApplySalesforceUseCaseAsync(ConversationSession session, CancellationToken ct)
+    {
+        var plan = SalesUseCase.Detect(session);
+        if (plan is null || session.Metadata.ContainsKey("usecase-" + plan.Id))
+        {
+            return null;
+        }
+
+        var crm = await crmConnector.UpsertProspectAsync(session, ct);
+        session.CrmLeadId = crm.LeadId;
+        session.CrmOpportunityId = crm.OpportunityId ?? session.CrmOpportunityId;
+        session.Metadata["crm-source"] = crm.Source;
+        if (!string.IsNullOrWhiteSpace(crm.ContactId))
+        {
+            session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+        if (!string.IsNullOrWhiteSpace(crm.AccountId))
+        {
+            session.Prospect.SalesforceAccountId = crm.AccountId;
+        }
+
+        session.Metadata["usecase-" + plan.Id] = crm.LeadId;
+        var note = SalesUseCase.Describe(plan, crm);
+        session.Metadata["salesforce-note"] = note;
+        await sessions.SaveAsync(session, ct);
+        logger.LogInformation("Salesforce use case {UseCase} lead={LeadId} source={Source}", plan.Id, crm.LeadId, crm.Source);
+        return note;
+    }
+
+    private async Task RecordOnceAsync(ConversationSession session, string kind, CancellationToken ct)
+    {
+        var key = "conversion-" + kind;
+        if (session.Metadata.ContainsKey(key))
+        {
+            return;
+        }
+
+        session.Metadata[key] = "1";
+        await analytics.PublishConversionAsync(new ConversionRecord
+        {
+            SessionId = session.SessionId,
+            Kind = kind,
+            Company = session.Prospect.Company,
+            Email = session.Prospect.Email,
+            Product = session.Recommendation?.Title,
+            Qualification = session.Prospect.Qualification.ToString(),
+            FitScore = session.Prospect.FitScore,
+            MeetingId = session.Meeting?.MeetingId,
+            PackageId = session.Recommendation?.PackageId
+        }, ct);
+        await sessions.SaveAsync(session, ct);
+    }
+
     private static string? InferEmailDomain(string? email) =>
         !string.IsNullOrWhiteSpace(email) && email.Contains('@') ? email.Split('@')[^1] : null;
 
@@ -864,9 +1100,15 @@ public sealed class SalesCoordinator(
         var crm = await crmConnector.UpsertProspectAsync(session, ct);
         session.CrmLeadId = crm.LeadId;
         session.CrmOpportunityId = crm.OpportunityId;
+        session.Metadata["crm-source"] = crm.Source;
+        session.Metadata["usecase-sales-handoff"] = crm.LeadId;
         if (!string.IsNullOrWhiteSpace(crm.ContactId))
         {
             session.Prospect.SalesforceContactId = crm.ContactId;
+        }
+        if (!string.IsNullOrWhiteSpace(crm.AccountId))
+        {
+            session.Prospect.SalesforceAccountId = crm.AccountId;
         }
 
         var slack = BuildSlackBriefing(session);
@@ -881,12 +1123,17 @@ public sealed class SalesCoordinator(
             Meeting = session.Meeting,
             Qualification = session.LastQualification,
             Summary = session.HandoffSummary,
-            TranscriptMarkdown = BuildTranscript(session),
+            TranscriptMarkdown = TeamsEscalation.Transcript(session.Messages),
             Crm = crm,
-            Slack = slack
+            Slack = slack,
+            HandoffEvent = TeamsEscalation.InitiateEvent,
+            TeamsCallUrl = TeamsEscalation.TeamsCallUrl(session.Prospect.Phone)
         };
 
         await notifier.NotifyAsync(packet, ct);
+        session.Metadata["teams-escalation"] = packet.TeamsDelivered ? "delivered" : "archived";
+        session.Metadata.Remove("awaiting-handoff-phone");
+        session.Metadata.Remove("handoff-wants-call");
         await analytics.PublishHandoffAsync(packet, ct);
         await SaveSellerBriefAsync(session, packet, ct);
         session.Stage = ConversationStage.Closed;
@@ -908,18 +1155,512 @@ public sealed class SalesCoordinator(
         };
     }
 
-    private string BuildHandoffReply(HandoffPacket packet)
+    private string BuildHandoffReply(ConversationSession session, HandoffPacket packet)
     {
-        var crm = packet.Crm;
-        var kind = packet.Prospect.IsExistingCustomer ? "existing customer" : "new customer";
-        var meeting = packet.Meeting is null
-            ? "No meeting is booked yet."
-            : packet.Meeting.SlotId == "calendly-pending"
-                ? "They marked the Calendly booking done. The exact time lands when Calendly confirms."
-                : packet.Meeting.SlotId == "calendly"
-                    ? $"Calendly booked {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}."
-                    : $"Meeting {packet.Meeting.StartUtc.ToLocalTime():ddd d MMM, h:mm tt} with {packet.Meeting.Owner}.";
-        return $"I've handed **{packet.Prospect.Company}** to sales as a {kind}. Salesforce already has the Lead `{crm?.LeadId}` and the Contact `{crm?.ContactId ?? "pending"}`, and the seller has a short brief for the first call. {meeting} First call: {FirstCall(packet.Prospect)}";
+        _ = packet;
+        var name = string.IsNullOrWhiteSpace(session.Prospect.FullName) ? "there" : session.Prospect.FullName.Split(' ')[0];
+        var when = session.Meeting is null
+            ? string.Empty
+            : $" I have booked {session.Meeting.StartUtc.ToLocalTime():dddd d MMMM} at {session.Meeting.StartUtc.ToLocalTime():h:mm tt}.";
+        var mail = session.Metadata.GetValueOrDefault("sales-agent-email");
+        var mailLine = string.IsNullOrWhiteSpace(mail) ? string.Empty : " " + mail;
+        return $"Thank you, {name}.{when}{mailLine}";
+    }
+
+    private async Task<ChatResponse> StartBuyerCaseAsync(ConversationSession session, string kind, string message, CancellationToken ct)
+    {
+        SalesBuyerCase.Begin(session, kind, message);
+        return await AdvanceBuyerCaseAsync(session, opening: true, ct);
+    }
+
+    private async Task<ChatResponse> ContinueBuyerCaseAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var step = session.Metadata.GetValueOrDefault("buyer-case-ask") ?? "";
+        if (!SalesBuyerCase.CaptureAsk(session, step, message))
+        {
+            var again = SalesBuyerCase.RetryText(step);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "sales", [], costMonitor.Record("buyer-case", 10, 20));
+        }
+
+        return await AdvanceBuyerCaseAsync(session, opening: false, ct);
+    }
+
+    private async Task<ChatResponse> AdvanceBuyerCaseAsync(ConversationSession session, bool opening, CancellationToken ct)
+    {
+        var ask = SalesBuyerCase.NextAsk(session);
+        if (ask is not null)
+        {
+            session.Metadata["buyer-case-ask"] = ask;
+            session.Metadata.Remove("buyer-case-ready");
+            var reply = opening ? SalesBuyerCase.Opening(session, ask) : SalesBuyerCase.AskText(ask);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, reply, "sales", [], costMonitor.Record("buyer-case", 20, 40));
+        }
+
+        session.Metadata.Remove("buyer-case-ask");
+        if (session.Metadata.GetValueOrDefault("buyer-case") == SalesBuyerCase.Demo)
+        {
+            return await OfferDemoCalendarAsync(session, SalesBuyerCase.ReadyReply(session), ct);
+        }
+
+        session.Metadata["buyer-case-ready"] = "1";
+        SalesBuyerCase.ApplyRecommendation(session);
+        var ready = SalesBuyerCase.ReadyReply(session);
+        session.Stage = ConversationStage.Qualify;
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = ready });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, ready, "sales", ["Book a demo", "Talk to sales"], costMonitor.Record("buyer-case", 30, 50));
+    }
+
+    private async Task<ChatResponse> OfferDemoCalendarAsync(ConversationSession session, string reply, CancellationToken ct)
+    {
+        var slots = await scheduler.OfferSlotsAsync(session.Prospect, 6, ct);
+        session.OfferedSlots = slots;
+        session.Meeting = null;
+        session.Stage = ConversationStage.BookMeeting;
+        session.ActiveGoal = SdrGoal.BookMeeting;
+        session.Metadata["buyer-case-calendar"] = "1";
+        session.Metadata.Remove("buyer-case-ask");
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "sales", [], costMonitor.Record("demo-calendar", 20, 40));
+    }
+
+    private async Task<ChatResponse> ContinueDemoCalendarAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var booked = await scheduler.BookAsync(message, session.Prospect, session.OfferedSlots, ct);
+        if (booked is null)
+        {
+            return await OfferDemoCalendarAsync(session, "Please choose one of the times on the calendar.", ct);
+        }
+
+        session.Meeting = booked;
+        session.Metadata.Remove("buyer-case-calendar");
+        session.Metadata["buyer-case-ready"] = "1";
+        session.OfferedSlots = [];
+        session.Stage = ConversationStage.Qualify;
+        session.ActiveGoal = SdrGoal.BookMeeting;
+        var when = $"{booked.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}";
+        var reply = SalesBuyerCase.BookedDemoReply(session, when);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "sales", ["Ask another question", "Talk to sales"], costMonitor.Record("demo-booked", 40, 60));
+    }
+
+    private async Task<ChatResponse> StartLeadQuestionsAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        session.ActiveGoal = SdrGoal.LiveHandoff;
+        session.Metadata.Remove("lead-form-open");
+        session.Metadata.Remove("handoff-need");
+        if (TeamsEscalation.WantsVoiceCall(message))
+        {
+            session.Metadata["handoff-wants-call"] = "1";
+        }
+
+        if (NextLeadQuestion(session) is null)
+        {
+            return await FinishLeadQuestionsAsync(session, ct);
+        }
+
+        var question = NextLeadQuestion(session)!;
+        session.Metadata["lead-ask"] = question;
+        var reply = "I can connect you with the sales team. " + LeadQuestionText(question);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", [], costMonitor.Record("lead-ask", 20, 40));
+    }
+
+    private async Task<ChatResponse> ContinueLeadQuestionsAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var step = session.Metadata.GetValueOrDefault("lead-ask") ?? "";
+        if (IsHandoffIntent(message) || TeamsEscalation.WantsHuman(message))
+        {
+            var again = LeadQuestionText(step);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "handoff", [], costMonitor.Record("lead-ask", 10, 20));
+        }
+
+        if (!CaptureLeadAnswer(session, step, message))
+        {
+            var again = LeadQuestionRetry(step);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "handoff", [], costMonitor.Record("lead-ask", 10, 20));
+        }
+
+        var next = NextLeadQuestion(session);
+        if (next is null)
+        {
+            return await FinishLeadQuestionsAsync(session, ct);
+        }
+
+        session.Metadata["lead-ask"] = next;
+        var reply = LeadQuestionText(next);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", [], costMonitor.Record("lead-ask", 10, 20));
+    }
+
+    private async Task<ChatResponse> FinishLeadQuestionsAsync(ConversationSession session, CancellationToken ct)
+    {
+        session.Metadata.Remove("lead-ask");
+        session.Metadata.Remove("lead-form-open");
+        session.Prospect.ConsentToContact = true;
+        return await OfferHandoffCalendarAsync(session, "Thank you. Please choose a time from the calendar. I will send your details and the chosen time to the sales team.", ct);
+    }
+
+    private async Task<ChatResponse> OfferHandoffCalendarAsync(ConversationSession session, string reply, CancellationToken ct)
+    {
+        var slots = await scheduler.OfferSlotsAsync(session.Prospect, 6, ct);
+        session.OfferedSlots = slots;
+        session.Meeting = null;
+        session.Stage = ConversationStage.BookMeeting;
+        session.ActiveGoal = SdrGoal.BookMeeting;
+        session.Metadata["handoff-calendar"] = "1";
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", [], costMonitor.Record("handoff-calendar", 20, 40));
+    }
+
+    private async Task<ChatResponse> ContinueHandoffCalendarAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var booked = await scheduler.BookAsync(message, session.Prospect, session.OfferedSlots, ct);
+        if (booked is null)
+        {
+            return await OfferHandoffCalendarAsync(session, "Please choose one of the times on the calendar.", ct);
+        }
+
+        session.Meeting = booked;
+        session.Metadata.Remove("handoff-calendar");
+        session.OfferedSlots = [];
+        var packet = await CompleteHandoffAsync(session, ct);
+        await EmailSalesAgentAsync(session, packet, ct);
+        var reply = BuildHandoffReply(session, packet);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
+    }
+
+    private static string? NextLeadQuestion(ConversationSession session)
+    {
+        if (string.IsNullOrWhiteSpace(session.Prospect.FullName))
+        {
+            return "name";
+        }
+
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) || !session.Prospect.Email.Contains('@'))
+        {
+            return "email";
+        }
+
+        if (string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            return "company";
+        }
+
+        if (string.IsNullOrWhiteSpace(session.Prospect.Phone))
+        {
+            return "phone";
+        }
+
+        if (!session.Metadata.ContainsKey("handoff-need"))
+        {
+            return "need";
+        }
+
+        return null;
+    }
+
+    private static string LeadQuestionText(string step) => step switch
+    {
+        "email" => "What is your work email?",
+        "company" => "Which company are you with?",
+        "phone" => "What phone number should the team use?",
+        "need" => "What would you like the sales team to cover?",
+        _ => "May I have your full name?"
+    };
+
+    private static string LeadQuestionRetry(string step) => step switch
+    {
+        "email" => "Please share your work email.",
+        "company" => "Please share your company name.",
+        "phone" => "Please share the phone number the team should use.",
+        "need" => "Please share what you would like the sales team to cover.",
+        _ => "Please share your full name."
+    };
+
+    private static bool CaptureLeadAnswer(ConversationSession session, string step, string message)
+    {
+        var text = message.Trim();
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        var email = text.Contains('@') ? text.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(part => part.Contains('@')) : null;
+        if (!string.IsNullOrWhiteSpace(email) && email.Contains('@'))
+        {
+            session.Prospect.Email = email.Trim().TrimEnd('.', ',');
+        }
+
+        var phone = TeamsEscalation.FindPhone(text);
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            session.Prospect.Phone = text.Trim().Length <= 32 ? text.Trim() : phone;
+        }
+
+        if (step == "name")
+        {
+            var name = NameFromAnswer(text);
+            if (name is null)
+            {
+                return false;
+            }
+
+            session.Prospect.FullName = name;
+            return true;
+        }
+
+        if (step == "email")
+        {
+            ClearGuessedCompany(session);
+            return !string.IsNullOrWhiteSpace(session.Prospect.Email) && session.Prospect.Email.Contains('@');
+        }
+
+        if (step == "company")
+        {
+            if (text.Contains('@') || text.Length > 80)
+            {
+                return false;
+            }
+
+            session.Prospect.Company = CompanyFromAnswer(text);
+            return !string.IsNullOrWhiteSpace(session.Prospect.Company);
+        }
+
+        if (step == "phone")
+        {
+            return !string.IsNullOrWhiteSpace(session.Prospect.Phone);
+        }
+
+        if (step == "need")
+        {
+            if (text.Length is < 3 or > 240 || text.Contains('@'))
+            {
+                return false;
+            }
+
+            session.Prospect.PainPoint = text.Trim().TrimEnd('.');
+            session.Metadata["handoff-need"] = "1";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void ClearGuessedCompany(ConversationSession session)
+    {
+        var email = session.Prospect.Email;
+        var company = session.Prospect.Company;
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(company) || !email.Contains('@'))
+        {
+            return;
+        }
+
+        var host = email.Split('@')[^1].Split('.')[0];
+        if (company.Equals(host, StringComparison.OrdinalIgnoreCase))
+        {
+            session.Prospect.Company = null;
+        }
+    }
+
+    private static string CompanyFromAnswer(string text)
+    {
+        var cleaned = text.Trim().TrimEnd('.', ',');
+        foreach (var prefix in new[] { "i work at ", "i work for ", "our company is ", "my company is ", "we are " })
+        {
+            if (cleaned.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                cleaned = cleaned[prefix.Length..].Trim();
+                break;
+            }
+        }
+
+        return cleaned;
+    }
+
+    private static string? NameFromAnswer(string text)
+    {
+        var cleaned = text.Trim();
+        if (cleaned.StartsWith("my name is ", StringComparison.OrdinalIgnoreCase))
+        {
+            cleaned = cleaned["my name is ".Length..].Trim();
+        }
+        else if (cleaned.StartsWith("i am ", StringComparison.OrdinalIgnoreCase))
+        {
+            cleaned = cleaned["i am ".Length..].Trim();
+        }
+        else if (cleaned.StartsWith("i'm ", StringComparison.OrdinalIgnoreCase))
+        {
+            cleaned = cleaned["i'm ".Length..].Trim();
+        }
+
+        if (cleaned.Contains('@') || cleaned.Length is < 2 or > 80 || !cleaned.Any(char.IsLetter))
+        {
+            return null;
+        }
+
+        return cleaned.TrimEnd('.', ',');
+    }
+
+    private async Task<ChatResponse> SubmitLeadFormAsync(ConversationSession session, LeadFormDetails form, CancellationToken ct)
+    {
+        var name = TrimField(form.FullName, 80);
+        var emailAddress = TrimField(form.Email, 120);
+        var company = TrimField(form.Company, 80);
+        var phone = TrimField(form.Phone, 32);
+        var need = TrimField(form.Need, 240);
+        var wantsCall = session.Metadata.ContainsKey("handoff-wants-call");
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(emailAddress) || !emailAddress.Contains('@')
+            || string.IsNullOrWhiteSpace(company) || (wantsCall && string.IsNullOrWhiteSpace(phone)))
+        {
+            session.Metadata["lead-form-open"] = "1";
+            if (!string.IsNullOrWhiteSpace(name)) session.Prospect.FullName = name;
+            if (!string.IsNullOrWhiteSpace(emailAddress)) session.Prospect.Email = emailAddress;
+            if (!string.IsNullOrWhiteSpace(company)) session.Prospect.Company = company;
+            if (!string.IsNullOrWhiteSpace(phone)) session.Prospect.Phone = phone;
+            if (!string.IsNullOrWhiteSpace(need)) session.Prospect.PainPoint = need;
+            var missing = wantsCall && string.IsNullOrWhiteSpace(phone)
+                ? "Please add your name, work email, company, and the phone number the person should call."
+                : "Please add your name, work email, and company, then submit again.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = missing });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, missing, "handoff", [], costMonitor.Record("lead-form", 10, 20));
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var normalized = TeamsEscalation.FindPhone(phone);
+            if (normalized is null)
+            {
+                session.Metadata["lead-form-open"] = "1";
+                session.Prospect.FullName = name;
+                session.Prospect.Email = emailAddress;
+                session.Prospect.Company = company;
+                const string badPhone = "That phone number does not look complete. Please correct it and submit again.";
+                session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = badPhone });
+                await sessions.SaveAsync(session, ct);
+                return ToResponse(session, badPhone, "handoff", [], costMonitor.Record("lead-form", 10, 20));
+            }
+
+            phone = normalized;
+        }
+
+        session.Prospect.FullName = name;
+        session.Prospect.Email = emailAddress;
+        session.Prospect.Company = company;
+        session.Prospect.Phone = string.IsNullOrWhiteSpace(phone) ? session.Prospect.Phone : phone;
+        if (!string.IsNullOrWhiteSpace(need))
+        {
+            session.Prospect.PainPoint = need;
+        }
+
+        session.Prospect.ConsentToContact = true;
+        session.Metadata.Remove("lead-form-open");
+        var submitted = session.Messages.LastOrDefault(message => message.Role == "user");
+        if (submitted is not null)
+        {
+            submitted.Content = $"Submitted the connect form for {name} at {company}, {emailAddress}"
+                + (string.IsNullOrWhiteSpace(phone) ? "." : $", {phone}.");
+        }
+
+        if (NextLeadQuestion(session) is { } nextQuestion)
+        {
+            session.Metadata["lead-ask"] = nextQuestion;
+            var ask = LeadQuestionText(nextQuestion);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = ask });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, ask, "handoff", [], costMonitor.Record("lead-ask", 20, 40));
+        }
+
+        return await FinishLeadQuestionsAsync(session, ct);
+    }
+
+    private async Task EmailSalesAgentAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
+    {
+        var inbox = SalesHandoffEmail.Inbox(FirstNonEmpty(_options.SalesTeamNotifyEmail, _options.GraphMailboxUser));
+        var result = await email.SendAsync(new OutboundEmailMessage
+        {
+            To = inbox,
+            Subject = SalesHandoffEmail.Subject(session),
+            BodyText = SalesHandoffEmail.Text(session, packet.TranscriptMarkdown),
+            BodyHtml = SalesHandoffEmail.Html(session, packet.TranscriptMarkdown)
+        }, ct);
+
+        session.Metadata["sales-agent-email"] = result.Sent
+            ? "I have sent your details and the chosen time to the sales team."
+            : "I have prepared your details and the chosen time for the sales team.";
+        logger.LogInformation("Sales agent email session={SessionId} to={Inbox} sent={Sent}", session.SessionId, inbox, result.Sent);
+    }
+
+    private static string? TrimField(string? value, int max)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        return text.Length <= max ? text : text[..max];
+    }
+
+    private static string? FirstNonEmpty(params string?[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+
+    private async Task<ChatResponse> AskForCallNumberAsync(ConversationSession session, CancellationToken ct)
+    {
+        session.Stage = ConversationStage.Handoff;
+        session.ActiveGoal = SdrGoal.LiveHandoff;
+        session.Metadata["awaiting-handoff-phone"] = "1";
+        session.Metadata["handoff-wants-call"] = "1";
+        const string need = "I can pass this to a person in Microsoft Teams. What phone number should they call?";
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-phone", 20, 30));
+    }
+
+    private async Task<ChatResponse> ContinuePhoneHandoffAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var phone = TeamsEscalation.FindPhone(message);
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            const string again = "Please send the phone number the Teams agent should call.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "sdr", [], costMonitor.Record("handoff-phone", 20, 20));
+        }
+
+        session.Prospect.Phone = phone;
+        if (string.IsNullOrWhiteSpace(session.Prospect.Email) || string.IsNullOrWhiteSpace(session.Prospect.Company))
+        {
+            session.Metadata.Remove("awaiting-handoff-phone");
+            var missing = string.IsNullOrWhiteSpace(session.Prospect.Email) ? "your **work email**" : "your **company name**";
+            var need = $"Thanks. Please share {missing} so I can hand this to Teams.";
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sdr", Content = need });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, need, "sdr", [], costMonitor.Record("handoff-precheck", 20, 30));
+        }
+
+        var packet = await CompleteHandoffAsync(session, ct);
+        var reply = BuildHandoffReply(session, packet);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "handoff", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "handoff", ["Ask another question", "Start over"], costMonitor.Record("handoff", 80, 120), ready: true);
     }
 
     private async Task SaveSellerBriefAsync(ConversationSession session, HandoffPacket packet, CancellationToken ct)
@@ -935,8 +1676,14 @@ public sealed class SalesCoordinator(
             brief.ForSeller,
             Company = session.Prospect.Company,
             Email = session.Prospect.Email,
+            Phone = session.Prospect.Phone,
+            TeamsCallUrl = packet.TeamsCallUrl,
+            TeamsDelivered = packet.TeamsDelivered,
+            HandoffEvent = packet.HandoffEvent,
+            Transcript = packet.TranscriptMarkdown,
             LeadId = packet.Crm?.LeadId,
             ContactId = packet.Crm?.ContactId,
+            AccountId = packet.Crm?.AccountId,
             packet.CreatedAt
         };
         await File.WriteAllTextAsync(
@@ -1059,7 +1806,8 @@ public sealed class SalesCoordinator(
                || lower.Contains("talk to my account manager")
                || lower.Contains("talk to sales instead")
                || lower.Contains("revert to sales")
-               || lower.Contains("hand off");
+               || lower.Contains("hand off")
+               || TeamsEscalation.WantsHuman(message);
     }
 
     private static bool IsEmailIntent(string message)
@@ -1087,7 +1835,8 @@ public sealed class SalesCoordinator(
                || lower.Contains("speak to sales")
                || lower.Contains("speak to a human")
                || lower.Contains("connect me with sales")
-               || lower.Contains("connect me to sales");
+               || lower.Contains("connect me to sales")
+               || TeamsEscalation.WantsHuman(message);
     }
 
     private async Task<ChatResponse> SendSalesEmailAsync(ConversationSession session, string userMessage, CancellationToken ct)
@@ -1422,6 +2171,13 @@ public sealed class SalesCoordinator(
     private static string WithLeadNotes(ConversationSession session, string reply)
     {
         var extras = new List<string>();
+        if (session.Metadata.ContainsKey("lead-ask")
+            || session.Metadata.ContainsKey("buyer-case")
+            || session.ActiveGoal == SdrGoal.LiveHandoff)
+        {
+            return reply;
+        }
+
         if (session.Metadata.TryGetValue("qualify-note", out var qualify) && session.Metadata.TryAdd("qualify-note-shown", "1"))
         {
             var lead = reply.Trim();
@@ -1482,7 +2238,7 @@ public sealed class SalesCoordinator(
             body = LimitForChannel(body, spoken || language != "en");
         }
 
-        var combined = WithLeadNotes(session, body);
+        var combined = ConversationGuard.CleanReply(WithLeadNotes(session, body), language);
         var budget = spoken || language != "en" ? 520 : 480;
         if (!product || detailed || combined.Length <= budget
             || combined.Contains("qualifies", StringComparison.OrdinalIgnoreCase)
@@ -1519,8 +2275,28 @@ public sealed class SalesCoordinator(
         VipAlert = session.Prospect.IsVipTargetAccount,
         Governance = governance,
         Deal = DealSignalAdvisor.Read(session),
-        Play = SalesPlayAdvisor.Read(session)
+        Play = SalesPlayAdvisor.Read(session),
+        LeadForm = LeadFormFor(session)
     };
+
+    private static LeadFormView? LeadFormFor(ConversationSession session)
+    {
+        if (!session.Metadata.ContainsKey("lead-form-open"))
+        {
+            return null;
+        }
+
+        return new LeadFormView
+        {
+            Open = true,
+            Title = "Connect to a person",
+            FullName = session.Prospect.FullName,
+            Email = session.Prospect.Email,
+            Company = session.Prospect.Company,
+            Phone = session.Prospect.Phone,
+            Need = session.Prospect.PainPoint
+        };
+    }
 
     private async Task<ChatResponse> HandlePlayAsync(ConversationSession session, string kind, CancellationToken ct)
     {

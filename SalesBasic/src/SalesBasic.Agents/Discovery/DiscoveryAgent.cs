@@ -22,7 +22,8 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
     };
     private static readonly HashSet<string> CompanyStop = new(StringComparer.OrdinalIgnoreCase)
     {
-        "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready"
+        "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready",
+        "we", "i", "you", "they", "our", "my"
     };
     private static readonly HashSet<string> FreeMailHosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -50,15 +51,14 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
 
         logger.LogInformation("Discovery updated session {SessionId} fit={Fit}", session.SessionId, session.Prospect.FitScore);
 
-        if (session.Prospect.Interest == VendorFocus.Unknown)
+        if (session.Prospect.Interest == VendorFocus.Unknown && string.IsNullOrWhiteSpace(session.Prospect.PainPoint))
         {
             return Task.FromResult(new AgentResult
             {
                 Agent = Name,
                 NextStage = ConversationStage.Discovery,
-                Reply = "Thanks — I'm SalesBasic, your AI sales advisor for Salesforce and Planview.\n\n" +
-                        "Which platform are you exploring today?",
-                QuickReplies = ["Salesforce", "Planview", "Both Salesforce & Planview", "Not sure yet"]
+                Reply = "Happy to help. Which AG ONE product, Planview, or Salesforce topic should we start with?",
+                QuickReplies = ["AG ONE Safe", "AG ONE Hire", "AG ONE Work", "Not sure yet"]
             });
         }
 
@@ -82,10 +82,10 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
                 Reply = $"Got it — {session.Prospect.Company}. What challenge are you trying to solve?",
                 QuickReplies =
                 [
-                    "Need Salesforce licenses & implementation",
-                    "Need Planview PPM / AdaptiveWork",
-                    "Integrating Salesforce with Planview",
-                    "Looking for partner advisory"
+                    "Need security and compliance",
+                    "Need hiring or core HR",
+                    "Need workforce learning",
+                    "Need Salesforce or Planview"
                 ]
             });
         }
@@ -108,13 +108,13 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
             NextStage = ConversationStage.Recommendation,
             Reply = $"Thanks{NameSuffix(session.Prospect)}. I have enough context to recommend a package for {session.Prospect.Company}. " +
                     "Want a tailored recommendation, or do you have a product question first?",
-            QuickReplies = ["Recommend a package", "Ask about Salesforce", "Ask about Planview", "Talk to sales"]
+            QuickReplies = ["Recommend a package", "Ask about AG ONE Safe", "Ask about AG ONE Hire", "Talk to sales"]
         });
     }
 
     internal static void ExtractSignals(ProspectProfile prospect, string text)
     {
-        var lower = text.ToLowerInvariant();
+        var lower = SalesBasic.Core.Sales.ProductNames.Canonical(text).ToLowerInvariant();
 
         if (lower.Contains("both") || (lower.Contains("salesforce") && lower.Contains("planview")))
         {
@@ -127,6 +127,12 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         else if (lower.Contains("planview") || lower.Contains("adaptivework") || lower.Contains("ppm"))
         {
             prospect.Interest = VendorFocus.Planview;
+        }
+
+        var phone = SalesBasic.Core.Sales.TeamsEscalation.FindPhone(text);
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            prospect.Phone = phone;
         }
 
         var email = EmailRegex.Match(text);
@@ -171,7 +177,8 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         }
 
         if (lower.Contains("implementation") || lower.Contains("license") || lower.Contains("integrat") ||
-            lower.Contains("advisory") || lower.Contains("ppm") || lower.Contains("crm"))
+            lower.Contains("advisory") || lower.Contains("ppm") || lower.Contains("crm") ||
+            AgOneCatalog.Mentions(text) || lower.Contains("not sure") || IsNeedChoice(lower))
         {
             prospect.PainPoint ??= text.Trim();
         }
@@ -248,9 +255,18 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
         return Math.Min(score, 100);
     }
 
+    internal static bool IsNeedChoice(string lower) =>
+        lower.Contains("security") || lower.Contains("compliance") ||
+        lower.Contains("hiring") || lower.Contains("recruitment") || lower.Contains("core hr") ||
+        lower.Contains("learning") || lower.Contains("workforce") ||
+        lower.Contains("salesforce or planview");
+
     private static bool IsQuickReply(string lower) =>
         lower is "salesforce" or "planview" or "both salesforce & planview" or "not sure yet" or
-            "recommend a package" or "ask a product question first" or "talk to sales";
+            "recommend a package" or "ask a product question first" or "talk to sales" or
+            "need security and compliance" or "need hiring or core hr" or
+            "need workforce learning" or "need salesforce or planview" or
+            "ag one safe" or "ag one hire" or "ag one work";
 
     private static string VendorLabel(VendorFocus focus) => focus switch
     {

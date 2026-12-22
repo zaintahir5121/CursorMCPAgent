@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conversions — Sales Basic</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/salesbasic.css" />
+</head>
+<body class="guide-page">
+  <header class="guide-top">
+    <a class="back" href="/">← Back to chat</a>
+    <div class="nav-brand">
+      <strong>Conversions</strong>
+      <span id="who">What the sales motion recorded</span>
+    </div>
+  </header>
+  <main class="guide-main">
+    <section class="guide-card">
+      <h1>Recorded conversions</h1>
+      <p class="lede">Sales Basic records a conversation start, qualification, nurture, a product recommendation, a booked meeting, a handoff to sales, and a disqualified visit. Each step is stored once per conversation.</p>
+      <p><button type="button" id="signOut" class="btn-primary">Sign out</button></p>
+      <p id="gate" class="lede">Checking sign-in…</p>
+      <div id="list"></div>
+    </section>
+  </main>
+  <script>
+    const gate = document.getElementById("gate");
+    const list = document.getElementById("list");
+    const who = document.getElementById("who");
+
+    fetch("/api/auth/me", { credentials: "include" }).then(async (res) => {
+      if (!res.ok) {
+        location.href = "/login.html?returnUrl=/conversions.html";
+        return null;
+      }
+      return res.json();
+    }).then(async (me) => {
+      if (!me) return;
+      who.textContent = me.email ? `Signed in as ${me.email}` : "Signed in";
+      gate.textContent = "";
+      const res = await fetch("/api/conversions", { credentials: "include" });
+      if (!res.ok) { gate.textContent = "Could not load conversions."; return; }
+      const items = await res.json();
+      if (!items.length) {
+        list.innerHTML = "<p class='lede'>No conversions yet. Start a chat, qualify a buyer, book a meeting, or ask to talk to sales.</p>";
+        return;
+      }
+      list.innerHTML = `<table><thead><tr><th>When</th><th>Step</th><th>Company</th><th>Product</th><th>Qualification</th></tr></thead><tbody>${
+        items.map((item) => `<tr>
+          <td>${esc(when(item.createdAt))}</td>
+          <td>${esc(item.kind || "")}</td>
+          <td>${esc(item.company || "—")}</td>
+          <td>${esc(item.product || item.packageId || "—")}</td>
+          <td>${esc(item.qualification || "—")}</td>
+        </tr>`).join("")
+      }</tbody></table>`;
+    }).catch(() => { gate.textContent = "Could not load conversions."; });
+
+    document.getElementById("signOut").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      location.href = "/login.html?returnUrl=/conversions.html";
+    });
+
+    function esc(v) { return String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+    function when(value) {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+    }
+  </script>
+</body>
+</html>

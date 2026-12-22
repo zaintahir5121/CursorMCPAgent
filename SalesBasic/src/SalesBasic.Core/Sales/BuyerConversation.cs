@@ -131,6 +131,12 @@ public static class BuyerConversation
             text.AppendLine(survey);
         }
 
+        var rfpFile = session.Metadata.GetValueOrDefault("rfp-file");
+        if (!string.IsNullOrWhiteSpace(rfpFile))
+        {
+            text.AppendLine(BuyerRfp.ContextLine(session.SessionId, rfpFile));
+        }
+
         return text.ToString().Trim();
     }
 
@@ -152,10 +158,11 @@ public static class BuyerConversation
             bits.Add(memory.Interest);
         }
 
+        _ = companyName;
         var remembered = bits.Count == 0
-            ? "I still have our last conversation."
-            : "I remember " + string.Join(" — ", bits) + ".";
-        return $"Welcome back, {who}. I'm Sales Basic for {companyName}. {remembered} Ask me anything, or we can book the next step.";
+            ? string.Empty
+            : " I remember " + string.Join(" — ", bits) + ".";
+        return $"Hello {who}, welcome back.{remembered} How may I help with the marketplace, Planview, or Salesforce?";
     }
 
     private static void Absorb(BuyerMemory memory, string? content)

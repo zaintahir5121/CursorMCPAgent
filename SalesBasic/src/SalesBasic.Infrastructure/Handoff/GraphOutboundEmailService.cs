@@ -28,6 +28,10 @@ public sealed class GraphOutboundEmailService(
         Directory.CreateDirectory(archiveDir);
         var archivePath = Path.Combine(archiveDir, $"{DateTimeOffset.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}.json");
         await File.WriteAllTextAsync(archivePath, JsonSerializer.Serialize(message, new JsonSerializerOptions { WriteIndented = true }), ct);
+        if (!string.IsNullOrWhiteSpace(message.BodyHtml))
+        {
+            await File.WriteAllTextAsync(Path.ChangeExtension(archivePath, ".html"), message.BodyHtml, ct);
+        }
 
         var o = options.Value;
         var from = string.IsNullOrWhiteSpace(o.SalesOutboundFromEmail) ? o.GraphMailboxUser : o.SalesOutboundFromEmail;
@@ -52,7 +56,11 @@ public sealed class GraphOutboundEmailService(
                 message = new
                 {
                     subject = message.Subject,
-                    body = new { contentType = "Text", content = message.BodyText },
+                    body = new
+                    {
+                        contentType = string.IsNullOrWhiteSpace(message.BodyHtml) ? "Text" : "HTML",
+                        content = string.IsNullOrWhiteSpace(message.BodyHtml) ? message.BodyText : message.BodyHtml
+                    },
                     toRecipients = new[] { new { emailAddress = new { address = message.To } } },
                     ccRecipients = string.IsNullOrWhiteSpace(message.Cc)
                         ? Array.Empty<object>()

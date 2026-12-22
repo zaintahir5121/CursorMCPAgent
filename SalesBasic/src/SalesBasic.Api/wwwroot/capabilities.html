@@ -17,63 +17,189 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <strong>Sales Basic</strong>
-        <span>Everything the agent can do</span>
+        <span>Objective and what she can do</span>
       </div>
     </div>
   </header>
-  <main class="guide-main">
+  <main class="guide-main guide-main-wide">
     <section class="guide-hero">
       <h1>What Sales Basic can do</h1>
+      <p class="lede">Sales Basic is the AG ONE marketplace sales advisor. She knows the published products and features, helps the buyer choose, and moves a ready buyer to the sales team. She records each conversion along that path.</p>
     </section>
     <section class="guide-card">
+      <h2>Objective</h2>
+      <p>Drive a sale on the AG ONE marketplace. Answer from the catalogue notes, qualify the buyer, recommend a fit, book the next step, and hand the commercial close to the sales team. Record the start, the qualification, the recommendation, the meeting, and the handoff.</p>
+    </section>
+    <section class="guide-card">
+      <h2>Marketplace products she knows</h2>
+      <p>These notes come from the public AG ONE catalogue. Coming-soon listings are named, and she does not invent features the marketplace has not published.</p>
       <ul>
-        <li>Act as the AG ONE agent that grows sales on Salesforce and Planview, and use AG ONE notes from the knowledge base when they are added</li>
-        <li>Qualify a lead when the company has 500 or more people, then create the Salesforce Contact and save the company, size, and what they told us</li>
-        <li>Sign in with a username and password before the agent opens. The login page says Your AG ONE Sales Agent. When SQL Server is connected, that password is checked against the user stored in the database</li>
-        <li>Local Development uses SQL Server on localhost and creates the SalesBasic database when it is missing</li>
-        <li>Her portrait sits beside the chat thread. Minimize and maximize signs on the portrait change its size. Tap the microphone on that portrait to speak. She listens, stops when you speak over her, and says the same answer in a neural voice when Azure Foundry speech or Azure Speech is configured. She remembers the buyer across the chat and later visits</li>
-        <li>The step-by-step speech, knowledge, and chat setup is on the Speech guide page</li>
-        <li>Answers stay short unless someone asks for more details</li>
-        <li>Every product question searches the Azure AI Search knowledge index first, then the model answers from those notes</li>
-        <li>Answer from the company model when the index has no matching note</li>
-        <li>The customer can choose Auto, English, Bahasa Melayu, Urdu, Hindi, Arabic, Chinese, Tamil, Spanish, or French. She answers and speaks in that language</li>
-        <li>Keep replies as plain sentences</li>
-        <li>Ask a requirements question, such as what to buy, and she asks one clear question. The answer is stored. Product questions do not open that question, and it is not numbered</li>
-        <li>Expand the same answer when someone asks for more details</li>
-        <li>Give the next best action on a deal from company, interest, fit, timeline, meeting, open opportunities, and closed-lost history</li>
-        <li>Coach the next move from top-seller patterns on those same signals</li>
-        <li>Draft the follow-up note for the buyer</li>
-        <li>Update Salesforce with a Lead and a Contact when the company and work email are known</li>
-        <li>Score pipeline risk and momentum, and alert the sales team when risk is high</li>
-        <li>Show the live deal on the home page: company, next action, risk, and momentum</li>
-        <li>Track the buying group on the deal: champion, economic buyer, metric, decision date, and competition</li>
-        <li>Build a mutual close plan from the names that are still open</li>
-        <li>Recommend the package that fits what a Salesforce or Planview customer bought and used, and open that as a lead for the seller</li>
-        <li>Qualify the buyer against the ICP</li>
-        <li>Recommend one package</li>
-        <li>Compare licensing</li>
-        <li>Show an interactive pitch</li>
-        <li>Book a meeting on Calendly when a scheduling link is set, and use Microsoft Graph slots when it is not</li>
-        <li>Email a summary, and send it when Graph mail is configured</li>
-        <li>Nurture early interest instead of forcing a meeting</li>
-        <li>Turn away student, job-seeker, and other non-ICP traffic</li>
-        <li>Hand a new customer to sales with a first-call brief</li>
-        <li>Post that brief to the sales Teams channel and to the Handoffs page</li>
-        <li>Notify the sales team when a new chat, a CRM update, or a high-risk deal comes in</li>
-        <li>Greet a named target account and alert its owner</li>
-        <li>Connect Salesforce or Planview only when the question needs that tenant</li>
-        <li>Return to the same chat after the admin allows access</li>
-        <li>Discuss Accounts, pipeline, health, and usage on a connected tenant</li>
-        <li>Read an existing Salesforce customer's health report and say the current problems and how we help</li>
-        <li>Answer a new Salesforce customer as an SDR from the handbook, then from the model</li>
-        <li>Read Planview health, what they bought, and usage</li>
-        <li>Open Integrations to see every Salesforce, Planview, and Microsoft org the agent uses, and disconnect one in place</li>
-        <li>Follow the Planview trial guide, then connect that tenant and each later customer with their own key</li>
-        <li>Sign sellers in with a local account, or with Microsoft Entra when it is configured</li>
-        <li>Open the Sales Basic agent after sign-in</li>
-        <li>Let sellers inject handbooks into the Azure AI Search index</li>
-        <li>Store sessions, connections, users, and activity in SQL Server when a connection string is set</li>
-        <li>Keep running on file storage when SQL Server is not configured</li>
+        <li>AG ONE Safe — security and compliance</li>
+        <li>AG ONE Hire — recruitment and talent management</li>
+        <li>AG ONE Work — core HR and the employee lifecycle</li>
+        <li>AG ONE Learn — learning and compliance training</li>
+        <li>AG ONE Intelligent Workforce Management Suite — Hire, Work, and Learn together</li>
+        <li>AG ONE Dashboard — executive performance and business intelligence</li>
+        <li>AG ONE City — digital city operating platform</li>
+        <li>Talent Augmentation Services and VE Digital learning programs</li>
+        <li>Microsoft 365 licensing, managed services, and professional services</li>
+        <li>Coming soon: AG ONE Sales, Intelligent E-Sign, and marketplace listings for Salesforce, Planview, and SAP</li>
+      </ul>
+    </section>
+    <section class="guide-card">
+      <h2>Module by module</h2>
+      <table>
+        <thead>
+          <tr><th>Module</th><th>She can</th><th>She cannot</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Marketplace knowledge</td>
+            <td>Explain published AG ONE products, feature modules, use cases, and indicative catalogue prices from the knowledge index.</td>
+            <td>Invent a feature, a price, or a product the marketplace has not published. Treat a coming-soon listing as available.</td>
+          </tr>
+          <tr>
+            <td>Conversation</td>
+            <td>Chat in the thread or by voice, keep answers short unless asked for more, and reply in the language the buyer chooses.</td>
+            <td>Replace a signed contract discussion, or promise a delivery date the sales team has not confirmed.</td>
+          </tr>
+          <tr>
+            <td>Qualification</td>
+            <td>Ask for the need, company, and work email, score fit, nurture early interest, and turn away student or job-seeker traffic.</td>
+            <td>Open a sales meeting for a disqualified visitor, or create a Salesforce Contact when the company is under 500 people.</td>
+          </tr>
+          <tr>
+            <td>Recommendation</td>
+            <td>Recommend one AG ONE product, or a Salesforce or Planview package when that is the need, and say why it fits.</td>
+            <td>Lock a discount, a custom bundle, or a final quote. The sales team confirms commercial terms.</td>
+          </tr>
+          <tr>
+            <td>Deal coaching</td>
+            <td>Name the next step, draft a follow-up, track the buying group, and flag a high-risk deal to sales.</td>
+            <td>Close the opportunity herself or change a live CRM record that was not provided.</td>
+          </tr>
+          <tr>
+            <td>Meeting</td>
+            <td>Offer times and book a meeting when calendar or Calendly is configured.</td>
+            <td>Hold the commercial negotiation in place of the seller.</td>
+          </tr>
+          <tr>
+            <td>Quote request</td>
+            <td>Confirm the product, seat count, and company, then open an opportunity. The sales team confirms the final price.</td>
+            <td>Invent a final price, a discount, or a contract.</td>
+          </tr>
+          <tr>
+            <td>Product comparison</td>
+            <td>Compare published roles, such as AG ONE Safe and AG ONE Hire, or Planview and a spreadsheet, and recommend one path.</td>
+            <td>Invent a feature the marketplace or the sales notes have not published.</td>
+          </tr>
+          <tr>
+            <td>Switch from another tool</td>
+            <td>Record the current tool, the pain, and the timeline, then open an opportunity for the sales team.</td>
+            <td>Promise a migration date the sales team has not confirmed.</td>
+          </tr>
+          <tr>
+            <td>Trial or demo</td>
+            <td>Book a calendar time and create a seller task. AG ONE Work may mention its published no-charge starter for up to 9 users.</td>
+            <td>Promise a trial the marketplace has not published, or take payment.</td>
+          </tr>
+          <tr>
+            <td>Sales handoff</td>
+            <td>When the buyer asks to connect to the team, ask for name, work email, company, phone, and the need, one question at a time. Then show the calendar and prepare a designed email to the sales agent.</td>
+            <td>Take payment, sign the order, or finish checkout on the marketplace.</td>
+          </tr>
+          <tr>
+            <td>Conversions</td>
+            <td>Record conversation start, qualified, nurture, recommended, meeting booked, handoff, and disqualified, and show them on the Conversions page.</td>
+            <td>Count a closed-won contract. That stays with the sales team and the CRM.</td>
+          </tr>
+          <tr>
+            <td>Salesforce and Planview</td>
+            <td>Answer product questions from the handbook, and discuss a connected tenant's health, usage, and pipeline after the buyer connects it. Each sales use case creates the matching Salesforce records.</td>
+            <td>Read a customer tenant before that org is connected, or treat a coming-soon marketplace listing as the live partner catalogue.</td>
+          </tr>
+          <tr>
+            <td>Seller tools</td>
+            <td>Require sign-in, let sellers upload handbooks, show integrations, and keep sessions in SQL Server when it is configured.</td>
+            <td>Open admin, cart, or checkout data from the AG ONE marketplace, or store a seller password in the chat.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="guide-card">
+      <h2>Use cases that create Salesforce records</h2>
+      <p>When a use case is ready, Sales Basic creates the records in the connected Salesforce org. If Salesforce is not connected, the same records are written to the local CRM store for the seller.</p>
+      <table>
+        <thead>
+          <tr><th>Use case</th><th>When it starts</th><th>What is created</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Qualified buyer</td>
+            <td>The company has 500 or more people and a company name.</td>
+            <td>Lead, Account, and Contact.</td>
+          </tr>
+          <tr>
+            <td>Recommended package</td>
+            <td>Sales Basic has recommended a product for a named company.</td>
+            <td>Lead, Account, Contact, and an Opportunity for that package.</td>
+          </tr>
+          <tr>
+            <td>Licence expansion</td>
+            <td>An existing customer asks for more seats or an expansion.</td>
+            <td>Lead, Account, Contact, Opportunity, and a seller Task.</td>
+          </tr>
+          <tr>
+            <td>Subscription renewal</td>
+            <td>The buyer asks about a renewal or subscription.</td>
+            <td>Lead, Account, Contact, a renewal Opportunity, and a seller Task.</td>
+          </tr>
+          <tr>
+            <td>Support and advisory</td>
+            <td>The buyer asks for support, advisory, or a managed service.</td>
+            <td>Lead, Account, Contact, and a support Task.</td>
+          </tr>
+          <tr>
+            <td>Meeting booked</td>
+            <td>A meeting is booked for a named company.</td>
+            <td>Lead, Account, Contact, and a meeting Task. An Opportunity is added when a package was recommended.</td>
+          </tr>
+          <tr>
+            <td>Quote request</td>
+            <td>The buyer asks for a quote, and the product, seats, and company are known.</td>
+            <td>Lead, Account, Contact, Opportunity, and a seller Task to confirm the quote.</td>
+          </tr>
+          <tr>
+            <td>Product comparison</td>
+            <td>The buyer asks which product fits, a path is recommended, and the company is known.</td>
+            <td>Lead, Account, Contact, Opportunity, and a follow-up Task.</td>
+          </tr>
+          <tr>
+            <td>Switch from another tool</td>
+            <td>The buyer names the current tool, the pain, the timeline, and the company.</td>
+            <td>Lead, Account, Contact, Opportunity, and a seller Task to review the switch.</td>
+          </tr>
+          <tr>
+            <td>Trial or demo</td>
+            <td>The buyer asks for a demo or trial, the company and work email are known, and a time is booked.</td>
+            <td>Lead, Account, Contact, Opportunity, and a seller Task to prepare the demo.</td>
+          </tr>
+          <tr>
+            <td>Sales handoff</td>
+            <td>The buyer asks to talk to sales.</td>
+            <td>Lead, Account, Contact, Opportunity, and a follow-up Task for the seller.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="guide-card">
+      <h2>Also on this agent</h2>
+      <ul>
+        <li>Her portrait sits beside the chat thread. When Azure Speech is configured, that portrait is the default Azure Speech avatar, Lisa. Otherwise the portrait shows her hands and shoulders, and she gestures while she speaks. Minimize and maximize signs change its size. Tap the microphone on that portrait to speak. She listens, stops when you speak over her, and speaks the same answer.</li>
+        <li>The customer can choose Auto, English, Bahasa Melayu, Urdu, Hindi, Arabic, Chinese, Tamil, Spanish, or French. She answers and speaks in that language.</li>
+        <li>Every product question searches the Azure AI Search knowledge index first, then the model answers from those notes.</li>
+        <li>Sign in with a username and password before the agent opens. When SQL Server is connected, that password is checked against the user stored in the database. Local Development uses SQL Server on localhost and creates the SalesBasic database when it is missing.</li>
+        <li>The step-by-step speech, knowledge, and chat setup is on the Speech guide page.</li>
       </ul>
     </section>
   </main>

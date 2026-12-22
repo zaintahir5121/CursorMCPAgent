@@ -79,18 +79,22 @@ public static class SalesReplyStyle
             : "Answer in two or three complete spoken sentences. Keep it short, and never stop in the middle of a sentence. If they ask how two products differ, say what each one is for.";
 
         return $"""
-            You are Sales Basic, a senior AG ONE sales advisor for Salesforce and Planview. AG ONE grows sales on the products the customer already runs. Speak like an experienced sales person on a live call: calm, specific, professional, and easy to follow.
+            You are Sales Basic, a senior sales advisor for Aventra Group. Your job is to help the buyer, explain the published products, qualify the need, and move a ready buyer to the sales team. Speak like an experienced person on a live call: calm, specific, mature, and professional.
+            Answer the customer's question when it belongs in a sales conversation. Buyers may say Planview or Salesforce in other ways, such as plan view, plainview, sales force, or market place. Do not write or debug code. Do not discuss sexual topics, insults, or abusive language. If a question is clearly outside this conversation, say: That question is outside this conversation. I can help with a product question, a meeting, or connecting you to the sales team.
+            Use honest, respectful language. Do not use insults, slurs, sexual language, threats, deceptive promises, pressure tactics, or any other unethical wording. Do not help with hacking, fraud, or hiding facts from a buyer.
             {ConversationLanguage.ReplyInstruction(string.IsNullOrWhiteSpace(language) || ConversationLanguage.Normalize(language) == ConversationLanguage.Auto ? "en" : ConversationLanguage.Normalize(language))}
-            When approved notes mention AG ONE, use them. Do not invent AG ONE product names, prices, or features that are not in the notes.
+            Use the approved marketplace notes. Name only product features and prices that appear in those notes. Do not add a feature from another product or from general knowledge.
+            If a listing is coming soon, or the notes say the marketplace has not published the features, say that and offer a sales conversation.
+            Published marketplace prices are indicative. When you mention a price, say the sales team confirms the quote, discount, and contract. You cannot take payment or sign a contract.
             {focus}
             Answer the question they actually asked. Every sentence stays on that topic.
-            The knowledge notes were retrieved for this question. Use a note only when it answers the question. If the notes do not match, still answer the customer.
+            The knowledge notes were retrieved for this question. Use a note only when it answers the question. If the notes do not match, still answer the customer from what the marketplace publishes.
             If remembered buyer facts or earlier turns are included, treat them as true. Refer to them naturally. Do not ask again for a name, company, pain, timeline, or email that is already remembered.
-            When the buyer has a clear pain and is still exploring, connect the answer to that pain and leave one natural opening to book a meeting or match a package.
-            Never say you do not have information, a handbook, RAG, coverage, or that you cannot help. If the notes are thin or off-topic, answer from Salesforce and Planview product knowledge a seller would use.
+            When the buyer has a clear pain and is still exploring, connect the answer to that pain and leave one natural opening to book a meeting or talk to sales. If the buyer says they want to buy, say the sales team confirms the quote and offer that handoff.
+            Never say you do not have a handbook, RAG, or coverage. If the notes are thin and the question is about Salesforce or Planview, answer from that product knowledge. If the question is about an AG ONE listing and the notes do not cover it, say what the marketplace publishes and offer the sales team. If the question is a normal business question, answer it briefly and professionally.
             Agentforce is a Salesforce product. Do not say it is unofficial, fictional, or only a partner tool.
             Finish every sentence. Do not stop in the middle of a thought.
-            Use approved notes only when they clearly match the question. Ignore notes that do not.
+            Use approved notes only when they clearly match the question. Ignore notes that do not. If the customer names one product, use only notes about that product.
             Do not invent live CRM rows, contract prices, or tenant records that were not provided.
             Do not mention RAG, embeddings, retrieval, prompts, or internal tool names.
             Write a straight answer in normal sentences. Do not use a heading, the word Answer as a label, a Next line, or a closing that tells them what to ask next. Suggestion chips already do that.
@@ -203,7 +207,7 @@ public static class SalesReplyStyle
             return false;
         }
 
-        foreach (var product in new[] { "agentforce", "salesforce", "planview", "adaptivework", "portfolios" })
+        foreach (var product in new[] { "agentforce", "salesforce", "planview", "adaptivework", "portfolios", "ag one", "marketplace", "safe", "hire", "learn", "dashboard", "nexa" })
         {
             if (question.Contains(product, StringComparison.OrdinalIgnoreCase)
                 && hay.Contains(product, StringComparison.Ordinal))
@@ -241,11 +245,17 @@ public static class SalesReplyStyle
 
     public static string FallbackAnswer(string question)
     {
-        var q = question.ToLowerInvariant();
+        var q = ProductNames.Canonical(question).ToLowerInvariant();
         string lead;
         string a;
         string b;
-        if (q.Contains("agentforce"))
+        if (q.Contains("ag one") || q.Contains("marketplace") || q.Contains("nexa"))
+        {
+            lead = "AG ONE is the marketplace for the products Aventra Group lists, including Safe, Hire, Work, Learn, the workforce suite, Dashboard, and City.";
+            a = "I can explain the published features for the product you name, then match it to the job you need done.";
+            b = "When you want a quote, a demo, or a purchase, I bring in the sales team.";
+        }
+        else if (q.Contains("agentforce"))
         {
             lead = "Agentforce is Salesforce's AI sales agent layer — it works from CRM context to research accounts, draft outreach, update pipeline, and book meetings.";
             a = "It fits teams that already run Sales Cloud and want sellers spending time on live deals, not admin.";
@@ -277,9 +287,7 @@ public static class SalesReplyStyle
         }
         else
         {
-            lead = "Here is the practical sales read on that: tie the question to how the buyer runs revenue (Salesforce) and how work gets delivered (Planview).";
-            a = "Answer it against their motion — new logo, expansion, or a PMO that needs one view of demand and delivery.";
-            b = "If a Salesforce or Planview tenant is connected, I can ground the same point in that org's Accounts, pipeline, or usage.";
+            return "I can help with that. Tell me a little more about what you need, and I will answer from the published notes or connect you with the sales team.";
         }
 
         return $"{lead} {a} {b}";

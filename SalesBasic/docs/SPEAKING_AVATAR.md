@@ -2,7 +2,7 @@
 
 This is the setup for the Sales Basic speaking agent. Her portrait sits beside the chat send button. Minimize and maximize signs on the portrait change its size. The microphone on that portrait listens, the sales model answers from the chat and the knowledge notes, and the same answer is spoken. The step-by-step page is `/avatar-guide.html`.
 
-The face and mouth are drawn in the browser. Azure does not need a talking-avatar video service for this. What Azure must provide is:
+When Azure Speech is configured on a Standard S0 resource, the portrait is the default Azure Speech avatar, Lisa, in the casual-sitting style. The avatar video and voice come from Azure Speech. If the resource is not Standard S0, or the avatar cannot start, the app portrait and the neural voice are used. Azure must also provide:
 
 1. A chat model, so she can answer and remember the buyer.
 2. Speech-to-text, so she hears the buyer.
@@ -28,7 +28,7 @@ Until a speech deployment or an Azure Speech key is added:
 | `tts` | Neural speech is ready |
 | `stt` | Neural listen is ready |
 | `provider` | `foundry`, `azure-speech`, or `browser` |
-| `voice` | `coral` on Foundry, or `en-US-AvaNeural` on Azure Speech |
+| `voice` | `marin` on Foundry, or `en-US-Ava:DragonHDLatestNeural` on Azure Speech |
 | `missing` | What still needs to be deployed or configured |
 
 ## Path A — Azure AI Foundry
@@ -43,7 +43,7 @@ Use this when the Foundry resource already hosts `gpt-4.1`.
 6. Copy **Keys and Endpoint**:
    - Endpoint → `AZURE_OPENAI_ENDPOINT`
    - Key → `AZURE_OPENAI_API_KEY`
-7. Optional voice: `AZURE_OPENAI_TTS_VOICE`. The default is `coral`. Other Foundry voices include `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`, and `verse`.
+7. Optional voice: `AZURE_OPENAI_TTS_VOICE`. The default is `marin`. If that voice is not available, Sales Basic tries `sage`, then `coral`.
 8. Restart the API.
 
 Sales Basic looks for these deployment names in order:
@@ -63,7 +63,7 @@ Foundry speech uses the same key and endpoint as chat. Do not put that key in th
 
 ## Path B — Azure Speech Services
 
-Use this when Foundry speech models are not deployed, or when you want Azure neural voices such as `en-US-AvaNeural`.
+Use this when Foundry speech models are not deployed, or when you want an Azure HD voice such as `en-US-Ava:DragonHDLatestNeural`.
 
 1. Open [Azure Portal](https://portal.azure.com).
 2. Create a resource: **Azure AI services** or **Speech**.
@@ -72,7 +72,7 @@ Use this when Foundry speech models are not deployed, or when you want Azure neu
 5. Copy:
    - Key 1 → `AZURE_SPEECH_KEY`
    - Location/Region → `AZURE_SPEECH_REGION`. The short name `eastus` is preferred. The portal display name `East US` is also accepted.
-6. Optional voice: `AZURE_SPEECH_VOICE`. The default is `en-US-AvaNeural`.
+6. Optional voice: `AZURE_SPEECH_VOICE`. The default is `en-US-Ava:DragonHDLatestNeural`.
 7. Restart the API.
 
 With a Speech key and region, Sales Basic can:
@@ -97,10 +97,10 @@ Local Development reads `SalesBasic/src/SalesBasic.Api/appsettings.Local.json`. 
     "EmbeddingDeployment": "text-embedding-3-large",
     "SpeechTtsDeployment": "salesbasic-tts",
     "SpeechSttDeployment": "salesbasic-stt",
-    "SpeechVoice": "coral",
+    "SpeechVoice": "marin",
     "AzureSpeechKey": "",
     "AzureSpeechRegion": "",
-    "AzureSpeechVoice": "en-US-AvaNeural"
+    "AzureSpeechVoice": "en-US-Ava:DragonHDLatestNeural"
   }
 }
 ```

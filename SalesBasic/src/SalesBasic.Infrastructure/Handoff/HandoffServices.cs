@@ -20,30 +20,8 @@ public sealed class TeamsSalesNotifier(
     public async Task NotifyAsync(HandoffPacket packet, CancellationToken ct = default)
     {
         var webhook = options.Value.TeamsWebhookUrl;
-        var payload = new
-        {
-            type = "message",
-            attachments = new[]
-            {
-                new
-                {
-                    contentType = "application/vnd.microsoft.card.adaptive",
-                    content = new
-                    {
-                        schema = "http://adaptivecards.io/schemas/adaptive-card.json",
-                        type = "AdaptiveCard",
-                        version = "1.4",
-                        body = new object[]
-                        {
-                            new { type = "TextBlock", weight = "Bolder", size = "Medium", text = packet.Slack?.Title ?? "SalesBasic AI SDR handoff" },
-                            new { type = "TextBlock", text = $"Channel: {packet.Slack?.Channel ?? "#sales-inbound"}{(packet.Slack?.VipAlert == true ? " · VIP" : "")}", wrap = true },
-                            new { type = "TextBlock", text = packet.Slack?.Body ?? packet.Summary, wrap = true },
-                            new { type = "TextBlock", text = $"Lead: {packet.Crm?.LeadId} | Opportunity: {packet.Crm?.OpportunityId} | Meeting: {packet.Meeting?.MeetingId ?? "n/a"}", wrap = true }
-                        }
-                    }
-                }
-            }
-        };
+        var page = options.Value.PublicBaseUrl.TrimEnd('/') + "/handoffs.html";
+        var payload = SalesBasic.Core.Sales.TeamsEscalation.Card(packet, page, !string.IsNullOrWhiteSpace(webhook));
 
         var archive = Path.Combine(Path.GetFullPath(options.Value.AnalyticsPath), "teams-notifications");
         Directory.CreateDirectory(archive);
@@ -54,6 +32,7 @@ public sealed class TeamsSalesNotifier(
 
         if (string.IsNullOrWhiteSpace(webhook))
         {
+            packet.TeamsDelivered = false;
             logger.LogInformation("Teams webhook not configured; archived notification for {SessionId}", packet.SessionId);
             return;
         }
@@ -64,16 +43,19 @@ public sealed class TeamsSalesNotifier(
             var response = await client.PostAsJsonAsync(webhook, payload, ct);
             if (!response.IsSuccessStatusCode)
             {
+                packet.TeamsDelivered = false;
                 var body = await response.Content.ReadAsStringAsync(ct);
                 logger.LogWarning("Teams notify failed status={Status} session={SessionId} body={Body}",
                     response.StatusCode, packet.SessionId, body);
                 return;
             }
 
+            packet.TeamsDelivered = true;
             logger.LogInformation("Teams notify status={Status} session={SessionId}", response.StatusCode, packet.SessionId);
         }
         catch (Exception ex)
         {
+            packet.TeamsDelivered = false;
             logger.LogWarning(ex, "Teams notify threw for session={SessionId}; archived payload retained", packet.SessionId);
         }
     }
@@ -196,5 +178,53 @@ public sealed class FileAnalyticsSink(IOptions<SalesBasicOptions> options, ILogg
         });
         await File.AppendAllTextAsync(path, line + Environment.NewLine, ct);
         logger.LogInformation("Analytics handoff appended for {SessionId}", packet.SessionId);
+    }
+
+    public async Task PublishConversionAsync(ConversionRecord record, CancellationToken ct = default)
+    {
+        var root = Path.GetFullPath(Path.Combine(options.Value.AnalyticsPath, "powerbi"));
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "conversions.jsonl");
+        await File.AppendAllTextAsync(path, JsonSerializer.Serialize(record) + Environment.NewLine, ct);
+        logger.LogInformation("Conversion {Kind} recorded for {SessionId}", record.Kind, record.SessionId);
+    }
+
+    public async Task<IReadOnlyList<ConversionRecord>> ListConversionsAsync(int take = 80, CancellationToken ct = default)
+    {
+        var path = Path.Combine(Path.GetFullPath(Path.Combine(options.Value.AnalyticsPath, "powerbi")), "conversions.jsonl");
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        var lines = await File.ReadAllLinesAsync(path, ct);
+        var items = new List<ConversionRecord>();
+        foreach (var line in lines.AsEnumerable().Reverse())
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            try
+            {
+                var item = JsonSerializer.Deserialize<ConversionRecord>(line);
+                if (item is not null)
+                {
+                    items.Add(item);
+                }
+            }
+            catch (JsonException)
+            {
+                // A damaged line should not hide the rest of the conversion list.
+            }
+
+            if (items.Count >= take)
+            {
+                break;
+            }
+        }
+
+        return items;
     }
 }
