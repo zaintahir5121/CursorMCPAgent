@@ -2873,6 +2873,11 @@ body.sales-pro[data-view="panel"].agent-open .chat-footer-links,
 body.sales-pro[data-view="panel"].agent-open .talk-stage-copy { display: none; }
 body.sales-pro[data-view="panel"].agent-open .chat-thread { min-height: 180px; }
 @media (min-width: 821px) {
+  body.sales-pro[data-view="full"].agent-open .chat-header,
+  body.sales-pro[data-view="full"].agent-open .deal-strip,
+  body.sales-pro[data-view="full"].agent-open .chat-footer {
+    width: min(1040px, 100%);
+  }
   body.sales-pro[data-view="full"].agent-open .chat-stage {
     flex-direction: row;
     align-items: stretch;
