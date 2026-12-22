@@ -2871,7 +2871,30 @@ body.sales-pro .widget-messages {
 body.sales-pro .widget-messages { overflow-y: auto; }
 body.sales-pro[data-view="panel"].agent-open .chat-footer-links,
 body.sales-pro[data-view="panel"].agent-open .talk-stage-copy { display: none; }
-body.sales-pro[data-view="panel"].agent-open .chat-thread { min-height: 180px; }
+body.sales-pro[data-view="panel"].agent-open .agent-presence .agent-frame,
+body.sales-pro[data-view="panel"].agent-open .agent-presence .agent-call[data-size="min"] .agent-frame,
+body.sales-pro[data-view="panel"].agent-open .agent-presence .agent-call[data-size="max"] .agent-frame {
+  width: 132px;
+  height: 176px;
+  max-width: 132px;
+  max-height: 176px;
+}
+body.sales-pro[data-view="panel"].agent-open .agent-live:not([hidden]) { display: none; }
+body.sales-pro[data-view="panel"] .quick-replies {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+body.sales-pro[data-view="panel"] .quick-replies button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+body.sales-pro[data-view="panel"] .chat-thread,
+body.sales-pro[data-view="panel"] .widget-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+body.sales-pro[data-view="panel"].agent-open .chat-thread { min-height: 220px; }
 @media (min-width: 821px) {
   body.sales-pro[data-view="full"].agent-open .chat-header,
   body.sales-pro[data-view="full"].agent-open .deal-strip,

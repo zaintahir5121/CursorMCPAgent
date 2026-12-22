@@ -124,6 +124,8 @@
   applyView(localStorage.getItem("salesbasic.view") || "full");
   viewToggle?.addEventListener("click", () => {
     applyView(document.body.dataset.view === "full" ? "panel" : "full");
+    const thread = document.getElementById("messages");
+    if (thread) requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
   });
 
   document.getElementById("newChat")?.addEventListener("click", async () => {
@@ -896,12 +898,30 @@
     scratch.height = 1152;
     const sctx = scratch.getContext("2d");
     const photo = new Image();
-    photo.src = "/assets/call-avatar.jpg";
+    photo.src = "/assets/agent-rest.jpg";
+    const poses = {
+      rest: photo,
+      explain: new Image(),
+      present: new Image(),
+      greet: new Image(),
+      emphasize: new Image()
+    };
+    poses.explain.src = "/assets/agent-explain.jpg";
+    poses.present.src = "/assets/agent-present.jpg";
+    poses.greet.src = "/assets/agent-greet.jpg";
+    poses.emphasize.src = "/assets/agent-emphasize.jpg";
     const talk = { ee: new Image(), ah: new Image(), oh: new Image() };
-    talk.ee.src = "/assets/agent-ee.jpg";
-    talk.ah.src = "/assets/agent-ah.jpg";
-    talk.oh.src = "/assets/agent-oh.jpg";
+    talk.ee.src = "/assets/agent-rest-ee.jpg";
+    talk.ah.src = "/assets/agent-rest-ah.jpg";
+    talk.oh.src = "/assets/agent-rest-oh.jpg";
     photo.onload = () => { paintFace(); ensureLoop(); };
+    Object.values(poses).forEach((frame) => { if (frame !== photo) frame.onload = () => paintFace(); });
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    let gestureFrom = "rest";
+    let gestureTo = "rest";
+    let gestureMix = 1;
+    let gestureWord = "";
+    let gestureSince = 0;
     const avatarVideo = document.getElementById("agentAvatar");
     const avatarAudio = document.getElementById("agentAvatarAudio");
     let avatarReady = false;
@@ -998,10 +1018,77 @@
       return talk.ee;
     }
 
+    function spokenWord(text, index) {
+      const source = text || "";
+      if (!source) return "";
+      let start = Math.max(0, Math.min(source.length - 1, index || 0));
+      while (start > 0 && /[A-Za-z0-9]/.test(source[start - 1])) start -= 1;
+      let end = start;
+      while (end < source.length && /[A-Za-z0-9]/.test(source[end])) end += 1;
+      return source.slice(start, end).toLowerCase();
+    }
+
+    function gestureForWord(word) {
+      if (!word) return "explain";
+      if (/^(hi|hello|hey|welcome|thanks|thank|goodbye|bye)$/.test(word)) return "greet";
+      if (/^(planview|salesforce|marketplace|market|safe|hire|learn|product|sales|ag|one)$/.test(word)) return "present";
+      if (/^(important|recommend|should|must|first|next|note|please|key|remember|start|one|two|three|four|five|\d+)$/.test(word)) return "emphasize";
+      return "explain";
+    }
+
+    function updateGesture() {
+      const word = speaking ? spokenWord(lips.text, lips.index) : "";
+      const wanted = reduceMotion || !speaking ? "rest" : gestureForWord(word);
+      if (word !== gestureWord) gestureWord = word;
+      const now = performance.now();
+      const holding = speaking && wanted !== "rest" && now - gestureSince < 720 && gestureTo !== "rest";
+      if (wanted !== gestureTo && !holding) {
+        gestureFrom = gestureMix > 0.55 ? gestureTo : gestureFrom;
+        gestureTo = wanted;
+        gestureMix = reduceMotion ? 1 : 0;
+        gestureSince = now;
+      }
+      gestureMix = Math.min(1, gestureMix + (reduceMotion ? 1 : 0.16));
+      if (gestureMix >= 0.995) {
+        gestureFrom = gestureTo;
+        gestureMix = 1;
+      }
+      if (face) face.dataset.gesture = gestureMix < 0.98 ? gestureFrom : gestureTo;
+    }
+
+    function drawPose(name, alpha) {
+      const frame = poses[name] || poses.rest;
+      if (!frame?.complete || !frame.naturalWidth || alpha < 0.02) return;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(frame, 0, 0, 864, 1152);
+      ctx.globalAlpha = 1;
+    }
+
+    function stampHead() {
+      if (!sctx || !photo.complete || !photo.naturalWidth) return;
+      const cx = 432;
+      const cy = 292;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = "source-over";
+      sctx.globalAlpha = 1;
+      sctx.clearRect(0, 0, 864, 1152);
+      sctx.drawImage(photo, 0, 0, 864, 1152);
+      sctx.save();
+      sctx.globalCompositeOperation = "destination-in";
+      const mask = sctx.createRadialGradient(cx, cy, 150, cx, cy, 248);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.72, "rgba(0,0,0,0.96)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      sctx.fillStyle = mask;
+      sctx.fillRect(cx - 280, cy - 300, 560, 560);
+      sctx.restore();
+      ctx.drawImage(scratch, 0, 0);
+    }
+
     function stampMouth(src, alpha) {
       if (!sctx || !src || alpha < 0.04 || !src.complete || !src.naturalWidth) return;
-      const cx = 432;
-      const cy = 456;
+      const cx = 456;
+      const cy = 332;
       sctx.setTransform(1, 0, 0, 1, 0, 0);
       sctx.globalCompositeOperation = "source-over";
       sctx.globalAlpha = 1;
@@ -1009,15 +1096,15 @@
       sctx.drawImage(src, 0, 0, 864, 1152);
       sctx.save();
       sctx.translate(cx, cy);
-      sctx.scale(1.45, 0.78);
+      sctx.scale(1.35, 0.82);
       sctx.translate(-cx, -cy);
       sctx.globalCompositeOperation = "destination-in";
-      const mask = sctx.createRadialGradient(cx, cy, 18, cx, cy, 74);
+      const mask = sctx.createRadialGradient(cx, cy, 14, cx, cy, 58);
       mask.addColorStop(0, "rgba(0,0,0,1)");
       mask.addColorStop(0.55, "rgba(0,0,0,0.92)");
       mask.addColorStop(1, "rgba(0,0,0,0)");
       sctx.fillStyle = mask;
-      sctx.fillRect(cx - 160, cy - 160, 320, 320);
+      sctx.fillRect(cx - 120, cy - 120, 240, 240);
       sctx.restore();
       ctx.globalAlpha = alpha;
       ctx.drawImage(scratch, 0, 0);
@@ -1026,17 +1113,22 @@
 
     function paintFace() {
       if (!ctx || !photo.complete || !photo.naturalWidth) return;
+      updateGesture();
       const t = performance.now() / 1000;
-      const breath = Math.sin(t * 1.15) * 7;
-      const drift = Math.sin(t * 0.62) * 3.5;
+      const energy = speaking && !reduceMotion ? 0.55 + Math.min(0.45, audioLevel * 4) : 0.22;
+      const breath = reduceMotion ? 0 : Math.sin(t * (speaking ? 1.7 : 1.15)) * (speaking ? 9 : 6) * energy;
+      const drift = reduceMotion ? 0 : Math.sin(t * 0.62) * (speaking ? 5 : 3);
+      const lean = reduceMotion ? 0 : Math.sin(t * 0.7) * (speaking ? 0.012 : 0.005);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, 864, 1152);
       ctx.save();
-      ctx.translate(432 + drift, 640 + breath);
-      ctx.rotate(Math.sin(t * 0.48) * 0.006);
-      ctx.translate(-432, -640);
-      ctx.drawImage(photo, 0, 0, 864, 1152);
+      ctx.translate(432 + drift, 700 + breath);
+      ctx.rotate(lean);
+      ctx.translate(-432, -700);
+      drawPose(gestureMix >= 0.995 ? gestureTo : gestureFrom, 1);
+      if (gestureMix < 0.995 && gestureTo !== gestureFrom) drawPose(gestureTo, gestureMix);
+      stampHead();
       if (visemeFrom !== viseme && visemeMix < 0.98) stampMouth(frameFor(visemeFrom), 1);
       stampMouth(frameFor(viseme), visemeMix);
       if (performance.now() < blinkUntil) paintBlink();
@@ -1045,10 +1137,10 @@
 
     function paintBlink() {
       if (!ctx) return;
-      ctx.fillStyle = "rgba(196, 150, 128, 0.96)";
-      for (const eye of [[366, 304], [510, 298]]) {
+      ctx.fillStyle = "rgba(206, 158, 136, 0.96)";
+      for (const eye of [[392, 234], [490, 232]]) {
         ctx.beginPath();
-        ctx.ellipse(eye[0], eye[1], 28, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(eye[0], eye[1], 17, 9, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
