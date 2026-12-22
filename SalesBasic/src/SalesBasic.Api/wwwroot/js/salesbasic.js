@@ -72,6 +72,21 @@
     }).catch(() => {});
   }
 
+  const viewToggle = document.getElementById("viewToggle");
+  function applyView(view) {
+    const next = view === "panel" ? "panel" : "full";
+    document.body.dataset.view = next;
+    localStorage.setItem("salesbasic.view", next);
+    if (viewToggle) {
+      viewToggle.textContent = next === "full" ? "Panel view" : "Full page";
+      viewToggle.setAttribute("aria-pressed", next === "full" ? "true" : "false");
+    }
+  }
+  applyView(localStorage.getItem("salesbasic.view") || "full");
+  viewToggle?.addEventListener("click", () => {
+    applyView(document.body.dataset.view === "full" ? "panel" : "full");
+  });
+
   document.getElementById("newChat")?.addEventListener("click", async () => {
     if (busy) return;
     localStorage.removeItem("salesbasic.sessionId");
@@ -933,6 +948,20 @@
       if (face) face.dataset.mode = mode;
       panel?.classList.toggle("is-speaking", mode === "speaking");
       if (stateLabel) stateLabel.textContent = mode === "speaking" ? "Speaking" : mode === "listening" || mode === "thinking" ? (mode === "thinking" ? "Thinking" : "Listening") : "Ready";
+      const stage = document.getElementById("talkStageCopy");
+      const title = document.getElementById("talkStageTitle");
+      const detail = document.getElementById("talkStageDetail");
+      const connecting = open && (mode === "idle" || mode === "thinking");
+      if (stage) stage.hidden = !connecting;
+      if (title && detail) {
+        if (mode === "thinking") {
+          title.textContent = "Sales Basic is checking the answer";
+          detail.textContent = "One moment";
+        } else {
+          title.textContent = "Connecting you to Sales Basic";
+          detail.textContent = "Joining audio";
+        }
+      }
     }
 
     function shapeFor(text, index) {
@@ -1064,7 +1093,7 @@
     function setCaption(text) {
       if (face && text) face.setAttribute("aria-label", text);
       if (!liveLabel) return;
-      const shown = String(text || "").trim();
+      const shown = String(text || "").trim().replace(/\bA G One\b/gi, "AG ONE");
       liveLabel.hidden = !shown;
       liveLabel.textContent = shown;
     }
@@ -1837,6 +1866,8 @@
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "false");
         talkBtn.setAttribute("aria-label", "Speak with Sales Basic");
+        const label = talkBtn.querySelector("span");
+        if (label) label.textContent = "Speak with Sales Basic";
       }
       setMode("idle");
       lips = { text: "", index: 0, at: 0 };
@@ -1850,15 +1881,21 @@
       if (talkBtn) {
         talkBtn.setAttribute("aria-pressed", "true");
         talkBtn.setAttribute("aria-label", "Listening. Tap to stop.");
+        const label = talkBtn.querySelector("span");
+        if (label) label.textContent = "End conversation";
       }
+      setMode("idle");
       ensureLoop();
       neuralChecked = false;
       ensureSpeechStatus().then(async () => {
+        if (!open) return;
         if (azureListen) ensureListenTicket().catch(() => {});
         if (neuralListen && !azureListen) {
           try { micStream = micStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
           catch { neuralListen = false; }
         }
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        if (!open) return;
         speak(greeting);
       });
     }
