@@ -31,6 +31,8 @@ public sealed class SalesCoordinator(
     IBuyerMemoryStore memories,
     IOptions<SalesBasicOptions> options,
     IReplyReviewer replyReviewer,
+    IDocumentIngester documents,
+    ICallNoteWriter callNotes,
     ILogger<SalesCoordinator> logger) : ICoordinator
 {
     private readonly SalesBasicOptions _options = options.Value;
@@ -373,6 +375,58 @@ public sealed class SalesCoordinator(
         return packet;
     }
 
+    public async Task<ChatResponse> AttachRfpAsync(string sessionId, Stream content, string fileName, CancellationToken ct = default)
+    {
+        var session = await sessions.GetOrCreateAsync(sessionId, ct);
+        var safeName = Path.GetFileName(fileName);
+        var result = await documents.IngestAsync(
+            content,
+            safeName,
+            BuyerRfp.Vendor,
+            Path.GetFileNameWithoutExtension(safeName),
+            ct,
+            BuyerRfp.Source(session.SessionId, safeName));
+
+        string reply;
+        if (result.ChunkCount == 0)
+        {
+            reply = "I could not read that file. Please upload a PDF, Word, or text requirement, then ask about it.";
+        }
+        else
+        {
+            session.Metadata["rfp-file"] = result.FileName;
+            session.Metadata["buyer-context"] = BuyerConversation.PromptContext(session, null);
+            reply = $"I have read {result.FileName}. Ask about that requirement, and I will answer from the file and the AG ONE marketplace notes.";
+        }
+
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "knowledge", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        var response = ToResponse(session, reply, "knowledge", ["Ask about this requirement", "Open the buyer guide"], costMonitor.Record("rfp", 20, 40));
+        response.GuideUrl = "/buyer-guide.html";
+        return response;
+    }
+
+    public async Task<ChatResponse> FinishCallAsync(string sessionId, CancellationToken ct = default)
+    {
+        var session = await sessions.FindAsync(sessionId, ct)
+                      ?? throw new InvalidOperationException($"Session '{sessionId}' was not found.");
+        var transcript = string.Join(
+            "\n",
+            session.Messages.TakeLast(16).Select(message =>
+                (string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) ? "Buyer: " : "Sales Basic: ")
+                + message.Content));
+        var note = await callNotes.WriteAsync(transcript, session.Metadata.GetValueOrDefault("language"), ct);
+        note = ConversationGuard.CleanReply(note, session.Metadata.GetValueOrDefault("language") ?? "en");
+        if (!note.StartsWith("Call note.", StringComparison.OrdinalIgnoreCase))
+        {
+            note = "Call note. " + note;
+        }
+        session.Metadata["call-note"] = note;
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "call-note", Content = note });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, note, "call-note", ["Book a meeting", "Ask about this requirement"], costMonitor.Record("call-note", 40, 60));
+    }
+
     private async Task<ChatResponse> RunFormFollowUpAsync(ConversationSession session, CancellationToken ct)
     {
         session.ActiveGoal = SdrGoal.Qualify;
@@ -684,6 +738,11 @@ public sealed class SalesCoordinator(
         {
             var tenant = agents.First(a => a.Name == "tenant");
             return tenant;
+        }
+
+        if (BuyerRfp.Mentions(message) || (session.Metadata.ContainsKey("rfp-file") && LooksLikeQuestion(lower)))
+        {
+            return agents.First(a => a.Name == "knowledge");
         }
 
         if (lower.Contains("pitch") || lower.Contains("presentation") || lower.Contains("slides") || lower.Contains("demo deck"))

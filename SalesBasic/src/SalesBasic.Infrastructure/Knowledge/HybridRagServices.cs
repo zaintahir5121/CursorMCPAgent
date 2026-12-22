@@ -50,7 +50,18 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             try
             {
                 // Search the whole index first. A vendor filter can hide the note that answers the question.
-                azureHits = await SearchAzureAsync(query, null, top, ct);
+                var found = await SearchAzureAsync(query, null, top, ct);
+                azureHits = found.Where(hit => BuyerRfp.Visible(hit.Vendor, hit.Source, BuyerRfp.CurrentSessionId)).ToList();
+                if (!string.IsNullOrWhiteSpace(BuyerRfp.CurrentSessionId))
+                {
+                    var rfpHits = await SearchAzureAsync(query, BuyerRfp.Vendor, Math.Max(top, 6), ct);
+                    azureHits = azureHits
+                        .Concat(rfpHits.Where(hit => BuyerRfp.BelongsTo(hit.Source, BuyerRfp.CurrentSessionId)))
+                        .GroupBy(hit => hit.Id, StringComparer.OrdinalIgnoreCase)
+                        .Select(group => group.OrderByDescending(hit => hit.Score).First())
+                        .ToList();
+                }
+
                 _logger.LogInformation("Azure AI Search returned {Count} notes for the question", azureHits.Count);
             }
             catch (Exception ex)
@@ -80,17 +91,27 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
             })
             .Concat(fileHits.Select(Normalize))
             .Concat(localHits)
+            .Where(h => BuyerRfp.Visible(h.Vendor, h.Source, BuyerRfp.CurrentSessionId))
             .GroupBy(h => h.Id, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(x => x.Score).First())
             .OrderByDescending(h => azureHits.Any(azure => azure.Id == h.Id) ? 1 : 0)
             .ThenByDescending(h => h.Score)
             .ToList();
 
+        // Keep this buyer's requirement in front when the question is about that file.
+        var ownRfp = merged.Where(h => BuyerRfp.BelongsTo(h.Source, BuyerRfp.CurrentSessionId)).Take(2).ToList();
+        foreach (var hit in ownRfp.AsEnumerable().Reverse())
+        {
+            merged.Remove(hit);
+            merged.Insert(0, hit);
+        }
+
         // Only prefer an uploaded handbook when it scores with the best hit. A weak upload must not crowd out the question.
         var best = merged.FirstOrDefault()?.Score ?? 0;
         var handbook = merged.FirstOrDefault(h =>
-            h.Vendor.Equals("handbook", StringComparison.OrdinalIgnoreCase)
-            || h.Source.StartsWith("upload:", StringComparison.OrdinalIgnoreCase));
+            !BuyerRfp.IsBuyerUpload(h.Vendor, h.Source)
+            && (h.Vendor.Equals("handbook", StringComparison.OrdinalIgnoreCase)
+                || h.Source.StartsWith("upload:", StringComparison.OrdinalIgnoreCase)));
         if (handbook is not null && best > 0 && handbook.Score >= best * 0.75)
         {
             merged.Remove(handbook);
@@ -120,8 +141,13 @@ public sealed class HybridKnowledgeSearch : IKnowledgeSearch
         }
 
         var queryVec = await _ai.EmbedAsync(query, ct);
+        var sessionId = BuyerRfp.CurrentSessionId;
         return chunks
-            .Where(c => vendor is null || c.Vendor.Equals(vendor, StringComparison.OrdinalIgnoreCase) || c.Vendor.Equals("handbook", StringComparison.OrdinalIgnoreCase))
+            .Where(c => BuyerRfp.Visible(c.Vendor, c.Source, sessionId))
+            .Where(c => vendor is null
+                        || c.Vendor.Equals(vendor, StringComparison.OrdinalIgnoreCase)
+                        || c.Vendor.Equals("handbook", StringComparison.OrdinalIgnoreCase)
+                        || BuyerRfp.BelongsTo(c.Source, sessionId))
             .Select(c =>
             {
                 var score = c.Embedding is { Length: > 0 }
@@ -282,7 +308,7 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
         _manifestPath = Path.Combine(_uploadsRoot, "manifest.json");
     }
 
-    public async Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default)
+    public async Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default, string? source = null)
     {
         var safeName = Path.GetFileName(fileName);
         var documentId = Guid.NewGuid().ToString("N");
@@ -309,6 +335,10 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
 
         var resolvedVendor = string.IsNullOrWhiteSpace(vendor) ? "handbook" : vendor!;
         var resolvedTitle = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(safeName) : title!;
+        var buyerUpload = string.Equals(resolvedVendor, BuyerRfp.Vendor, StringComparison.OrdinalIgnoreCase);
+        var resolvedSource = string.IsNullOrWhiteSpace(source)
+            ? (buyerUpload ? BuyerRfp.Source(BuyerRfp.CurrentSessionId ?? "unknown", safeName) : $"upload:{safeName}")
+            : source!;
         var chunks = new List<IndexedDocumentChunk>();
         for (var i = 0; i < pieces.Count; i++)
         {
@@ -320,7 +350,7 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
                 Title = resolvedTitle,
                 Vendor = resolvedVendor,
                 Content = pieces[i],
-                Source = $"upload:{safeName}",
+                Source = resolvedSource,
                 FileName = safeName,
                 ChunkIndex = i,
                 Embedding = embedding
@@ -328,7 +358,10 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
         }
 
         var existing = _search.LoadLocalChunks()
-            .Where(chunk => !string.Equals(chunk.FileName, safeName, StringComparison.OrdinalIgnoreCase))
+            .Where(chunk => buyerUpload
+                ? !string.Equals(chunk.Source, resolvedSource, StringComparison.OrdinalIgnoreCase)
+                : BuyerRfp.IsBuyerUpload(chunk.Vendor, chunk.Source)
+                  || !string.Equals(chunk.FileName, safeName, StringComparison.OrdinalIgnoreCase))
             .ToList();
         existing.AddRange(chunks);
         _search.SaveLocalChunks(existing);
@@ -357,7 +390,11 @@ public sealed class HandbookDocumentIngester : IDocumentIngester
             IndexMode = mode,
             Message = $"Indexed {chunks.Count} chunks from {safeName} ({mode})."
         };
-        AppendManifest(result);
+        if (!buyerUpload)
+        {
+            AppendManifest(result);
+        }
+
         return result;
     }
 
@@ -428,13 +465,17 @@ public sealed class HybridRagAnswerer(
         var spoken = buyerContext?.Contains("This is a spoken turn.", StringComparison.OrdinalIgnoreCase) == true;
         var language = ConversationLanguage.FromContext(buyerContext, question);
         var searchText = ConversationLanguage.SearchText(question);
+        var buyerSession = BuyerRfp.SessionFromContext(buyerContext);
+        using var rfpScope = BuyerRfp.Use(buyerSession);
         await NoteAsync("Checking the knowledge notes…", ct);
         var hits = await search.SearchAsync(searchText, vendor, top: 6, ct);
         var relevant = hits
-            .Where(h => SalesReplyStyle.IsRelevantHit(searchText, h.Title, h.Snippet, h.Score))
-            .OrderByDescending(h => SalesReplyStyle.TermOverlap(searchText, h.Title, h.Snippet))
+            .Where(h => SalesReplyStyle.IsRelevantHit(searchText, h.Title, h.Snippet, h.Score)
+                        || BuyerRfp.BelongsTo(h.Source, buyerSession))
+            .OrderByDescending(h => BuyerRfp.BelongsTo(h.Source, buyerSession) ? 1 : 0)
+            .ThenByDescending(h => SalesReplyStyle.TermOverlap(searchText, h.Title, h.Snippet))
             .ThenByDescending(h => h.Score)
-            .Take(detailed ? 4 : 3)
+            .Take(detailed ? 5 : 4)
             .ToList();
         logger.LogInformation("Knowledge search returned {Hits} notes, {Relevant} used, language {Language}", hits.Count, relevant.Count, language);
 
@@ -443,7 +484,9 @@ public sealed class HybridRagAnswerer(
             if (ai.IsConfigured)
             {
                 var general = await CompleteAsync(
-                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer only if the question is about the AG ONE marketplace, Planview, or Salesforce. Otherwise say: I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those.", language),
+                    SalesReplyStyle.SystemPrompt(detailed, buyerSession is null
+                        ? "The knowledge index was searched and no matching note was found. Answer only if the question is about the AG ONE marketplace, Planview, or Salesforce. Otherwise say: I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those."
+                        : "The buyer uploaded a requirement. The knowledge index had no matching note. Answer from the buyer context when it covers the question. If it does not, say what the marketplace notes can confirm about the AG ONE marketplace, Planview, or Salesforce.", language),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
                     spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));
@@ -474,7 +517,9 @@ public sealed class HybridRagAnswerer(
 
         var context = string.Join("\n\n", relevant.Select((h, i) => $"[{i + 1}] {h.Title} ({h.Vendor})\n{h.Snippet}"));
         var llm = await CompleteAsync(
-            SalesReplyStyle.SystemPrompt(detailed, "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it. Do not answer a question that is outside the AG ONE marketplace, Planview, or Salesforce.", language),
+            SalesReplyStyle.SystemPrompt(detailed, buyerSession is null
+                ? "Approved notes from the knowledge index are below. Use them when they answer the question. If a note is off-topic, ignore it. Do not answer a question that is outside the AG ONE marketplace, Planview, or Salesforce."
+                : "Approved notes are below, including the buyer's uploaded requirement. Answer from that requirement and the marketplace notes. If the requirement does not cover the question, say so. Stay on the AG ONE marketplace, Planview, or Salesforce.", language),
             UserPrompt(question, vendor, buyerContext, context),
             ct,
             spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));

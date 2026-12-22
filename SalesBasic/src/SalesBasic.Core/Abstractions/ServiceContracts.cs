@@ -106,7 +106,7 @@ public interface ISurveyStore
 
 public interface IDocumentIngester
 {
-    Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default);
+    Task<DocumentIngestResult> IngestAsync(Stream content, string fileName, string? vendor = null, string? title = null, CancellationToken ct = default, string? source = null);
     Task<IReadOnlyList<DocumentIngestResult>> ListAsync(CancellationToken ct = default);
 }
 
@@ -292,6 +292,16 @@ public interface ICoordinator
     Task<ChatResponse> HandleAsync(ChatRequest request, CancellationToken ct = default);
     Task<ChatResponse> StartAsync(string channel = "web", string? sessionId = null, string? buyerEmail = null, CancellationToken ct = default, string? language = null);
     Task<HandoffPacket> HandoffAsync(string sessionId, CancellationToken ct = default);
+    Task<ChatResponse> AttachRfpAsync(string sessionId, Stream content, string fileName, CancellationToken ct = default);
+    Task<ChatResponse> FinishCallAsync(string sessionId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Writes the short note that follows a spoken sales call.
+/// </summary>
+public interface ICallNoteWriter
+{
+    Task<string> WriteAsync(string transcript, string? language, CancellationToken ct = default);
 }
 
 /// <summary>

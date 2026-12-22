@@ -78,6 +78,38 @@ public sealed class ChatController(
     public Task<HandoffPacket> Handoff(string sessionId, CancellationToken ct = default) =>
         coordinator.HandoffAsync(sessionId, ct);
 
+    [HttpPost("{sessionId}/rfp")]
+    [RequestSizeLimit(40_000_000)]
+    public async Task<ActionResult<ChatResponse>> UploadRfp(string sessionId, IFormFile file, CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "Choose a requirement file to upload." });
+        }
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext is not (".pdf" or ".docx" or ".txt" or ".md" or ".markdown" or ".csv"))
+        {
+            return BadRequest(new { message = "Supported types: pdf, docx, txt, md, csv." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        return Ok(await coordinator.AttachRfpAsync(sessionId, stream, file.FileName, ct));
+    }
+
+    [HttpPost("{sessionId}/call-note")]
+    public async Task<ActionResult<ChatResponse>> CallNote(string sessionId, CancellationToken ct = default)
+    {
+        try
+        {
+            return Ok(await coordinator.FinishCallAsync(sessionId, ct));
+        }
+        catch (InvalidOperationException)
+        {
+            return NotFound(new { message = "That chat was not found." });
+        }
+    }
+
     [HttpGet("sessions")]
     public async Task<ActionResult<IReadOnlyList<ConversationSession>>> Sessions(
         [FromQuery] int take = 30,

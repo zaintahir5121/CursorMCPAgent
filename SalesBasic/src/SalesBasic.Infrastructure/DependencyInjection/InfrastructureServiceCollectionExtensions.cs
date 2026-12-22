@@ -67,6 +67,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IDocumentIngester, HandbookDocumentIngester>();
         services.AddSingleton<IRagAnswerer, HybridRagAnswerer>();
         services.AddSingleton<IReplyReviewer, LlmReplyReviewer>();
+        services.AddSingleton<ICallNoteWriter, LlmCallNoteWriter>();
         services.AddSingleton<ISurveyStore, SurveyStore>();
         services.AddSingleton<TenantOAuthService>();
         services.AddSingleton<ITenantOAuthService>(sp => sp.GetRequiredService<TenantOAuthService>());

@@ -45,6 +45,45 @@
     localStorage.setItem("salesbasic.boundProvider", boundProvider);
   }
 
+  const rfpUpload = document.getElementById("rfpUpload");
+  const rfpFile = document.getElementById("rfpFile");
+  const rfpStatus = document.getElementById("rfpStatus");
+  rfpUpload?.addEventListener("click", () => rfpFile?.click());
+  rfpFile?.addEventListener("change", async () => {
+    const file = rfpFile.files && rfpFile.files[0];
+    rfpFile.value = "";
+    if (!file || busy) return;
+    if (!sessionId) await startConversation();
+    if (!sessionId) return;
+    setBusy(true, "Reading the requirement…");
+    if (rfpStatus) rfpStatus.textContent = "Reading " + file.name;
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/chat/" + encodeURIComponent(sessionId) + "/rfp", {
+        method: "POST",
+        credentials: "include",
+        body
+      });
+      if (res.status === 401) {
+        location.href = "/login.html?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        appendMessage("assistant", data.message || "That requirement could not be read. Please upload a PDF, Word, or text file.");
+        return;
+      }
+      appendMessage("assistant", data.reply, data.agent, data);
+      renderQuickReplies(data.quickReplies || []);
+      if (rfpStatus) rfpStatus.textContent = file.name;
+    } catch {
+      appendMessage("assistant", "That requirement could not be uploaded. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  });
+
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -248,6 +287,9 @@
       return;
     }
 
+    if (document.body.classList.contains("agent-open")) {
+      document.body.dataset.callAsked = "1";
+    }
     const quiet = !!extras.quiet;
     if (!quiet) {
       appendMessage("user", extras.display || text);
@@ -605,7 +647,9 @@
     if (data?.guideUrl || data?.GuideUrl) {
       const link = document.createElement("p");
       link.style.margin = "10px 0 0";
-      link.innerHTML = `<a href="${escapeHtml(data.guideUrl || data.GuideUrl)}" target="_blank" rel="noopener">Open production connect guide →</a>`;
+      const guide = data.guideUrl || data.GuideUrl;
+      const guideLabel = String(guide).includes("buyer-guide") ? "Open the buyer guide →" : "Open production connect guide →";
+      link.innerHTML = `<a href="${escapeHtml(guide)}" target="_blank" rel="noopener">${guideLabel}</a>`;
       el.appendChild(link);
     }
 
@@ -626,6 +670,10 @@
           openConnectDialog(lower.includes("planview") ? "Planview" : "Salesforce", {
             customerKey: boundCustomerKey || "my-org"
           });
+          return;
+        }
+        if (lower.includes("buyer guide")) {
+          window.open("/buyer-guide.html", "_blank", "noopener");
           return;
         }
         sendMessage(label);
@@ -1809,6 +1857,8 @@
     }
 
     function closeCall() {
+      const shouldNote = document.body.dataset.callAsked === "1" && sessionId;
+      document.body.dataset.callAsked = "";
       speakGen += 1;
       if (speakTimer) clearTimeout(speakTimer);
       speakTimer = null;
@@ -1838,6 +1888,21 @@
       }
       setMode("idle");
       lips = { text: "", index: 0, at: 0 };
+      if (shouldNote) writeCallNote();
+    }
+
+    async function writeCallNote() {
+      const id = sessionId;
+      if (!id) return;
+      try {
+        const res = await fetch("/api/chat/" + encodeURIComponent(id) + "/call-note", {
+          method: "POST",
+          credentials: "include"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.reply) appendMessage("assistant", data.reply, data.agent || "call-note", data);
+      } catch { /* the call is already closed */ }
     }
 
     function openCall() {

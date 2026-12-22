@@ -21,6 +21,11 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
             return false;
         }
 
+        if (BuyerRfp.Mentions(userMessage) || session.Metadata.ContainsKey("rfp-file"))
+        {
+            return true;
+        }
+
         return session.Stage is ConversationStage.Knowledge
                || lower.Contains('?')
                || lower.Contains("what is")
@@ -42,6 +47,18 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
 
     public async Task<AgentResult> HandleAsync(ConversationSession session, string userMessage, CancellationToken ct = default)
     {
+        if (BuyerRfp.Mentions(userMessage) && !session.Metadata.ContainsKey("rfp-file") && !userMessage.Contains('?'))
+        {
+            return new AgentResult
+            {
+                Agent = Name,
+                NextStage = ConversationStage.Knowledge,
+                Reply = "Use Upload RFP beside the question box, or open the buyer guide. After the file is in, ask about that requirement and I will answer from the file and the marketplace notes.",
+                QuickReplies = ["Open the buyer guide", "What is AG ONE?"],
+                GuideUrl = "/buyer-guide.html"
+            };
+        }
+
         var vendor = AgOneCatalog.Mentions(userMessage)
             ? null
             : session.Prospect.Interest switch

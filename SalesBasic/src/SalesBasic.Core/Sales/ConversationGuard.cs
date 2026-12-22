@@ -140,6 +140,16 @@ public static class ConversationGuard
             return true;
         }
 
+        if (BuyerRfp.Mentions(text))
+        {
+            return true;
+        }
+
+        if (session.Metadata.ContainsKey("rfp-file") && !BuyerRfp.ClearlyOffTopic(text))
+        {
+            return true;
+        }
+
         if (text.Contains("diagram", StringComparison.OrdinalIgnoreCase)
             && session.Messages.Any(message => message.Role == "user" && MentionsTopic(message.Content)))
         {

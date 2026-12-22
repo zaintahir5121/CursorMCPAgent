@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/salesbasic.css" />
+  <link rel="stylesheet" href="/css/salesbasic.css?v=avatar-stable" />
 </head>
 <body class="chat-home piper-home sales-pro" data-view="full">
   <div class="app-shell piper-shell" id="chatShell">
@@ -52,16 +52,16 @@
               <video class="agent-avatar" id="agentAvatar" autoplay playsinline hidden></video>
               <audio id="agentAvatarAudio" autoplay hidden></audio>
               <span class="agent-state" id="agentState">Ready</span>
-              <div class="talk-stage-copy" id="talkStageCopy" hidden>
-                <strong id="talkStageTitle">Connecting you to Sales Basic</strong>
-                <span id="talkStageDetail">Joining audio</span>
-              </div>
               <button type="button" class="agent-close" id="callEnd" hidden aria-label="Stop speaking">×</button>
             </div>
             <button type="button" class="agent-speak" id="talkAgent" aria-pressed="false" aria-label="Speak with Sales Basic">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               <span>Speak with Sales Basic</span>
             </button>
+            <div class="talk-stage-copy" id="talkStageCopy" hidden>
+              <strong id="talkStageTitle">Connecting you to Sales Basic</strong>
+              <span id="talkStageDetail">Joining audio</span>
+            </div>
             <div class="agent-presence-copy">
               <p class="agent-presence-name">Sales Basic</p>
               <p class="agent-presence-role">Your sales advisor</p>
@@ -81,6 +81,12 @@
                   <svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 12h12M13 6l7 6-7 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   <span class="send-spinner" aria-hidden="true"></span>
                 </button>
+              </div>
+              <div class="composer-extras">
+                <input id="rfpFile" type="file" accept=".pdf,.docx,.txt,.md,.markdown,.csv" hidden />
+                <button type="button" class="rfp-upload" id="rfpUpload">Upload RFP</button>
+                <a class="rfp-guide" href="/buyer-guide.html">Buyer guide</a>
+                <span class="rfp-status" id="rfpStatus"></span>
               </div>
               <p class="composer-hint" id="composerHint">Type or speak. She checks the knowledge notes, then answers.</p>
             </div>
@@ -111,6 +117,7 @@
           <a href="/conversions.html">Conversions</a>
           <a href="/integrations.html">Integrations</a>
           <a href="/knowledge.html">Knowledge</a>
+          <a href="/buyer-guide.html">Buyer guide</a>
           <a href="/avatar-guide.html">Speech guide</a>
           <a href="/connect-guide.html#planview-trial">Planview trial</a>
         </nav>

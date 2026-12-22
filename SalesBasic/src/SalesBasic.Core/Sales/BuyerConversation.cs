@@ -131,6 +131,12 @@ public static class BuyerConversation
             text.AppendLine(survey);
         }
 
+        var rfpFile = session.Metadata.GetValueOrDefault("rfp-file");
+        if (!string.IsNullOrWhiteSpace(rfpFile))
+        {
+            text.AppendLine(BuyerRfp.ContextLine(session.SessionId, rfpFile));
+        }
+
         return text.ToString().Trim();
     }
 
