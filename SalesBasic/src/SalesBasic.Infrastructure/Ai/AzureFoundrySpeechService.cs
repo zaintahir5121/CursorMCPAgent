@@ -190,7 +190,7 @@ public sealed class AzureFoundrySpeechService(
             {
                 Token = listen.Token,
                 Region = listen.Region,
-                Voice = string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice,
+                Voice = "en-US-AvaNeural",
                 Character = "lisa",
                 Style = "casual-sitting",
                 IceUrls = urls,
@@ -320,9 +320,9 @@ public sealed class AzureFoundrySpeechService(
         var provider = !string.IsNullOrWhiteSpace(_ttsDeployment) ? "foundry" : classic ? "azure-speech" : "browser";
         var sttProvider = !string.IsNullOrWhiteSpace(_sttDeployment) ? "foundry" : classic ? "azure-speech" : "browser";
         var voice = provider == "foundry"
-            ? (string.IsNullOrWhiteSpace(options.SpeechVoice) ? "coral" : options.SpeechVoice)
+            ? (string.IsNullOrWhiteSpace(options.SpeechVoice) ? "marin" : options.SpeechVoice)
             : provider == "azure-speech"
-                ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice)
+                ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-Ava:DragonHDLatestNeural" : options.AzureSpeechVoice)
                 : "browser";
         var missing = tts && stt
             ? null
@@ -366,44 +366,47 @@ public sealed class AzureFoundrySpeechService(
 
         var client = httpClientFactory.CreateClient(nameof(AzureFoundrySpeechService));
         var endpoint = options.EffectiveOpenAiEndpoint.TrimEnd('/');
-        var voice = string.IsNullOrWhiteSpace(options.SpeechVoice) ? "coral" : options.SpeechVoice.Trim();
+        var preferred = string.IsNullOrWhiteSpace(options.SpeechVoice) ? "marin" : options.SpeechVoice.Trim();
         var spokenLanguage = ConversationLanguage.Name(_speechLanguage);
         var versions = string.IsNullOrWhiteSpace(_ttsApiVersion) ? TtsApiVersions : [_ttsApiVersion, .. TtsApiVersions];
-        var payload = JsonSerializer.Serialize(new
+        foreach (var voice in new[] { preferred, "sage", "coral" }.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            model = name,
-            input = text,
-            voice,
-            response_format = "mp3",
-            instructions = SpokenSalesText.FoundryInstructions() + " Speak in " + spokenLanguage + "."
-        });
-
-        foreach (var version in versions.Distinct())
-        {
-            try
+            var payload = JsonSerializer.Serialize(new
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/openai/deployments/{Uri.EscapeDataString(name)}/audio/speech?api-version={version}");
-                request.Headers.Add("api-key", options.AzureOpenAiApiKey);
-                request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-                using var response = await client.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                {
-                    continue;
-                }
+                model = name,
+                input = text,
+                voice,
+                response_format = "mp3",
+                instructions = SpokenSalesText.FoundryInstructions() + " Speak in " + spokenLanguage + "."
+            });
 
-                var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-                if (bytes.Length < 200)
-                {
-                    continue;
-                }
-
-                _ttsApiVersion = version;
-                var type = response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
-                return new SpeechAudio { Bytes = bytes, ContentType = type };
-            }
-            catch (Exception ex)
+            foreach (var version in versions.Distinct())
             {
-                logger.LogWarning(ex, "Foundry TTS call failed for {Deployment}", name);
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/openai/deployments/{Uri.EscapeDataString(name)}/audio/speech?api-version={version}");
+                    request.Headers.Add("api-key", options.AzureOpenAiApiKey);
+                    request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+                    using var response = await client.SendAsync(request, ct);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        continue;
+                    }
+
+                    var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+                    if (bytes.Length < 200)
+                    {
+                        continue;
+                    }
+
+                    _ttsApiVersion = version;
+                    var type = response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
+                    return new SpeechAudio { Bytes = bytes, ContentType = type };
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Foundry TTS call failed for {Deployment}", name);
+                }
             }
         }
 
@@ -474,7 +477,7 @@ public sealed class AzureFoundrySpeechService(
         {
             var region = options.EffectiveSpeechRegion;
             var voice = _speechLanguage == "en"
-                ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-AvaNeural" : options.AzureSpeechVoice.Trim())
+                ? (string.IsNullOrWhiteSpace(options.AzureSpeechVoice) ? "en-US-Ava:DragonHDLatestNeural" : options.AzureSpeechVoice.Trim())
                 : ConversationLanguage.Voice(_speechLanguage);
             var locale = ConversationLanguage.Locale(_speechLanguage);
             var styled = await PostAzureSpeechAsync(region, options.AzureSpeechKey, SpokenSalesText.ToSsml(text, voice, friendlyStyle: _speechLanguage == "en", locale), ct);

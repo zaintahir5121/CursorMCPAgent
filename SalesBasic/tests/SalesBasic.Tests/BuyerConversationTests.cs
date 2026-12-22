@@ -76,5 +76,9 @@ public sealed class BuyerConversationTests
         Assert.Contains("&lt;Sales Cloud&gt;", ssml);
         Assert.Contains("&amp;", ssml);
         Assert.DoesNotContain("<Sales Cloud>", ssml);
+
+        var hd = SpokenSalesText.ToSsml("Planview helps the team.", "en-US-Ava:DragonHDLatestNeural", friendlyStyle: true);
+        Assert.Contains("en-US-Ava:DragonHDLatestNeural", hd);
+        Assert.DoesNotContain("express-as", hd);
     }
 }

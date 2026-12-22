@@ -55,12 +55,12 @@ public sealed class SalesBasicOptions
     public string SpeechTtsDeployment { get; set; } = string.Empty;
     /// <summary>Foundry speech-to-text deployment. Empty tries salesbasic-stt, then gpt-4o-mini-transcribe.</summary>
     public string SpeechSttDeployment { get; set; } = string.Empty;
-    /// <summary>Neural voice for Foundry TTS. coral is a warm female sales voice.</summary>
-    public string SpeechVoice { get; set; } = "coral";
+    /// <summary>Foundry text-to-speech voice. marin is the more natural human voice.</summary>
+    public string SpeechVoice { get; set; } = "marin";
     /// <summary>Optional Azure AI Speech resource key. Used when Foundry TTS is not deployed.</summary>
     public string AzureSpeechKey { get; set; } = string.Empty;
     public string AzureSpeechRegion { get; set; } = string.Empty;
-    public string AzureSpeechVoice { get; set; } = "en-US-AvaNeural";
+    public string AzureSpeechVoice { get; set; } = "en-US-Ava:DragonHDLatestNeural";
 
     // Azure AI Search
     public string AzureSearchEndpoint { get; set; } = string.Empty;

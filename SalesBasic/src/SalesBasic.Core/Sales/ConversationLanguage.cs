@@ -9,7 +9,7 @@ public static class ConversationLanguage
 
     private static readonly (string Code, string Locale, string Voice, string Name)[] Languages =
     [
-        ("en", "en-US", "en-US-AvaNeural", "English"),
+        ("en", "en-US", "en-US-Ava:DragonHDLatestNeural", "English"),
         ("ms", "ms-MY", "ms-MY-YasminNeural", "Bahasa Melayu"),
         ("ur", "ur-PK", "ur-PK-UzmaNeural", "Urdu"),
         ("hi", "hi-IN", "hi-IN-SwaraNeural", "Hindi"),

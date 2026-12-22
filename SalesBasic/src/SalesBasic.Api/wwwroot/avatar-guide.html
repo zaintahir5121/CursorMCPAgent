@@ -107,7 +107,7 @@
         <li>Deploy <strong>gpt-4o-mini-tts</strong>. Name the deployment <code>salesbasic-tts</code>.</li>
         <li>Deploy <strong>gpt-4o-mini-transcribe</strong>. Name the deployment <code>salesbasic-stt</code>.</li>
         <li>If you use other names, set <code>AZURE_OPENAI_TTS_DEPLOYMENT</code> and <code>AZURE_OPENAI_STT_DEPLOYMENT</code>.</li>
-        <li>Optional voice: <code>AZURE_OPENAI_TTS_VOICE</code>. The default is <code>coral</code>.</li>
+        <li>Optional voice: <code>AZURE_OPENAI_TTS_VOICE</code>. The default is <code>marin</code>.</li>
         <li>Restart the API.</li>
       </ol>
       <p>The speak call is <code>POST {endpoint}/openai/deployments/{tts-deployment}/audio/speech</code>. The listen call is <code>POST {endpoint}/openai/deployments/{stt-deployment}/audio/transcriptions</code>. The browser never receives the Foundry key.</p>
@@ -115,7 +115,7 @@
 
     <section id="azure-speech" class="guide-card">
       <h2>4. Connect Azure Speech</h2>
-      <p>Use Azure Speech when Foundry speech is not deployed, or when you want a neural voice such as <code>en-US-AvaNeural</code>. This resource speaks the chat answer and can transcribe the buyer's question. It does not replace the chat model or the knowledge search. The default talking avatar, Lisa, needs that Speech resource on the Standard S0 pricing tier.</p>
+      <p>Use Azure Speech when Foundry speech is not deployed, or when you want the HD voice <code>en-US-Ava:DragonHDLatestNeural</code>. This resource speaks the chat answer and can transcribe the buyer's question. It does not replace the chat model or the knowledge search. The default talking avatar, Lisa, needs that Speech resource on the Standard S0 pricing tier.</p>
       <ol>
         <li>Open <a href="https://portal.azure.com" target="_blank" rel="noopener">Azure Portal</a>.</li>
         <li>Create a resource: <strong>Speech</strong> or <strong>Azure AI services</strong>.</li>
@@ -123,7 +123,7 @@
         <li>Open <strong>Keys and Endpoint</strong>.</li>
         <li>Copy Key 1 to <code>AZURE_SPEECH_KEY</code>.</li>
         <li>Copy the region to <code>AZURE_SPEECH_REGION</code>. Use <code>eastus</code>. The display name <code>East US</code> is also accepted. Do not paste the full URL.</li>
-        <li>Optional voice: <code>AZURE_SPEECH_VOICE</code>. The default is <code>en-US-AvaNeural</code>.</li>
+        <li>Optional voice: <code>AZURE_SPEECH_VOICE</code>. The default is <code>en-US-Ava:DragonHDLatestNeural</code>.</li>
         <li>Restart the API.</li>
       </ol>
       <p>Sales Basic speaks through <code>https://{region}.tts.speech.microsoft.com/cognitiveservices/v1</code> and listens through <code>https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1</code>.</p>
@@ -144,10 +144,10 @@
     "AzureSearchIndexName": "salesbasic-knowledge",
     "SpeechTtsDeployment": "salesbasic-tts",
     "SpeechSttDeployment": "salesbasic-stt",
-    "SpeechVoice": "coral",
+    "SpeechVoice": "marin",
     "AzureSpeechKey": "",
     "AzureSpeechRegion": "",
-    "AzureSpeechVoice": "en-US-AvaNeural"
+    "AzureSpeechVoice": "en-US-Ava:DragonHDLatestNeural"
   }
 }</pre>
     </section>
