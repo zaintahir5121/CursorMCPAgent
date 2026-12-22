@@ -39,6 +39,29 @@ public static class SalesUseCase
             return Plan("sales-handoff", "Sales handoff", company, product, opportunity: true, task: "Follow up on the Sales Basic handoff");
         }
 
+        var buyerCase = session.Metadata.GetValueOrDefault("buyer-case-ready") == "1"
+            ? session.Metadata.GetValueOrDefault("buyer-case")
+            : null;
+        if (buyerCase == SalesBuyerCase.Quote)
+        {
+            return Plan("quote-request", "Quote request", company, product ?? session.Metadata.GetValueOrDefault("buyer-product"), opportunity: true, task: "Confirm the quote with the buyer");
+        }
+
+        if (buyerCase == SalesBuyerCase.Demo)
+        {
+            return Plan("demo-request", "Demo request", company, product ?? session.Metadata.GetValueOrDefault("buyer-product"), opportunity: true, task: "Prepare the demo");
+        }
+
+        if (buyerCase == SalesBuyerCase.Switch)
+        {
+            return Plan("tool-switch", "Switch from another tool", company, product ?? session.Metadata.GetValueOrDefault("buyer-tool"), opportunity: true, task: "Review the switch with the buyer");
+        }
+
+        if (buyerCase == SalesBuyerCase.Compare && session.Recommendation is not null)
+        {
+            return Plan("product-comparison", "Product comparison", company, product, opportunity: true, task: "Follow up on the product comparison");
+        }
+
         if (session.Meeting is not null)
         {
             return Plan("meeting-booked", "Meeting booked", company, product, opportunity: session.Recommendation is not null, task: "Prepare for the booked sales meeting");

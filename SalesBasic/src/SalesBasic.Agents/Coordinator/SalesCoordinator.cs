@@ -133,6 +133,8 @@ public sealed class SalesCoordinator(
                 && !session.Metadata.ContainsKey("lead-form-open")
                 && !session.Metadata.ContainsKey("lead-ask")
                 && !session.Metadata.ContainsKey("handoff-calendar")
+                && !session.Metadata.ContainsKey("buyer-case-ask")
+                && !session.Metadata.ContainsKey("buyer-case-calendar")
                 && !string.Equals(response.Agent, "handoff", StringComparison.OrdinalIgnoreCase))
             {
                 await ApplySalesforceUseCaseAsync(session, ct);
@@ -143,6 +145,11 @@ public sealed class SalesCoordinator(
         {
             var asked = session.Messages.LastOrDefault(message => message.Role == "user")?.Content;
             response.Diagram = SalesDiagram.For(asked, response.Agent);
+            if (string.Equals(session.Metadata.GetValueOrDefault("buyer-case"), SalesBuyerCase.Compare, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(session.Recommendation?.Title))
+            {
+                response.Diagram = SalesDiagram.For(session.Recommendation.Title, response.Agent);
+            }
             if (response.Diagram is not null)
             {
                 var last = session.Messages.LastOrDefault(message => message.Role == "assistant");
@@ -227,6 +234,16 @@ public sealed class SalesCoordinator(
         {
             return await ContinueHandoffCalendarAsync(session, request.Message, ct);
         }
+
+        if (session.Metadata.ContainsKey("buyer-case-calendar"))
+        {
+            return await ContinueDemoCalendarAsync(session, request.Message, ct);
+        }
+
+        if (session.Metadata.ContainsKey("buyer-case-ask"))
+        {
+            return await ContinueBuyerCaseAsync(session, request.Message, ct);
+        }
         var capturedPlay = SalesPlayAdvisor.Capture(session, request.Message);
         TryAttachTargetAccount(session);
         session.Prospect.FitScore = Math.Max(session.Prospect.FitScore, DiscoveryAgent.Score(session.Prospect));
@@ -280,6 +297,12 @@ public sealed class SalesCoordinator(
             var meetingAgent = agents.First(a => a.Name == "meeting");
             var meetingResult = await meetingAgent.HandleAsync(session, request.Message, ct);
             return await FinalizeAgentResultAsync(session, meetingResult, ct);
+        }
+
+        var buyerCase = SalesBuyerCase.Detect(request.Message);
+        if (buyerCase is not null)
+        {
+            return await StartBuyerCaseAsync(session, buyerCase, request.Message, ct);
         }
 
         var playKind = SalesPlayAdvisor.Kind(request.Message);
@@ -1142,6 +1165,89 @@ public sealed class SalesCoordinator(
         var mail = session.Metadata.GetValueOrDefault("sales-agent-email");
         var mailLine = string.IsNullOrWhiteSpace(mail) ? string.Empty : " " + mail;
         return $"Thank you, {name}.{when}{mailLine}";
+    }
+
+    private async Task<ChatResponse> StartBuyerCaseAsync(ConversationSession session, string kind, string message, CancellationToken ct)
+    {
+        SalesBuyerCase.Begin(session, kind, message);
+        return await AdvanceBuyerCaseAsync(session, opening: true, ct);
+    }
+
+    private async Task<ChatResponse> ContinueBuyerCaseAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var step = session.Metadata.GetValueOrDefault("buyer-case-ask") ?? "";
+        if (!SalesBuyerCase.CaptureAsk(session, step, message))
+        {
+            var again = SalesBuyerCase.RetryText(step);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = again });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, again, "sales", [], costMonitor.Record("buyer-case", 10, 20));
+        }
+
+        return await AdvanceBuyerCaseAsync(session, opening: false, ct);
+    }
+
+    private async Task<ChatResponse> AdvanceBuyerCaseAsync(ConversationSession session, bool opening, CancellationToken ct)
+    {
+        var ask = SalesBuyerCase.NextAsk(session);
+        if (ask is not null)
+        {
+            session.Metadata["buyer-case-ask"] = ask;
+            session.Metadata.Remove("buyer-case-ready");
+            var reply = opening ? SalesBuyerCase.Opening(session, ask) : SalesBuyerCase.AskText(ask);
+            session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+            await sessions.SaveAsync(session, ct);
+            return ToResponse(session, reply, "sales", [], costMonitor.Record("buyer-case", 20, 40));
+        }
+
+        session.Metadata.Remove("buyer-case-ask");
+        if (session.Metadata.GetValueOrDefault("buyer-case") == SalesBuyerCase.Demo)
+        {
+            return await OfferDemoCalendarAsync(session, SalesBuyerCase.ReadyReply(session), ct);
+        }
+
+        session.Metadata["buyer-case-ready"] = "1";
+        SalesBuyerCase.ApplyRecommendation(session);
+        var ready = SalesBuyerCase.ReadyReply(session);
+        session.Stage = ConversationStage.Qualify;
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = ready });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, ready, "sales", ["Book a demo", "Talk to sales"], costMonitor.Record("buyer-case", 30, 50));
+    }
+
+    private async Task<ChatResponse> OfferDemoCalendarAsync(ConversationSession session, string reply, CancellationToken ct)
+    {
+        var slots = await scheduler.OfferSlotsAsync(session.Prospect, 6, ct);
+        session.OfferedSlots = slots;
+        session.Meeting = null;
+        session.Stage = ConversationStage.BookMeeting;
+        session.ActiveGoal = SdrGoal.BookMeeting;
+        session.Metadata["buyer-case-calendar"] = "1";
+        session.Metadata.Remove("buyer-case-ask");
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "sales", [], costMonitor.Record("demo-calendar", 20, 40));
+    }
+
+    private async Task<ChatResponse> ContinueDemoCalendarAsync(ConversationSession session, string message, CancellationToken ct)
+    {
+        var booked = await scheduler.BookAsync(message, session.Prospect, session.OfferedSlots, ct);
+        if (booked is null)
+        {
+            return await OfferDemoCalendarAsync(session, "Please choose one of the times on the calendar.", ct);
+        }
+
+        session.Meeting = booked;
+        session.Metadata.Remove("buyer-case-calendar");
+        session.Metadata["buyer-case-ready"] = "1";
+        session.OfferedSlots = [];
+        session.Stage = ConversationStage.Qualify;
+        session.ActiveGoal = SdrGoal.BookMeeting;
+        var when = $"{booked.StartUtc.ToLocalTime():ddd d MMM, h:mm tt}";
+        var reply = SalesBuyerCase.BookedDemoReply(session, when);
+        session.Messages.Add(new ChatMessage { Role = "assistant", Agent = "sales", Content = reply });
+        await sessions.SaveAsync(session, ct);
+        return ToResponse(session, reply, "sales", ["Ask another question", "Talk to sales"], costMonitor.Record("demo-booked", 40, 60));
     }
 
     private async Task<ChatResponse> StartLeadQuestionsAsync(ConversationSession session, string message, CancellationToken ct)
@@ -2065,7 +2171,9 @@ public sealed class SalesCoordinator(
     private static string WithLeadNotes(ConversationSession session, string reply)
     {
         var extras = new List<string>();
-        if (session.Metadata.ContainsKey("lead-ask") || session.ActiveGoal == SdrGoal.LiveHandoff)
+        if (session.Metadata.ContainsKey("lead-ask")
+            || session.Metadata.ContainsKey("buyer-case")
+            || session.ActiveGoal == SdrGoal.LiveHandoff)
         {
             return reply;
         }

@@ -90,7 +90,9 @@ public static class ConversationGuard
         }
 
         if (session.Metadata.ContainsKey("survey-active") || session.Metadata.ContainsKey("lead-ask")
-            || session.Metadata.ContainsKey("handoff-calendar"))
+            || session.Metadata.ContainsKey("handoff-calendar")
+            || session.Metadata.ContainsKey("buyer-case-ask")
+            || session.Metadata.ContainsKey("buyer-case-calendar"))
         {
             return ConversationGuardResult.Allow();
         }

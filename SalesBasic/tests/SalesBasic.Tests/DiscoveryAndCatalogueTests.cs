@@ -23,6 +23,17 @@ public sealed class DiscoveryAndCatalogueTests
     }
 
     [Fact]
+    public void A_pronoun_is_not_saved_as_the_company()
+    {
+        var prospect = new ProspectProfile();
+        DiscoveryAgent.ExtractSignals(prospect, "We want a demo of AG ONE Safe");
+        Assert.Null(prospect.Company);
+
+        DiscoveryAgent.ExtractSignals(prospect, "We are Northwind Hiring");
+        Assert.Equal("Northwind Hiring", prospect.Company);
+    }
+
+    [Fact]
     public async Task Salesforce_interest_without_a_pain_point_recommends_a_Salesforce_package_first()
     {
         var catalogue = CreateCatalogue();

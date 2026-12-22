@@ -22,7 +22,8 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
     };
     private static readonly HashSet<string> CompanyStop = new(StringComparer.OrdinalIgnoreCase)
     {
-        "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready"
+        "interested", "looking", "evaluating", "using", "currently", "hoping", "trying", "not", "a", "the", "an", "new", "ready",
+        "we", "i", "you", "they", "our", "my"
     };
     private static readonly HashSet<string> FreeMailHosts = new(StringComparer.OrdinalIgnoreCase)
     {
