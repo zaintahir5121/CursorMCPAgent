@@ -453,7 +453,6 @@ public sealed class HybridRagAnswerer(
                     general = await FinishAnswerAsync(question, general, language, detailed, spoken, ct);
                     logger.LogInformation("No relevant knowledge hit → company LLM sales answer");
                     var woven = CustomerSurvey.Weave(general.Trim(), buyerContext);
-                    await ReplaceAsync(woven, ct);
                     return new RagAnswer
                     {
                         Answer = woven,
@@ -484,7 +483,6 @@ public sealed class HybridRagAnswerer(
         {
             llm = await FinishAnswerAsync(question, llm, language, detailed, spoken, ct);
             var woven = CustomerSurvey.Weave(llm.Trim(), buyerContext);
-            await ReplaceAsync(woven, ct);
             return new RagAnswer
             {
                 Answer = woven,
@@ -523,15 +521,6 @@ public sealed class HybridRagAnswerer(
         if (stream?.IsOpen == true)
         {
             await stream.WriteAsync("status", new { text }, ct);
-        }
-    }
-
-    private static async Task ReplaceAsync(string text, CancellationToken ct)
-    {
-        var stream = ReplyStreamAmbient.Current;
-        if (stream?.IsOpen == true && !string.IsNullOrWhiteSpace(text))
-        {
-            await stream.WriteAsync("replace", new { text }, ct);
         }
     }
 

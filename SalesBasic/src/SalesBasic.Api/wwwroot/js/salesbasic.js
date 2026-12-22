@@ -270,9 +270,6 @@
         isTrialUser: params.get("trial") === "1",
         isExistingCustomer: params.get("customer") === "1"
       };
-      let streamed = "";
-      let liveReply = null;
-      const voiceOpen = call.isOpen();
       const data = await readChatReply(payload, (event, piece) => {
         if (event === "status" && piece?.text) {
           if (thinkingTimer) {
@@ -284,15 +281,6 @@
           const label = thinkingEl?.querySelector(".thinking-label");
           if (label) label.textContent = piece.text;
         }
-        if (event === "token" && piece?.text) {
-          streamed += piece.text;
-          liveReply = paintLiveReply(liveReply, streamed);
-          if (voiceOpen) call.speakLive(streamed, false);
-        }
-        if (event === "replace" && piece?.text) {
-          streamed = piece.text;
-          liveReply = paintLiveReply(liveReply, streamed);
-        }
       });
       sessionId = data.sessionId;
       localStorage.setItem("salesbasic.sessionId", sessionId);
@@ -302,13 +290,8 @@
       paintDeal(data);
       paintPlay(data);
       paintSurvey(data);
-      if (liveReply) liveReply.remove();
       if (!quiet || (data.reply && data.reply.trim())) {
-        const spokeLive = voiceOpen && !!streamed;
-        call.holdSpeak(spokeLive);
         appendMessage("assistant", data.reply, data.agent, showSlots ? data : { ...data, meetingSlots: [] });
-        call.holdSpeak(false);
-        if (spokeLive && data.reply) call.speakLive(data.reply, true);
       }
       if (!quiet) {
         const slotLabels = new Set((data.meetingSlots || []).map((s) => s.label));
@@ -380,22 +363,6 @@
     }
     if (!res.ok) throw new Error("message failed");
     return res.json();
-  }
-
-  function paintLiveReply(existing, text) {
-    hideThinking();
-    const el = existing || document.createElement("div");
-    if (!existing) {
-      el.className = "msg assistant live-reply";
-      const body = document.createElement("div");
-      body.className = "live-body";
-      el.appendChild(body);
-      messages.appendChild(el);
-    }
-    const body = el.querySelector(".live-body");
-    body.innerHTML = formatMarkdown(text) + '<span class="live-caret" aria-hidden="true"></span>';
-    scrollMessagesToEnd();
-    return el;
   }
 
   function isConnectChip(lower) {
