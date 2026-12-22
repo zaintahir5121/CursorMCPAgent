@@ -21,7 +21,7 @@ public static class AgOneCatalog
             return false;
         }
 
-        var lower = message.ToLowerInvariant();
+        var lower = ProductNames.Canonical(message).ToLowerInvariant();
         return Names.Any(name => lower.Contains(name, StringComparison.Ordinal));
     }
 }

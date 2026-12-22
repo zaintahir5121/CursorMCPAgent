@@ -443,7 +443,7 @@ public sealed class HybridRagAnswerer(
             if (ai.IsConfigured)
             {
                 var general = await CompleteAsync(
-                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer only if the question is about the AG ONE marketplace, Planview, or Salesforce. Otherwise say: Please ask me something related to this context.", language),
+                    SalesReplyStyle.SystemPrompt(detailed, "The knowledge index was searched and no matching note was found. Answer only if the question is about the AG ONE marketplace, Planview, or Salesforce. Otherwise say: I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those.", language),
                     UserPrompt(question, vendor, buyerContext, null),
                     ct,
                     spoken && !detailed ? 180 : SalesReplyStyle.MaxOutputTokens(detailed));

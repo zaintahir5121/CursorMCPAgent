@@ -8,6 +8,8 @@ public sealed class SalesDiagramTests
     [Theory]
     [InlineData("What is AG ONE Safe?", "safe")]
     [InlineData("How does Planview work?", "planview")]
+    [InlineData("How is plan view important for the company?", "planview")]
+    [InlineData("plainview", "planview")]
     [InlineData("What is a Salesforce contact?", "salesforce")]
     [InlineData("Show me the AG ONE marketplace", "marketplace")]
     public void Picks_a_diagram_for_the_question(string message, string id)

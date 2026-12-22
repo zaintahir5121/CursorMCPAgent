@@ -113,7 +113,7 @@ public sealed class DiscoveryAgent(ILogger<DiscoveryAgent> logger) : IAgent
 
     internal static void ExtractSignals(ProspectProfile prospect, string text)
     {
-        var lower = text.ToLowerInvariant();
+        var lower = SalesBasic.Core.Sales.ProductNames.Canonical(text).ToLowerInvariant();
 
         if (lower.Contains("both") || (lower.Contains("salesforce") && lower.Contains("planview")))
         {

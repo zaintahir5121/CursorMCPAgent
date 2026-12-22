@@ -9,6 +9,11 @@ public sealed class ConversationGuardTests
     [Theory]
     [InlineData("What is AG ONE Safe?")]
     [InlineData("How does Planview connect to Salesforce?")]
+    [InlineData("OK, tell me, uh, how is plan view important for the company?")]
+    [InlineData("I am asking you about plan view. Can you tell me about plan view?")]
+    [InlineData("plainview")]
+    [InlineData("What is on the market place?")]
+    [InlineData("How does sales force work?")]
     [InlineData("What is Agentforce?")]
     [InlineData("Book a meeting")]
     [InlineData("We have 800 employees")]
@@ -28,8 +33,10 @@ public sealed class ConversationGuardTests
         var result = ConversationGuard.Check(message, new ConversationSession());
         Assert.False(result.Allowed);
         Assert.Equal("off-topic", result.Reason);
-        Assert.Contains("related to this context", result.Reply, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("AG ONE", result.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("AG ONE marketplace", result.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Planview", result.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Salesforce", result.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("related to this context", result.Reply, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

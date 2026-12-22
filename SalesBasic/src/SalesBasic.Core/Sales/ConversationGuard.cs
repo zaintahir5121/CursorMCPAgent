@@ -24,7 +24,8 @@ public static class ConversationGuard
         "ag one dashboard", "ag one city", "ag one sales", "e-sign", "esign",
         "intelligent workforce", "talent augmentation", "learning program",
         "salesforce", "sales force", "sales cloud", "service cloud", "agentforce",
-        "planview", "adaptivework", "adaptive work", "portfolios", "planview hub",
+        "planview", "plan view", "plainview", "adaptivework", "adaptive work", "portfolios", "planview hub",
+        "market place",
         "opportunity", "opportunities", "pipeline", "forecast",
         "license", "licence", "pricing", "quote", "package", "edition",
         "renewal", "subscription", "meeting", "book a meeting", "talk to sales",
@@ -108,15 +109,15 @@ public static class ConversationGuard
 
     public static string OffTopicReply(string language) => language switch
     {
-        "ms" => "Sila tanya saya sesuatu yang berkaitan dengan konteks ini. Saya hanya boleh bantu tentang marketplace AG ONE, Planview, atau Salesforce.",
-        "ur" => "براہ کرم مجھ سے اسی سیاق سے متعلق پوچھیں۔ میں صرف اے جی ون مارکیٹ پلیس، پلان ویو، یا سیلز فورس میں مدد کر سکتی ہوں۔",
-        "hi" => "कृपया मुझसे इसी संदर्भ से जुड़ा सवाल पूछें। मैं केवल AG ONE मार्केटप्लेस, Planview या Salesforce में मदद कर सकती हूँ।",
-        "ar" => "يرجى أن تسألني عما يتعلق بهذا السياق. يمكنني المساعدة فقط في سوق AG ONE أو Planview أو Salesforce.",
-        "zh" => "请只问与当前内容相关的问题。我只能协助 AG ONE 商城、Planview 或 Salesforce。",
-        "ta" => "இந்த சூழலுக்கு தொடர்புடையதை மட்டும் கேளுங்கள். AG ONE சந்தை, Planview அல்லது Salesforce பற்றி மட்டுமே உதவ முடியும்.",
-        "es" => "Por favor, pregúnteme algo relacionado con este contexto. Solo puedo ayudar con el marketplace AG ONE, Planview o Salesforce.",
-        "fr" => "Merci de me poser une question liée à ce contexte. Je peux seulement aider sur la marketplace AG ONE, Planview ou Salesforce.",
-        _ => "Please ask me something related to this context. I can help with the AG ONE marketplace, Planview, or Salesforce."
+        "ms" => "Saya boleh membantu tentang marketplace AG ONE, Planview, dan Salesforce. Sila tanya tentang salah satu daripadanya.",
+        "ur" => "میں اے جی ون مارکیٹ پلیس، پلان ویو، اور سیلز فورس میں مدد کر سکتی ہوں۔ براہ کرم ان میں سے کسی ایک کے بارے میں پوچھیں۔",
+        "hi" => "मैं AG ONE मार्केटप्लेस, Planview और Salesforce में मदद कर सकती हूँ। कृपया इनमें से किसी एक के बारे में पूछें।",
+        "ar" => "يمكنني المساعدة في سوق AG ONE وPlanview وSalesforce. يرجى السؤال عن أحدها.",
+        "zh" => "我可以协助 AG ONE 商城、Planview 和 Salesforce。请询问其中一项。",
+        "ta" => "AG ONE சந்தை, Planview மற்றும் Salesforce பற்றி நான் உதவ முடியும். அவற்றில் ஒன்றைப் பற்றி கேளுங்கள்.",
+        "es" => "Puedo ayudar con el marketplace AG ONE, Planview y Salesforce. Pregúnteme sobre uno de ellos.",
+        "fr" => "Je peux aider sur la marketplace AG ONE, Planview et Salesforce. Posez-moi une question sur l'un d'eux.",
+        _ => "I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those."
     };
 
     public static string UnethicalReply(string language) => language switch
@@ -152,14 +153,16 @@ public static class ConversationGuard
             return true;
         }
 
-        if (AgOneCatalog.Mentions(text) || MentionsTopic(text) || IsConversationGlue(text) || IsBuyerFact(text))
+        var topicText = ProductNames.Canonical(text);
+        if (AgOneCatalog.Mentions(topicText) || MentionsTopic(topicText) || IsConversationGlue(text) || IsBuyerFact(text))
         {
             return true;
         }
 
         var prior = session.Messages.LastOrDefault(message =>
             string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase))?.Content;
-        if (IsFollowUp(text) && prior is not null && (MentionsTopic(prior) || AgOneCatalog.Mentions(prior) || IsBuyerFact(prior)))
+        var priorTopic = ProductNames.Canonical(prior);
+        if (IsFollowUp(text) && prior is not null && (MentionsTopic(priorTopic) || AgOneCatalog.Mentions(priorTopic) || IsBuyerFact(prior)))
         {
             return true;
         }

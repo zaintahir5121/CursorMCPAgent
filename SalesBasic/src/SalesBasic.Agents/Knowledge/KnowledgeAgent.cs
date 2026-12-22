@@ -11,7 +11,7 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
 
     public bool CanHandle(ConversationSession session, string userMessage)
     {
-        var lower = userMessage.ToLowerInvariant();
+        var lower = ProductNames.Canonical(userMessage).ToLowerInvariant();
         if (lower.Contains("recommend") || lower.Contains("talk to sales") || lower.Contains("connect me with sales")
             || lower.Contains("book a meeting") || lower.Contains("my name is")
             || lower.Contains("connect salesforce") || lower.Contains("connect planview")
@@ -96,7 +96,7 @@ public sealed class KnowledgeAgent(IRagAnswerer rag, ILogger<KnowledgeAgent> log
 
     private static string? DetectVendor(string message)
     {
-        var lower = message.ToLowerInvariant();
+        var lower = ProductNames.Canonical(message).ToLowerInvariant();
         if (lower.Contains("salesforce") || lower.Contains("agentforce") || lower.Contains("sales cloud"))
         {
             return "salesforce";

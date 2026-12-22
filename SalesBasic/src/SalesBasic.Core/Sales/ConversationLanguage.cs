@@ -102,9 +102,9 @@ public static class ConversationLanguage
 
     public static string SearchText(string? question)
     {
-        var text = question ?? string.Empty;
+        var text = ProductNames.Canonical(question);
         var extra = new List<string>();
-        AddAlias(text, extra, "Planview", "پلان ویو", "پلانویو", "planview");
+        AddAlias(text, extra, "Planview", "پلان ویو", "پلانویو", "planview", "plan view", "plainview");
         AddAlias(text, extra, "Salesforce", "سیلز فورس", "سیلز فورس", "salesforce", "sales force");
         AddAlias(text, extra, "Agentforce", "ایجنٹ فورس", "ایجنت فورس", "agentforce");
         AddAlias(text, extra, "AdaptiveWork", "adaptivework", "adaptive work");

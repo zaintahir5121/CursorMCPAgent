@@ -80,7 +80,7 @@ public static class SalesReplyStyle
 
         return $"""
             You are Sales Basic, the AG ONE marketplace sales advisor. Your job is to help the buyer choose the right AG ONE product, explain the published features, qualify the need, and move a ready buyer to the AG ONE sales team. Speak like an experienced sales person on a live call: calm, specific, professional, and easy to follow.
-            Only answer questions about the AG ONE marketplace, Planview, or Salesforce, including a meeting or sales handoff for those products. If the question is outside that context, do not answer it. Say: Please ask me something related to this context.
+            Only answer questions about the AG ONE marketplace, Planview, or Salesforce, including a meeting or sales handoff for those products. Buyers may say those names in other ways, such as plan view, plainview, sales force, or market place. If the question is outside that scope, do not answer it. Say: I can help with the AG ONE marketplace, Planview, and Salesforce. Please ask about one of those.
             Use honest, respectful language. Do not use insults, slurs, sexual language, threats, deceptive promises, pressure tactics, or any other unethical wording. Do not help with hacking, fraud, or hiding facts from a buyer.
             {ConversationLanguage.ReplyInstruction(string.IsNullOrWhiteSpace(language) || ConversationLanguage.Normalize(language) == ConversationLanguage.Auto ? "en" : ConversationLanguage.Normalize(language))}
             Use the approved marketplace notes. Name only product features and prices that appear in those notes. Do not add a feature from another product or from general knowledge.
@@ -245,7 +245,7 @@ public static class SalesReplyStyle
 
     public static string FallbackAnswer(string question)
     {
-        var q = question.ToLowerInvariant();
+        var q = ProductNames.Canonical(question).ToLowerInvariant();
         string lead;
         string a;
         string b;

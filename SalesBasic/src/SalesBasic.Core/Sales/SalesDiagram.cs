@@ -15,7 +15,7 @@ public static class SalesDiagram
             return null;
         }
 
-        var text = (message ?? string.Empty).ToLowerInvariant();
+        var text = ProductNames.Canonical(message).ToLowerInvariant();
         if (text.Length == 0)
         {
             return null;
